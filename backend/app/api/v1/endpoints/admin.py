@@ -6,8 +6,9 @@ from app import crud
 from app.api import deps
 from app.core.security import is_super_admin
 from app.models.user import User
+from app.core.route_handler import AuditLogRoute
 
-router = APIRouter()
+router = APIRouter(route_class=AuditLogRoute)
 
 @router.post("/promote/{target_identity_number}")
 async def promote_admin(
@@ -20,6 +21,12 @@ async def promote_admin(
     Requires Super Admin privileges.
     """
     # Security Check
+    if not current_user:
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: No user logged in."
+        )
+
     if not is_super_admin(current_user.identity_number):
         raise HTTPException(
             status_code=403,

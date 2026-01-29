@@ -3,10 +3,11 @@ from logging.config import fileConfig
 
 from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import context
-import os
+from app.core.config import settings
 
 from sqlmodel import SQLModel
 from app.models.user import User # noqa
+from app.models.audit import AuditLog # noqa
 config = context.config
 
 if config.config_file_name is not None:
@@ -17,7 +18,7 @@ target_metadata = SQLModel.metadata
 
 # Get Database URL
 def get_url():
-    url = os.environ.get("POSTGRES_URL")
+    url = settings.POSTGRES_URL
     if not url:
         # Fallback
         return "postgresql+asyncpg://admin:passwordchatbotitb123@localhost:5432/chatbotdb"

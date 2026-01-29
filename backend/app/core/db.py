@@ -1,14 +1,12 @@
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
-import os
+from app.core.config import settings
 
-DATABASE_URL = os.environ.get("POSTGRES_URL")
+if settings.POSTGRES_URL and settings.POSTGRES_URL.startswith("postgresql://"):
+    settings.POSTGRES_URL = settings.POSTGRES_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
 
-if DATABASE_URL and DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
-
-engine = create_async_engine(DATABASE_URL, echo=True, future=True)
+engine = create_async_engine(settings.POSTGRES_URL, echo=True, future=True)
 
 async def get_session() -> AsyncSession:
     async_session = sessionmaker(
