@@ -40,11 +40,12 @@ switch ($Task) {
     
     # DOCKER CONTROLS
     "up" {
-        Print-Header "Starting Backend & Database..."
+        Print-Header "Starting Docker Compose..."
         docker compose up -d
         if ($LASTEXITCODE -eq 0) {
             Print-Success "System is running!"
             Write-Host "   📄 API Docs: http://localhost:8000/docs" -ForegroundColor $ColorWhite
+            Write-Host "   🔗 Frontend: http://localhost:5273" -ForegroundColor $ColorWhite
             Write-Host "   🐘 Database: localhost:5432" -ForegroundColor $ColorWhite
         }
     }
@@ -56,20 +57,37 @@ switch ($Task) {
     }
 
     "restart" {
-        Print-Header "Restarting Backend Container Only..."
-        docker compose restart backend
-        Print-Success "Backend restarted."
+        Print-Header "Restarting Services..."
+        docker compose restart
+        Print-Success "Services restarted."
     }
 
     "rebuild" {
+        Print-Header "Rebuilding Services..."
+        docker compose up -d --build
+        Print-Success "Rebuild complete."
+    }
+
+    "rebuild-be" {
         Print-Header "Rebuilding Backend Image..."
         docker compose up -d --build backend
         Print-Success "Rebuild complete."
     }
 
-    "logs" {
+    "rebuild-fe" {
+        Print-Header "Rebuilding Frontend Image..."
+        docker compose up -d --build frontend
+        Print-Success "Rebuild complete."
+    }
+
+    "logs-be" {
         Print-Header "Tailing Backend Logs (Ctrl+C to exit)..."
         docker compose logs -f backend
+    }
+
+    "logs-fe" {
+        Print-Header "Tailing Frontend Logs (Ctrl+C to exit)..."
+        docker compose logs -f frontend
     }
 
     # MIGRATIONS
