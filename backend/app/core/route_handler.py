@@ -1,0 +1,75 @@
+import time
+import json  # noqa
+from typing import Callable
+from fastapi import Request, Response
+from fastapi.routing import APIRoute
+from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlalchemy.orm import sessionmaker
+
+from app.core.db import engine
+from app.crud.audit import audit
+from app.core.config import settings
+from jose import jwt, JWTError
+
+
+# Custom handler to record audit logs
+class AuditLogRoute(APIRoute):
+    def get_route_handler(self) -> Callable:
+        original_route_handler = super().get_route_handler()
+
+        async def custom_route_handler(request: Request) -> Response:
+            # Default
+            user_identity = "ANONYMOUS"
+            
+            # Extract To Get User Identity
+            auth_header = request.headers.get("Authorization")
+            if auth_header and auth_header.startswith("Bearer "):
+                token = auth_header.split(" ")[1]
+                try:
+                    payload = jwt.decode(
+                        token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+                    )
+                    user_identity = payload.get("sub")
+                except JWTError:
+                    user_identity = "INVALID_TOKEN"
+                except Exception:
+                    user_identity = "DECODE_ERROR"
+
+            # Record request start time
+            start_time = time.time()
+
+            # Execute The Request
+            try:
+                response: Response = await original_route_handler(request)
+                status_code = response.status_code
+                status_text = "SUCCESS" if 200 <= status_code < 400 else "FAILED"
+
+                details = f"Status Code: {status_code}"
+
+            except Exception as e:
+                status_text = "ERROR"
+                details = str(e)
+                raise e
+
+            finally:
+                async_session = sessionmaker(
+                    engine, class_=AsyncSession, expire_on_commit=False
+                )
+
+                async with async_session() as db:
+                    # Calculate processing time
+                    process_time = time.time() - start_time
+
+                    # Create audit log
+                    await audit.create(
+                        db=db,
+                        action=request.method.upper(),
+                        endpoint=request.url.path,
+                        user_identity=str(user_identity),
+                        status=status_text,
+                        details=f"{details} | Duration: {process_time:.3f}s",
+                    )
+
+            return response
+
+        return custom_route_handler
