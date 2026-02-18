@@ -1,5 +1,6 @@
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
+from sqlalchemy import Column, DateTime
 from sqlmodel import Field, SQLModel
 
 class AuditLog(SQLModel, table=True):
@@ -12,4 +13,4 @@ class AuditLog(SQLModel, table=True):
     user_identity: str = Field(index=True, default="ANONYMOUS")
     status: str = Field(default="SUCCESS")
     details: Optional[str] = Field(default=None)
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column=Column(DateTime(timezone=True), nullable=False))

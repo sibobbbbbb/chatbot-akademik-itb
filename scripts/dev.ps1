@@ -162,10 +162,25 @@ switch ($Task) {
         Write-Host "==========================================" -ForegroundColor $ColorCyan
         Write-Host "RUN FROM ROOT: .\scripts\dev.ps1 <command>" -ForegroundColor $ColorWhite
         Write-Host ""
-        Write-Host "Commands:" -ForegroundColor $ColorYellow
-        Write-Host "  up, down, restart, rebuild, logs"
-        Write-Host "  migrate `"msg`", reset-db"
-        Write-Host "  shell [backend|db]"
+        Write-Host "Docker Controls:" -ForegroundColor $ColorYellow
+        Write-Host "  up              - Start Docker Compose services"
+        Write-Host "  down            - Stop services"
+        Write-Host "  restart         - Restart services"
+        Write-Host "  rebuild         - Rebuild all services"
+        Write-Host "  rebuild-be      - Rebuild backend only"
+        Write-Host "  rebuild-fe      - Rebuild frontend only"
+        Write-Host ""
+        Write-Host "Logs:" -ForegroundColor $ColorYellow
+        Write-Host "  logs-be         - Tail backend logs"
+        Write-Host "  logs-fe         - Tail frontend logs"
+        Write-Host ""
+        Write-Host "Database:" -ForegroundColor $ColorYellow
+        Write-Host "  migrate `"msg`"  - Create & apply Alembic migration"
+        Write-Host "  reset-db        - Full database reset (drop, recreate, migrate)"
+        Write-Host ""
+        Write-Host "Utilities:" -ForegroundColor $ColorYellow
+        Write-Host "  shell backend   - Enter backend container shell"
+        Write-Host "  shell db        - Enter PostgreSQL shell"
         Write-Host ""
     }
 

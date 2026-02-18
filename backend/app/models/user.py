@@ -1,6 +1,7 @@
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
+from sqlalchemy import Column, DateTime
 from sqlmodel import Field, SQLModel
 
 class UserRole(str, Enum):
@@ -20,5 +21,5 @@ class User(SQLModel, table=True):
     role: UserRole = Field(default=UserRole.STUDENT)
     is_admin: bool = Field(default=False)
     is_active: bool = Field(default=True)
-    last_login: datetime = Field(default_factory=datetime.utcnow)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    last_login: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column=Column(DateTime(timezone=True), nullable=False))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), sa_column=Column(DateTime(timezone=True), nullable=False))
