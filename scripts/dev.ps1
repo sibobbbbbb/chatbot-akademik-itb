@@ -126,8 +126,8 @@ switch ($Task) {
         Write-Host "1. Destroying Containers & Volumes..." -ForegroundColor $ColorYellow
         docker compose down -v
 
-        Write-Host "2. Starting Backend & Database..." -ForegroundColor $ColorYellow
-        docker compose up -d --build backend
+        Write-Host "2. Starting Fresh Containers..." -ForegroundColor $ColorYellow
+        docker compose up -d --build
         
         Write-Host "3. Waiting for DB to be ready..." -ForegroundColor $ColorYellow
         Start-Sleep -Seconds 5 
