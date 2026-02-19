@@ -7,5 +7,7 @@ sqlalchemy
 asyncpg
 pytest
 sqlmodel
+PyJWT
 passlib[bcrypt]
 alembic
+fastapi-sso

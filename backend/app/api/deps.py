@@ -1,25 +1,67 @@
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status, Request
+from fastapi.security import OAuth2PasswordBearer
 from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlmodel import select
+import jwt
+from pydantic import ValidationError
 
+from app.core.config import settings
 from app.core.db import get_session
-from app.crud import user 
 from app.models.user import User
 
-# Current User Dependency (MOCK - TEMPORARY)
+reusable_oauth2 = OAuth2PasswordBearer(
+    tokenUrl=f"{settings.API_V1_STR}/auth/login/microsoft",
+    auto_error=False 
+)
+
 async def get_current_user(
-    db: AsyncSession = Depends(get_session)
+    request: Request,
+    db: AsyncSession = Depends(get_session),
+    token_from_header: str = Depends(reusable_oauth2)
 ) -> User:
-    # TODO: Replace with real JWT token validation
-    return None
-    current_user_obj = await user.get_by_identity_number(db, identity_number="13522142")
-    if not current_user_obj:
-        # If database is empty (not seeded yet), create a dummy on-the-fly to prevent errors
-        new_user = User(
-            identity_number="13522142", 
-            full_name="Farhan (Mock)", 
-            email="mock@itb.ac.id",
-            is_admin=True
-        )
-        current_user_obj = await user.create(db, new_user)
+    """Dependency to get current user from JWT token."""
     
-    return current_user_obj
+    token = request.cookies.get("access_token")
+    
+    if not token:
+        token = token_from_header
+
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated. No token provided.",
+        )
+    
+    try:
+        payload = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+        )
+        token_data = payload.get("sub")
+
+    except (jwt.PyJWTError, ValidationError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    # Find user in database
+    statement = select(User).where(User.identity_number == token_data)
+    result = await db.exec(statement)
+    user = result.first()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not user.is_active:
+        raise HTTPException(status_code=400, detail="User account is inactive")
+        
+    return user
+
+def get_current_admin_user(current_user: User = Depends(get_current_user)) -> User:
+    """Dependency for endpoints that require admin access."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied. This endpoint is for administrators only."
+        )
+    return current_user

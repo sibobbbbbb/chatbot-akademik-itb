@@ -44,7 +44,7 @@ async def promote_admin(
         )
     
     if user_target.is_admin:
-         return {"message": f"User {user_target.full_name} is already an admin."}
+        return {"message": f"User {user_target.full_name} is already an admin."}
 
     # Execute changes via CRUD
     updated_user = await crud.user.promote_to_admin(db, db_obj=user_target)
