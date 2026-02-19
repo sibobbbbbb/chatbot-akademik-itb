@@ -3,7 +3,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     # App Info
     PROJECT_NAME: str
+    BASE_URL: str
     API_V1_STR: str
+    ENVIRONMENT: str = "development"
 
     # Security
     SECRET_KEY: str
@@ -20,6 +22,14 @@ class Settings(BaseSettings):
     
     # Super Admins
     SUPER_ADMINS: str = ""
+    
+    # SSO Microsoft
+    MICROSOFT_CLIENT_ID: str
+    MICROSOFT_CLIENT_SECRET: str
+    MICROSOFT_TENANT: str = "common"
+    
+    # CORS
+    ORIGINS: list[str] = []
 
     # Config
     model_config = SettingsConfigDict(
