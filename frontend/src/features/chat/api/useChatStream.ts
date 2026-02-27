@@ -83,13 +83,20 @@ export function useChatStream() {
               setIsTyping(false);
 
               // Update the empty bot message
-              setMessages((prev) =>
-                prev.map((msg) =>
-                  msg.id === botId
-                    ? { ...msg, content: msg.content + data }
-                    : msg,
-                ),
-              );
+              try {
+                const parsedToken = JSON.parse(data);
+
+                setMessages((prev) =>
+                  prev.map((msg) =>
+                    msg.id === botId
+                      ? { ...msg, content: msg.content + parsedToken }
+                      : msg
+                  )
+                );
+              } catch (e: unknown) {
+                console.error("Failed to parse token:", e);
+                console.error("Gagal parse:", data);
+              }
             }
           }
         }
