@@ -1,0 +1,131 @@
+import { useState, useRef, useCallback } from "react";
+import type { ChatMessage } from "../types";
+
+export function useChatStream() {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isTyping, setIsTyping] = useState(false);
+
+  // AbortController to cancel stream if the user navigates away
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const sendMessage = useCallback(async (content: string) => {
+    if (!content.trim()) return;
+
+    // Create user message object
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: content.trim(),
+      created_at: new Date().toISOString(),
+    };
+
+    // Create placeholder for bot message
+    const botId = crypto.randomUUID();
+    const botPlaceholder: ChatMessage = {
+      id: botId,
+      role: "bot",
+      content: "",
+      created_at: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMessage, botPlaceholder]);
+
+    setIsTyping(true);
+
+    try {
+      abortControllerRef.current = new AbortController();
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/chat/stream`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({ message: content }),
+          signal: abortControllerRef.current.signal,
+        },
+      );
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          window.location.href = "/login";
+        }
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      // Start processing byte stream
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder("utf-8");
+
+      if (!reader) throw new Error("Browser does not support streaming API");
+
+      let done = false;
+
+      while (!done) {
+        const { value, done: readerDone } = await reader.read();
+        done = readerDone;
+
+        if (value) {
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split("\n");
+
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              const data = line.replace("data: ", "");
+
+              if (data.trim() === "[DONE]") {
+                done = true;
+                break;
+              }
+
+              setIsTyping(false);
+
+              // Update the empty bot message
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === botId
+                    ? { ...msg, content: msg.content + data }
+                    : msg,
+                ),
+              );
+            }
+          }
+        }
+      }
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        console.error("Streaming error:", error);
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === botId
+              ? {
+                  ...msg,
+                  content:
+                    msg.content +
+                    "\n\n*(Error: Failed to load server response)*",
+                }
+              : msg,
+          ),
+        );
+      }
+    } finally {
+      setIsTyping(false);
+      abortControllerRef.current = null;
+    }
+  }, []);
+
+  const stopStreaming = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+  }, []);
+
+  return {
+    messages,
+    isTyping,
+    sendMessage,
+    stopStreaming,
+  };
+}
