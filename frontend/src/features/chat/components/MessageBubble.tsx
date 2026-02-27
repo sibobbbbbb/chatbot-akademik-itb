@@ -1,49 +1,50 @@
-import type { MessageBubbleProps } from '@/features/chat/types';
-import { TypingIndicator } from './TypingIndicator';
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { TypingIndicator } from "./TypingIndicator";
+import type { ChatMessage } from "../types";
 
-/**
- * Message bubble component for chat messages
- */
-export const MessageBubble = ({ message, isStreaming = false }: MessageBubbleProps) => {
-  const isUser = message.role === 'user';
+export interface MessageBubbleProps {
+  message: ChatMessage;
+  isStreaming?: boolean;
+}
+
+export const MessageBubble = ({ message, isStreaming }: MessageBubbleProps) => {
+  const isUser = message.role === "user";
 
   return (
-    <div
-      className={`flex items-start gap-3 max-w-3xl mx-auto w-full ${
-        isUser ? 'flex-row-reverse' : 'flex-row'
-      }`}
-    >
-      {/* Avatar */}
+    <div className={`flex w-full ${isUser ? "justify-end" : "justify-start"}`}>
       <div
-        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-medium text-sm ${
+        className={`max-w-[85%] md:max-w-[75%] px-5 py-3 ${
           isUser
-            ? 'bg-blue-600 text-white'
-            : 'bg-linear-to-br from-amber-100 to-amber-200 text-amber-700'
+            ? "bg-[#083785] text-white rounded-2xl rounded-tr-sm"
+            : "bg-white border border-gray-200 text-gray-800 rounded-2xl rounded-tl-sm shadow-sm"
         }`}
-        aria-hidden="true"
-      >
-        {isUser ? 'U' : 'AI'}
-      </div>
-
-      {/* Message Content */}
-      <div
-        className={`max-w-[80%] ${
-          isUser
-            ? 'bg-blue-600 text-white rounded-2xl rounded-tr-none'
-            : 'bg-white border border-gray-200 text-gray-800 rounded-2xl rounded-tl-none shadow-sm'
-        } px-4 py-3`}
       >
         {isStreaming ? (
-          <TypingIndicator className={isUser ? '[&>span]:bg-white/70' : ''} />
+          <TypingIndicator className="py-1" />
+        ) : isUser ? (
+          <p className="whitespace-pre-wrap leading-relaxed">
+            {message.content}
+          </p>
         ) : (
           <div
-            className={`prose prose-sm max-w-none ${
-              isUser ? 'prose-invert' : ''
-            }`}
-            // Semantic HTML structure prepared for Markdown rendering
-            // When adding markdown parser, render here instead of plain text
+            className="prose prose-sm md:prose-base prose-slate max-w-none 
+                          prose-p:leading-relaxed prose-pre:bg-gray-800 prose-pre:text-gray-100"
           >
-            <p className="m-0 whitespace-pre-wrap wrap-break-word">{message.content}</p>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {message.content}
+            </ReactMarkdown>
+          </div>
+        )}
+
+        {!isStreaming && (
+          <div
+            className={`text-[10px] mt-2 text-right ${isUser ? "text-blue-200" : "text-gray-400"}`}
+          >
+            {new Date(message.created_at).toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
           </div>
         )}
       </div>
