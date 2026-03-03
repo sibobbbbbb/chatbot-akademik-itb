@@ -1,0 +1,59 @@
+from datetime import datetime, timezone
+from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlmodel import select
+from app.models.chat import ChatSession, ChatMessage
+
+async def create_session(session: AsyncSession, user_id: int, title: str) -> ChatSession:
+    """Create a new chat session in the database."""
+    db_session = ChatSession(user_id=user_id, title=title)
+    session.add(db_session)
+    await session.commit()
+    await session.refresh(db_session)
+    return db_session
+
+async def get_user_sessions(session: AsyncSession, user_id: int) -> list[ChatSession]:
+    """Retrieve all chat sessions for a user, ordered by most recently updated."""
+    statement = select(ChatSession).where(
+        ChatSession.user_id == user_id
+    ).order_by(ChatSession.updated_at.desc())
+    
+    result = await session.exec(statement)
+    return result.all()
+
+async def create_message(session: AsyncSession, session_id: str, sender: str, content: str) -> ChatMessage:
+    """Create a new chat message in the database linked to a specific session."""
+    # Create the message
+    db_msg = ChatMessage(session_id=session_id, sender=sender, content=content)
+    session.add(db_msg)
+    
+    # Update the session's updated_at timestamp
+    statement = select(ChatSession).where(ChatSession.id == session_id)
+    result = await session.exec(statement)
+    chat_session = result.first()
+    if chat_session:
+        chat_session.updated_at = datetime.now(timezone.utc)
+        session.add(chat_session)
+        
+    await session.commit()
+    await session.refresh(db_msg)
+    
+    return db_msg
+
+async def get_session_messages(session: AsyncSession, session_id: str, user_id: int):
+    """Retrieve message history for a specific session (with user ownership validation)."""
+    # Validate session ownership
+    session_statement = select(ChatSession).where(
+        ChatSession.id == session_id, 
+        ChatSession.user_id == user_id
+    )
+    session_result = await session.exec(session_statement)
+    if not session_result.first():
+        return None
+
+    # Retrieve messages
+    msg_statement = select(ChatMessage).where(
+        ChatMessage.session_id == session_id
+    ).order_by(ChatMessage.created_at.asc())
+    
+    msg_result = await session.exec(msg_statement)
+    return msg_result.all()
