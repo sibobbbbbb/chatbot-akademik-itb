@@ -9,7 +9,7 @@ export interface MessageBubbleProps {
 }
 
 export const MessageBubble = ({ message, isStreaming }: MessageBubbleProps) => {
-  const isUser = message.role === "user";
+  const isUser = message.sender === "user";
 
   return (
     <div className={`flex w-full ${isUser ? "justify-end" : "justify-start"}`}>

@@ -1,20 +1,69 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { MessageSquare, Sparkles } from "lucide-react";
+import { useRef, useEffect, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { MessageSquare, Sparkles, Loader2 } from "lucide-react";
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
-import { APP_COLORS } from "@/utils/constants";
 import { useChatStream } from "../api/useChatStream";
+import { useChatMessages } from "../api/messages";
+import { useChatSessions, useCreateSession } from "../api/sessions";
+import { APP_COLORS } from "@/utils/constants";
 
 /**
  * Chat View component
  */
 export const ChatView = () => {
-  const { messages, isTyping, sendMessage } = useChatStream();
-  const [currentSessionTitle, setCurrentSessionTitle] = useState("New Chat");
+  const navigate = useNavigate();
+  const { sessionId } = useParams();
+  const { messages, setMessages, isTyping, sendMessage } = useChatStream();
+  const { mutateAsync: createSession } = useCreateSession();
+
+  // Load Messages
+  const { data: historyData, isLoading: isHistoryLoading } =
+    useChatMessages(sessionId);
+
+  // Load Sessions
+  const { data: sessionData } = useChatSessions();
 
   // Ref for auto-scrolling
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Get current session title for header
+  const currentSession = sessionData?.sessions.find((s) => s.id === sessionId);
+  const currentSessionTitle = sessionId
+    ? currentSession?.title || "Loading..."
+    : messages.length > 0
+      ? messages[0].content.substring(0, 50) +
+        (messages[0].content.length > 50 ? "..." : "")
+      : "New Chat";
+
+  const previousSessionIdRef = useRef<string | undefined>(undefined);
+
+  // Sync chat history when sessionId changes
+  useEffect(() => {
+    // New Chat Session
+    if (!sessionId) {
+      setMessages([]);
+      previousSessionIdRef.current = undefined;
+      return;
+    }
+
+    // Existing Session
+    if (historyData) {
+      const isJustCreatedFromNewChat = previousSessionIdRef.current === undefined;
+
+      // if from new chat
+      if (isJustCreatedFromNewChat && isTyping) {
+        previousSessionIdRef.current = sessionId;
+        return; 
+      }
+
+      // if from another session, load history
+      setMessages(historyData.messages);
+      previousSessionIdRef.current = sessionId;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, historyData, setMessages]);
 
   // Auto-scroll to bottom
   const scrollToBottom = useCallback(() => {
@@ -28,21 +77,25 @@ export const ChatView = () => {
   // Handle sending a message
   const handleSendMessage = useCallback(
     async (content: string) => {
-      if (messages.length === 0) {
-        setCurrentSessionTitle(
-          content.slice(0, 50) + (content.length > 50 ? "..." : ""),
-        );
+      let activeSessionId = sessionId;
+
+      if (!activeSessionId) {
+        const newTitle =
+          content.slice(0, 50) + (content.length > 50 ? "..." : "");
+        const newSession = await createSession(newTitle);
+        activeSessionId = newSession.id;
+        navigate(`/chat/${activeSessionId}`, { replace: true });
       }
-      await sendMessage(content);
+      await sendMessage(content, activeSessionId);
     },
-    [messages.length, sendMessage],
+    [sessionId, createSession, navigate, sendMessage],
   );
 
   return (
     <div className="flex-1 flex flex-col h-full bg-gray-50">
       {/* Chat Header */}
       <header className="px-6 py-4 border-b border-gray-200 bg-white shrink-0">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
             style={{ backgroundColor: `${APP_COLORS.ITB_NAVY}15` }}
@@ -61,7 +114,12 @@ export const ChatView = () => {
       {/* Messages Area */}
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
         {/* Empty State */}
-        {messages.length === 0 ? (
+        {isHistoryLoading ? (
+          /* Loading State */
+          <div className="flex-1 flex items-center justify-center h-full">
+            <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+          </div>
+        ) : messages.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 h-full">
             <div
               className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
@@ -82,7 +140,7 @@ export const ChatView = () => {
           <div className="py-6 px-4 space-y-6">
             {messages.map((message) => {
               const isWaitingForStream =
-                isTyping && message.role === "bot" && message.content === "";
+                isTyping && message.sender === "bot" && message.content === "";
 
               return (
                 <MessageBubble
@@ -97,7 +155,7 @@ export const ChatView = () => {
         )}
       </div>
 
-      {/* Input Area - Fixed at bottom */}
+      {/* Input Area */}
       <div className="p-4 bg-white border-t border-gray-200 shrink-0">
         <div className="max-w-3xl mx-auto">
           <ChatInput

@@ -1,9 +1,9 @@
 // Chat Message Types
-export type MessageRole = 'user' | 'bot';
+export type MessageSender = 'user' | 'bot';
 
 export interface ChatMessage {
   id: string;
-  role: MessageRole;
+  sender: MessageSender;
   content: string;
   created_at: string;
 }

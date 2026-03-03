@@ -2,8 +2,8 @@ import { useState, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
-import type { ChatSession } from '@/features/chat/types';
 import { APP_COLORS } from '@/utils/constants';
+import { useChatSessions } from '@/features/chat/api/sessions';
 
 /**
  * Main layout component
@@ -12,13 +12,12 @@ export const MainLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-
-  // Dummy sessions for UI - will be replaced with API data
-  // TODO: Integrate with API to fetch actual chat sessions for the user
-  const sessions: ChatSession[] = [];
+  const { data: sessionData, isLoading } = useChatSessions();
+  const sessions = sessionData?.sessions || [];
 
   // Get current session ID from URL
-  const currentSessionId = location.pathname.split('/chat/')[1]?.split('/')[0];
+  const pathParts = location.pathname.split('/');
+  const currentSessionId = pathParts.length > 2 && pathParts[1] === 'chat' ? pathParts[2] : undefined;
 
   const handleNewChat = useCallback(() => {
     setSidebarOpen(false);
@@ -40,7 +39,7 @@ export const MainLayout = () => {
       <Sidebar
         isOpen={sidebarOpen}
         onClose={handleCloseSidebar}
-        sessions={sessions}
+        sessions={isLoading ? [] : sessions}
         currentSessionId={currentSessionId}
         onNewChat={handleNewChat}
         onSelectSession={handleSelectSession}

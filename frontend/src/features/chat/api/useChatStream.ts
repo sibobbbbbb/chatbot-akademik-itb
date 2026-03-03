@@ -1,20 +1,22 @@
 import { useState, useRef, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ChatMessage } from "../types";
 
 export function useChatStream() {
+  const queryClient = useQueryClient();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
 
   // AbortController to cancel stream if the user navigates away
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string,sessionId?: string) => {
     if (!content.trim()) return;
 
     // Create user message object
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
-      role: "user",
+      sender: "user",
       content: content.trim(),
       created_at: new Date().toISOString(),
     };
@@ -23,7 +25,7 @@ export function useChatStream() {
     const botId = crypto.randomUUID();
     const botPlaceholder: ChatMessage = {
       id: botId,
-      role: "bot",
+      sender: "bot",
       content: "",
       created_at: new Date().toISOString(),
     };
@@ -43,7 +45,7 @@ export function useChatStream() {
             "Content-Type": "application/json",
           },
           credentials: "include",
-          body: JSON.stringify({ message: content }),
+          body: JSON.stringify({ message: content, session_id: sessionId }),
           signal: abortControllerRef.current.signal,
         },
       );
@@ -79,8 +81,6 @@ export function useChatStream() {
                 done = true;
                 break;
               }
-
-              setIsTyping(false);
 
               // Update the empty bot message
               try {
@@ -120,8 +120,12 @@ export function useChatStream() {
     } finally {
       setIsTyping(false);
       abortControllerRef.current = null;
+      if (sessionId) {
+        queryClient.invalidateQueries({ queryKey: ["chat", "messages", sessionId] });
+        queryClient.invalidateQueries({ queryKey: ["chat", "sessions"] });
+      }
     }
-  }, []);
+  }, [queryClient]);
 
   const stopStreaming = useCallback(() => {
     if (abortControllerRef.current) {
@@ -131,6 +135,7 @@ export function useChatStream() {
 
   return {
     messages,
+    setMessages,
     isTyping,
     sendMessage,
     stopStreaming,
