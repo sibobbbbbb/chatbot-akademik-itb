@@ -11,6 +11,7 @@ import { LoginView } from "@/features/auth/components/LoginView";
 import { ChatView } from "@/features/chat/components/ChatView";
 import { DocumentManagementView } from "@/features/admin/components/DocumentManagementView";
 import { IndexingMonitorView } from "@/features/admin/components/IndexingMonitorView";
+import { AuditLogView } from "@/features/admin/components/AuditLogView";
 
 export const router = createBrowserRouter([
   {
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
               { path: "/admin", element: (<div className="p-8"> Dashboard Admin (Not Implemented Yet) </div>) },
               { path: "/admin/documents", element: <DocumentManagementView /> },
               { path: "/admin/indexing", element: <IndexingMonitorView /> },
+              { path: "/admin/audit-logs", element: <AuditLogView /> },
             ],
           },
 

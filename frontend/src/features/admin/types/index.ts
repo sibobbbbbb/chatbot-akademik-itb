@@ -1,3 +1,4 @@
+// --- Document Sections ---
 export type AccessLevel = 'public' | 'dosen' | 'admin';
 
 export interface DocumentData {
@@ -15,7 +16,14 @@ export interface DocumentData {
   uploaded_at: string;
   updated_at: string;
 }
+export interface UploadDocumentResponse {
+  id: string;
+  name: string;
+  version: string;
+  message: string;
+}
 
+// --- Indexing Job Sections ---
 export type JobStatus = 'pending' | 'extracting' | 'chunking' | 'embedding' | 'storing' | 'done' | 'failed';
 
 export interface IndexingJob {
@@ -32,16 +40,24 @@ export interface IndexingJob {
   created_at: string;
 }
 
+// --- Audit Log Sections ---
+export type AuditLogStatus = 'SUCCESS' | 'ERROR' | 'WARNING' | 'INFO';
+
+export interface AuditLog {
+  id: number;
+  action: string;
+  resource_action?: string | null;
+  endpoint: string;
+  user_identity: string;
+  status: AuditLogStatus;
+  details?: string | null;
+  timestamp: string;
+}
+
+// --- Pagination Response ---
 export interface PaginatedResponse<T> {
   data: T[];
   page: number;
   limit: number;
   total: number;
-}
-
-export interface UploadDocumentResponse {
-  id: string;
-  name: string;
-  version: string;
-  message: string;
 }

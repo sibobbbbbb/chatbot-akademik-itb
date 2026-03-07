@@ -4,9 +4,14 @@ import {
   type IndexingJob,
   type PaginatedResponse,
   type UploadDocumentResponse,
+  type AuditLog,
 } from "../types";
 
 export const adminApi = {
+  /*
+    --- Document Management API Endpoints ---
+  */
+
   // Fetch list of documents
   getDocuments: async (
     skip = 0,
@@ -32,13 +37,32 @@ export const adminApi = {
     });
   },
 
+  /*
+    --- Indexing Job API Endpoints ---
+  */
+
   // Fetch indexing job status (NOTE: For now use polling system)
   getIndexingJob: async (jobId: number): Promise<IndexingJob> => {
     return apiFetch(`/admin/indexing/${jobId}`);
   },
 
   // Get list of indexing jobs (for admin dashboard)
-  getIndexingJobs: async (skip = 0, limit = 50): Promise<PaginatedResponse<IndexingJob>> => {
+  getIndexingJobs: async (
+    skip = 0,
+    limit = 50,
+  ): Promise<PaginatedResponse<IndexingJob>> => {
     return apiFetch(`/admin/indexing?skip=${skip}&limit=${limit}`);
+  },
+
+  /*
+    --- Audit Log API Endpoints ---
+  */
+
+  // Fetch audit logs
+  getAuditLogs: async (
+    skip = 0,
+    limit = 100,
+  ): Promise<PaginatedResponse<AuditLog>> => {
+    return apiFetch(`/admin/audit-logs?skip=${skip}&limit=${limit}`);
   },
 };

@@ -109,6 +109,7 @@ export const Sidebar = ({
                   label="Dashboard"
                   isActive={location.pathname === "/admin"}
                 />
+
                 <AdminMenuItem
                   to="/admin/documents"
                   icon={<FolderGit2 size={18} />}
@@ -116,11 +117,18 @@ export const Sidebar = ({
                   isActive={location.pathname.startsWith("/admin/documents")}
                 />
 
-                <AdminMenuItem 
-                  to="/admin/indexing" 
-                  icon={<Database size={18} />} 
-                  label="Monitor AI" 
-                  isActive={location.pathname.startsWith('/admin/indexing')} 
+                <AdminMenuItem
+                  to="/admin/indexing"
+                  icon={<Database size={18} />}
+                  label="Monitor AI"
+                  isActive={location.pathname.startsWith("/admin/indexing")}
+                />
+
+                <AdminMenuItem
+                  to="/admin/audit-logs"
+                  icon={<ShieldAlert size={18} />}
+                  label="Audit Logs"
+                  isActive={location.pathname.startsWith("/admin/audit-logs")}
                 />
 
                 {/* MENU SUPER ADMIN */}

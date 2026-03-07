@@ -19,7 +19,7 @@ class CRUDAudit:
             .where(*filters)
             .offset(offset)
             .limit(limit)
-            .order_by(AuditLog.created_at.desc())
+            .order_by(AuditLog.timestamp.desc())
         )
         result = await db.exec(statement)
         return result.all()

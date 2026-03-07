@@ -21,15 +21,19 @@ class AuditLogRoute(APIRoute):
             # Default
             user_identity = "ANONYMOUS"
             
-            # Extract To Get User Identity
-            auth_header = request.headers.get("Authorization")
-            if auth_header and auth_header.startswith("Bearer "):
-                token = auth_header.split(" ")[1]
+            # Get User Identity
+            token = request.cookies.get("access_token")
+            if not token:
+                auth_header = request.headers.get("Authorization")
+                if auth_header and auth_header.startswith("Bearer "):
+                    token = auth_header.split(" ")[1]
+            
+            if token:
                 try:
                     payload = jwt.decode(
                         token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
                     )
-                    user_identity = payload.get("sub")
+                    user_identity = str(payload.get("sub", "UNKNOWN_USER"))
                 except JWTError:
                     user_identity = "INVALID_TOKEN"
                 except Exception:
@@ -37,13 +41,15 @@ class AuditLogRoute(APIRoute):
 
             # Record request start time
             start_time = time.time()
+            status_text = "FAILED"
+            status_code = 500
+            details = "Unknown error"
 
             # Execute The Request
             try:
                 response: Response = await original_route_handler(request)
                 status_code = response.status_code
                 status_text = "SUCCESS" if 200 <= status_code < 400 else "FAILED"
-
                 details = f"Status Code: {status_code}"
 
             except Exception as e:
