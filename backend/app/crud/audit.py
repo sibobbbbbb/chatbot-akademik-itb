@@ -13,7 +13,7 @@ class CRUDAudit:
         offset: int = 0,
         limit: int = 100,
     ) -> List[AuditLog]:
-        """Retrieve multiple indexing jobs with pagination and sorting."""
+        """Retrieve multiple audit log with pagination and sorting."""
         statement = (
             select(AuditLog)
             .where(*filters)

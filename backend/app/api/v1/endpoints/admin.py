@@ -23,6 +23,34 @@ router = APIRouter(route_class=AuditLogRoute)
 
 
 # --- Endpoints for Super Admin only ---
+@router.get("/users")
+async def get_users(
+    db: AsyncSession = Depends(deps.get_session),
+    current_super_admin: User = Depends(deps.get_current_super_admin),
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """Retrieve list of all users with pagination. Requires Super Admin privileges."""
+    
+    users = await crud.user.get_multi_by_filters(db, offset=skip, limit=limit)
+    
+    formatted_users = []
+    for u in users:
+        formatted_users.append({
+            "id": u.id,
+            "identity_number": u.identity_number,
+            "email": u.email,
+            "full_name": u.full_name,
+            "role": u.role,
+            "is_admin": u.is_admin,
+        })
+
+    return {
+        "data": formatted_users,
+        "page": (skip // limit) + 1,
+        "limit": limit,
+    }
+
 @router.post("/promote/{target_identity_number}")
 async def promote_admin(
     target_identity_number: str,
@@ -96,7 +124,6 @@ async def get_all_documents(
         "data": documents,
         "page": (skip // limit) + 1,
         "limit": limit,
-        "total": len(documents),
     }
 
 
@@ -263,7 +290,6 @@ async def get_all_indexing_jobs(
         "data": jobs,
         "page": (skip // limit) + 1,
         "limit": limit,
-        "total": len(jobs),
     }
 
 
@@ -298,5 +324,4 @@ async def get_audit_logs(
         "data": logs,
         "page": (skip // limit) + 1,
         "limit": limit,
-        "total": len(logs),
     }

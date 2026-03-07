@@ -1,4 +1,6 @@
 export interface UserProfile {
+  id: number;
+  email: string;
   identity_number: string;
   full_name: string;
   role: string;

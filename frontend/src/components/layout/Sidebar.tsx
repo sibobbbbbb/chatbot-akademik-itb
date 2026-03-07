@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   LayoutDashboard,
   Database,
+  UserRoundKey
 } from "lucide-react";
 import { useAuthUser } from "@/features/auth/api/auth";
 import type { SidebarProps } from "@/features/chat/types";
@@ -135,7 +136,7 @@ export const Sidebar = ({
                 {user?.is_super_admin && (
                   <AdminMenuItem
                     to="/super-admin"
-                    icon={<ShieldAlert size={18} />}
+                    icon={<UserRoundKey size={18} />}
                     label="Admin Management"
                     isActive={location.pathname.startsWith("/super-admin")}
                   />

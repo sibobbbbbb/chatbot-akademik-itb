@@ -3,9 +3,11 @@ import { adminApi } from "./adminApi";
 
 // Query keys for cache management
 export const adminKeys = {
-  documents: ["admin", "documents"] as const,
-  indexingJob: (id: number) => ["admin", "indexingJob", id] as const,
-  auditLogs: ["admin", "auditLogs"] as const,
+  documents: ['admin', 'documents'] as const,
+  indexingJob: (id: number) => ['admin', 'indexingJob', id] as const,
+  indexingJobs: ['admin', 'indexingJobs'] as const,
+  auditLogs: ['admin', 'auditLogs'] as const,
+  users: ['admin', 'users'] as const,
 };
 
 /* --- Document Management Hooks --- */
@@ -26,6 +28,7 @@ export const useUploadDocument = () => {
     mutationFn: (formData: FormData) => adminApi.uploadDocument(formData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.documents });
+      queryClient.invalidateQueries({ queryKey: adminKeys.indexingJobs });
     },
   });
 };
@@ -64,7 +67,7 @@ export const useIndexingJobPolling = (jobId: number | null) => {
 // Hook for fetching list of indexing jobs
 export const useIndexingJobs = (skip = 0, limit = 50) => {
   return useQuery({
-    queryKey: [...adminKeys.indexingJob(0), "all", skip, limit],
+    queryKey: [...adminKeys.indexingJobs, "all", skip, limit],
     queryFn: () => adminApi.getIndexingJobs(skip, limit),
     refetchInterval: 3000,
   });
@@ -76,5 +79,27 @@ export const useAuditLogs = (skip = 0, limit = 100) => {
   return useQuery({
     queryKey: [...adminKeys.auditLogs, skip, limit],
     queryFn: () => adminApi.getAuditLogs(skip, limit),
+  });
+};
+
+
+/* --- Super Admin Hooks --- */
+// Hook for fetching list of users
+export const useUsers = (skip = 0, limit = 100) => {
+  return useQuery({
+    queryKey: [...adminKeys.users, skip, limit],
+    queryFn: () => adminApi.getUsers(skip, limit),
+  });
+};
+
+// Hook for updating user role (promote/demote admin)
+export const useUpdateUserRole = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ identityNumber, action }: { identityNumber: string; action: 'promote' | 'demote' }) => 
+      adminApi.updateUserRole(identityNumber, action),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.users });
+    },
   });
 };

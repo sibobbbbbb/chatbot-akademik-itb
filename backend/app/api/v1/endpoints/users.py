@@ -11,6 +11,8 @@ async def read_user_me(current_user: User = Depends(deps.get_current_user)):
     Get the profile data of the currently logged-in user.
     """
     return {
+        "id": current_user.id,
+        "email": current_user.email,
         "identity_number": current_user.identity_number,
         "full_name": current_user.full_name,
         "role": current_user.role,

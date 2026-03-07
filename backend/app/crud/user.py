@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any, Optional, List
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlalchemy.sql.elements import BinaryExpression
@@ -17,6 +17,24 @@ class CRUDUser:
         statement = select(User).where(*filters)
         result = await db.exec(statement)
         return result.first()
+
+    async def get_multi_by_filters(
+        self,
+        db: AsyncSession,
+        *filters: BinaryExpression,
+        offset: int = 0,
+        limit: int = 100,
+    ) -> List[User]:
+        """Retrieve multiple Users with pagination and sorting."""
+        statement = (
+            select(User)
+            .where(*filters)
+            .offset(offset)
+            .limit(limit)
+            .order_by(User.is_admin.desc())
+        )
+        result = await db.exec(statement)
+        return result.all()
 
     async def create(self, db: AsyncSession, obj_in: User) -> User:
         """

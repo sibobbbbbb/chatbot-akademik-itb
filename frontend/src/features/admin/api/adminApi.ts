@@ -1,13 +1,15 @@
 import { apiFetch } from "@/lib/api";
-import {
-  type DocumentData,
-  type IndexingJob,
-  type PaginatedResponse,
-  type UploadDocumentResponse,
-  type AuditLog,
+import type {
+  DocumentData,
+  IndexingJob,
+  PaginatedResponse,
+  UploadDocumentResponse,
+  AuditLog,
 } from "../types";
+import { type UserProfile } from '@/features/auth/types';
 
 export const adminApi = {
+
   /*
     --- Document Management API Endpoints ---
   */
@@ -64,5 +66,20 @@ export const adminApi = {
     limit = 100,
   ): Promise<PaginatedResponse<AuditLog>> => {
     return apiFetch(`/admin/audit-logs?skip=${skip}&limit=${limit}`);
+  },
+
+  /* 
+    --- Super Admin API Endpoints ---
+  */
+  // Fetch list of users (for super admin management)
+  getUsers: async (skip = 0, limit = 100): Promise<PaginatedResponse<UserProfile>> => {
+    return apiFetch(`/admin/users?skip=${skip}&limit=${limit}`);
+  },
+
+  // Update user role (promote/demote)
+  updateUserRole: async (identityNumber: string, action: 'promote' | 'demote'): Promise<{ status: string; message: string }> => {
+    return apiFetch(`/admin/${action}/${identityNumber}`, {
+      method: 'POST',
+    });
   },
 };

@@ -12,6 +12,7 @@ import { ChatView } from "@/features/chat/components/ChatView";
 import { DocumentManagementView } from "@/features/admin/components/DocumentManagementView";
 import { IndexingMonitorView } from "@/features/admin/components/IndexingMonitorView";
 import { AuditLogView } from "@/features/admin/components/AuditLogView";
+import { AdminManagementView } from "@/features/admin/components/AdminManagementView";
 
 export const router = createBrowserRouter([
   {
@@ -45,7 +46,7 @@ export const router = createBrowserRouter([
           {
             element: <SuperAdminRoute />,
             children: [
-              { path: "/super-admin", element: (<div className="p-8">Dashboard Super Admin (Not Implemented Yet)</div>) },
+              { path: "/super-admin", element: <AdminManagementView /> },
             ],
           },
 
