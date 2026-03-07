@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
-from sqlmodel import select
 from fastapi_sso.sso.microsoft import MicrosoftSSO
 from fastapi.responses import RedirectResponse, JSONResponse
 
 from app.core.config import settings
 from app.core.db import get_session
+from app.core.security import create_access_token
 from app.models.user import User, UserRole
-from app.core.security import create_access_token, is_super_admin
+from app import crud
 
 router = APIRouter()
 
@@ -18,8 +18,9 @@ microsoft_sso = MicrosoftSSO(
     client_secret=settings.MICROSOFT_CLIENT_SECRET,
     tenant=settings.MICROSOFT_TENANT,
     redirect_uri=f"{settings.BASE_URL}{settings.API_V1_STR}/auth/callback/microsoft",
-    allow_insecure_http=settings.ENVIRONMENT == "development"
+    allow_insecure_http=settings.ENVIRONMENT == "development",
 )
+
 
 @router.get("/login/microsoft")
 async def login_microsoft():
@@ -27,64 +28,76 @@ async def login_microsoft():
     with microsoft_sso:
         return await microsoft_sso.get_login_redirect()
 
+
 @router.get("/callback/microsoft")
 async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_session)):
     """Handle Microsoft callback, process user data, and issue internal JWT."""
+    
+    # Microsft SSO verification
     try:
         with microsoft_sso:
             user_sso = await microsoft_sso.verify_and_process(request)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"SSO Authentication failed: {str(e)}")
+        raise HTTPException(
+            status_code=400, detail=f"SSO Authentication failed: {str(e)}"
+        )
 
     if not user_sso or not user_sso.email:
-        raise HTTPException(status_code=400, detail="Unable to retrieve email from SSO provider")
+        raise HTTPException(
+            status_code=400, detail="Unable to retrieve email from SSO provider"
+        )
 
-    # Extract NIM/NIP from email
-    # TODO: Implement more robust parsing logic
+    
+    # - TODO: Implement proper role assignment logic based on email domain or other attributes
+    # - Email format: NIM@ROLE.itb.ac.id
+    # - ex: 13522142@mahasiswa.itb.ac.id
     email_parts = user_sso.email.split("@")
     identity_number = email_parts[0]
+    role = UserRole.STUDENT if "mahasiswa" in email_parts[1] else UserRole.STAFF
+    
+    user = await crud.user.get_user_by_filters(
+        db, (User.identity_number == identity_number) | (User.email == user_sso.email)
+    )
 
-    statement = select(User).where(User.email == user_sso.email)
-    result = await db.exec(statement)
-    user = result.one_or_none()
-    
     if not user:
-        # If new user logging in via SSO for the first time, create new record
-        # TODO: Implement more robust role assignment logic based on email domain or other attributes
-        auto_role = UserRole.STAFF if is_super_admin(identity_number) else UserRole.STUDENT
-        
-        user = User(
-            identity_number=identity_number,
-            email=user_sso.email,
-            full_name=user_sso.display_name or "New User",
-            role=auto_role,
-            is_admin=is_super_admin(identity_number)
+        # Create new user if not exists
+        user = await crud.user.create(
+            db,
+            obj_in=User(
+                identity_number=identity_number,
+                email=user_sso.email,
+                full_name=user_sso.display_name or "New User",
+                role=role,
+                is_admin=False, 
+            ),
         )
-        db.add(user)
     else:
-        # If user exists, just update last_login
-        user.last_login = datetime.now(timezone.utc)
-        
-    await db.commit()
-    await db.refresh(user)
-    
+        # Update existing user data on login
+        update_data = {
+            "full_name": user_sso.display_name or user.full_name,
+            "email": user_sso.email,
+            "last_login": datetime.now(timezone.utc),
+        }
+        user = await crud.user.update(db, db_obj=user, obj_in=update_data)
+
     # Issue internal JWT token
     access_token = create_access_token(
         subject=user.identity_number, role=user.role.value
     )
-    
-    response = RedirectResponse(url=settings.ORIGINS[0]) # redirect to frontend
-    
+
+    response = RedirectResponse(url=settings.ORIGINS[0])
+
     response.set_cookie(
         key="access_token",
         value=access_token,
         httponly=True,
         secure=settings.ENVIRONMENT != "development",
         samesite="lax",
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
-    
+
     return response
+
 
 @router.post("/logout")
 async def logout():
