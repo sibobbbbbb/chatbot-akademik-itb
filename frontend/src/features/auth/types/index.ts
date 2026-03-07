@@ -3,4 +3,5 @@ export interface UserProfile {
   full_name: string;
   role: string;
   is_admin: boolean;
+  is_super_admin: boolean;
 }
