@@ -12,3 +12,4 @@ passlib[bcrypt]
 alembic
 fastapi-sso
 aiofiles
+python-multipart
