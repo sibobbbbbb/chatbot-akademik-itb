@@ -9,6 +9,7 @@ class AuditLog(SQLModel, table=True):
     # Attribut
     id: Optional[int] = Field(default=None, primary_key=True)
     action: str = Field(index=True)
+    resource_action: Optional[str] = None # UPLOAD_DOCUMENT, DELETE_DOCUMENT, UPDATE_METADATA
     endpoint: str
     user_identity: str = Field(index=True, default="ANONYMOUS")
     status: str = Field(default="SUCCESS")

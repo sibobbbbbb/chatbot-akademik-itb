@@ -1,48 +1,45 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Any, Optional
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    UploadFile,
+    File,
+    Form,
+    BackgroundTasks,
+)
 from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import Any
 
 from app import crud
+from app import services
 from app.api import deps
-from app.core.security import is_super_admin
 from app.models.user import User
+from app.schemas.document import DocumentUpdate
 from app.core.route_handler import AuditLogRoute
+from app.models.document import Document, AccessLevel
+
 
 router = APIRouter(route_class=AuditLogRoute)
 
+
+# --- Endpoints for Super Admin only ---
 @router.post("/promote/{target_identity_number}")
 async def promote_admin(
     target_identity_number: str,
     db: AsyncSession = Depends(deps.get_session),
-    current_user: User = Depends(deps.get_current_user),
+    current_super_admin: User = Depends(deps.get_current_super_admin),
 ) -> Any:
-    """
-    Promote user to Admin.
-    Requires Super Admin privileges.
-    """
-    # Security Check
-    if not current_user:
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized: No user logged in."
-        )
+    """Promote user to Admin. Requires Super Admin privileges."""
 
-    if not is_super_admin(current_user.identity_number):
-        raise HTTPException(
-            status_code=403,
-            detail="Forbidden: Only Super Admins can promote users."
-        )
-    
-    # Get user target 
-    user_target = await crud.user.get_by_identity_number(db, identity_number=target_identity_number)
-    
-    # Handle Error
+    # Get target user
+    user_target = await crud.user.get_user_by_filters(
+        db, User.identity_number == target_identity_number
+    )
+
+    # Handle error
     if not user_target:
-        raise HTTPException(
-            status_code=404,
-            detail="User not found in database."
-        )
-    
+        raise HTTPException(status_code=404, detail="User not found in database.")
+
     if user_target.is_admin:
         return {"message": f"User {user_target.full_name} is already an admin."}
 
@@ -51,5 +48,255 @@ async def promote_admin(
 
     return {
         "status": "success",
-        "message": f"User {updated_user.full_name} ({updated_user.identity_number}) has been promoted to Admin."
+        "message": f"User {updated_user.full_name} ({updated_user.identity_number}) has been promoted to Admin.",
+    }
+
+
+@router.post("/demote/{target_identity_number}")
+async def demote_admin(
+    target_identity_number: str,
+    db: AsyncSession = Depends(deps.get_session),
+    current_super_admin: User = Depends(deps.get_current_super_admin),
+) -> Any:
+    """Demote user from Admin. Requires Super Admin privileges."""
+
+    # Get target user
+    user_target = await crud.user.get_user_by_filters(
+        db, User.identity_number == target_identity_number
+    )
+
+    # Handle error
+    if not user_target:
+        raise HTTPException(status_code=404, detail="User not found in database.")
+
+    if not user_target.is_admin:
+        return {"message": f"User {user_target.full_name} is not an admin."}
+
+    # Execute changes via CRUD
+    updated_user = await crud.user.demote_from_admin(db, db_obj=user_target)
+
+    return {
+        "status": "success",
+        "message": f"User {updated_user.full_name} ({updated_user.identity_number}) has been demoted from Admin.",
+    }
+
+
+# --- Endpoints for Admin and Super Admin ---
+# --- Document management
+@router.get("/documents")
+async def get_all_documents(
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """Retrieve all documents (Admin only)."""
+    documents = await crud.document.get_multi_by_filters(db, offset=skip, limit=limit)
+    return {
+        "data": documents,
+        "page": (skip // limit) + 1,
+        "limit": limit,
+        "total": len(documents),
+    }
+
+
+@router.get("/documents/{document_id}")
+async def get_document_detail(
+    document_id: str,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+):
+    """
+    Retrieve detailed information about a specific document, including its metadata and replacement history.
+    """
+    doc = await crud.document.get_by_id(db, id=document_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return doc
+
+
+@router.post("/documents/upload")
+async def upload_new_document(
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+    # --- Form Data Fields ---
+    file: UploadFile = File(...),
+    name: str = Form(..., description="Document name/Major category"),
+    version: str = Form(..., description="Document version, e.g: v1, v2, etc."),
+    year: Optional[int] = Form(None, description="Year the document is effective"),
+    category: Optional[str] = Form(None),
+    access_level: AccessLevel = Form(AccessLevel.PUBLIC),
+    replaces_id: Optional[str] = Form(
+        None, description="ID of old document being replaced"
+    ),
+    description: Optional[str] = Form(None),
+) -> Any:
+    """Upload a new document, auto-detect replaces_id, and trigger AI Indexing."""
+
+    # Validate file type (Basic security)
+    file_type = [
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ]
+    if file.content_type not in file_type:
+        raise HTTPException(
+            status_code=400, detail="Only PDF and XLSX files are allowed."
+        )
+
+    # Prepare Document object for creation
+    doc_in = Document(
+        filename=file.filename,
+        name=name,
+        version=version,
+        year=year,
+        category=category,
+        access_level=access_level,
+        replaces_id=replaces_id,
+        description=description,
+        is_active=True,
+        uploaded_by=current_admin.id,
+    )
+
+    # Execute orchestration via Service
+    new_doc = await services.document_service.upload_document(
+        db=db,
+        upload_file=file,
+        doc_in=doc_in,
+        uploaded_by=current_admin.id,
+        background_tasks=background_tasks,
+    )
+
+    return {
+        "id": new_doc.id,
+        "name": new_doc.name,
+        "version": new_doc.version,
+        "message": "Document uploaded successfully and is being processed for AI indexing.",
+    }
+
+
+@router.patch("/documents/{document_id}")
+async def update_document_metadata(
+    document_id: str,
+    metadata_in: DocumentUpdate,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+) -> Any:
+    """Update metadata and sync relevant fields to ChromaDB."""
+
+    update_data = metadata_in.model_dump(exclude_unset=True)
+
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No fields provided for update.")
+
+    updated_doc = await services.document_service.update_metadata(
+        db=db, document_id=document_id, metadata_in=update_data
+    )
+    return {
+        "id": updated_doc.id,
+        "updated_fields": list(update_data.keys()),
+        "chromadb_synced": True,
+    }
+
+
+@router.delete("/documents/{document_id}")
+async def delete_document(
+    document_id: str,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+) -> Any:
+    """Permanently delete a document from PostgreSQL and ChromaDB."""
+    result = await services.document_service.delete_document(
+        db=db, document_id=document_id
+    )
+    return result
+
+
+@router.post("/documents/{document_id}/activate")
+async def activate_document(
+    document_id: str,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+):
+    """Activate a document for versioning purposes."""
+    updated_doc = await services.document_service.update_metadata(
+        db, document_id, {"is_active": True}
+    )
+    return {
+        "id": updated_doc.id,
+        "is_active": updated_doc.is_active,
+        "chromadb_synced": True,
+    }
+
+
+@router.post("/documents/{document_id}/deactivate")
+async def deactivate_document(
+    document_id: str,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+):
+    """Deactivate a document for versioning purposes."""
+    updated_doc = await services.document_service.update_metadata(
+        db, document_id, {"is_active": False}
+    )
+    return {
+        "id": updated_doc.id,
+        "is_active": updated_doc.is_active,
+        "chromadb_synced": True,
+    }
+
+
+# --- INDEXING JOBS MANAGEMENT
+
+@router.get("/indexing")
+async def get_all_indexing_jobs(
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+    skip: int = 0,
+    limit: int = 50,
+) -> Any:
+    """Retrieve all indexing jobs for monitoring."""
+
+    jobs = await crud.indexing.get_multi_by_filters(db, offset=skip, limit=limit)
+
+    return {
+        "data": jobs,
+        "page": (skip // limit) + 1,
+        "limit": limit,
+        "total": len(jobs),
+    }
+
+
+@router.get("/indexing/{job_id}")
+async def get_indexing_job_status(
+    job_id: int,
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+) -> Any:
+    """Retrieve specific job status. Used by frontend React for polling progress."""
+    job = await crud.indexing.get_by_id(db, id=job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Indexing job not found")
+
+    return job
+
+
+# --- AUDIT LOGS MANAGEMENT
+
+@router.get("/audit-logs")
+async def get_audit_logs(
+    db: AsyncSession = Depends(deps.get_session),
+    current_admin: User = Depends(deps.get_current_admin_user),
+    skip: int = 0,
+    limit: int = 100,
+) -> Any:
+    """Retrieve audit logs to display on the Admin Dashboard."""
+
+    logs = await crud.audit.get_multi_by_filters(db, offset=skip, limit=limit)
+
+    return {
+        "data": logs,
+        "page": (skip // limit) + 1,
+        "limit": limit,
+        "total": len(logs),
     }
