@@ -1,11 +1,15 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
+
 import { ProtectedRoute } from "@/components/guard/ProtectedRoute";
 import { AdminRoute } from "@/components/guard/AdminRoute";
+import { SuperAdminRoute } from "@/components/guard/SuperAdminRoutes";
+
 import { MainLayout } from "@/components/layout/MainLayout";
 import { NotFound } from "@/components/NotFound";
+
 import { LoginView } from "@/features/auth/components/LoginView";
 import { ChatView } from "@/features/chat/components/ChatView";
-import { SuperAdminRoute } from "@/components/guard/SuperAdminRoutes";
+import { DocumentManagementView } from "@/features/admin/components/DocumentManagementView";
 
 export const router = createBrowserRouter([
   {
@@ -19,26 +23,51 @@ export const router = createBrowserRouter([
       {
         element: <MainLayout />,
         children: [
+          // --- CHAT ROUTES ---
           { path: "/", element: <Navigate to="/chat" replace /> },
           { path: "/chat", element: <ChatView /> },
           { path: "/chat/:sessionId", element: <ChatView /> },
+
+          // --- ADMIN ROUTES ---
+          {
+            element: <AdminRoute />,
+            children: [
+              {
+                path: "/admin",
+                element: (
+                  <div className="p-8">
+                    Dashboard Admin (Not Implemented Yet)
+                  </div>
+                ),
+              },
+              {
+                path: "/admin/documents",
+                element: <DocumentManagementView />,
+              },
+            ],
+          },
+
+          // --- SUPER ADMIN ROUTES ---
+          {
+            element: <SuperAdminRoute />,
+            children: [
+              {
+                path: "/super-admin",
+                element: (
+                  <div className="p-8">
+                    Dashboard Super Admin (Not Implemented Yet) 
+                  </div>
+                ),
+              },
+            ],
+          },
+
           { path: "*", element: <NotFound /> },
         ],
       },
     ],
   },
   {
-    // Admin-only routes
-    element: <AdminRoute />,
-    children: [],
-  },
-  {
-    // Super admin-only routes
-    element: <SuperAdminRoute />,
-    children: [],
-  },
-  {
-    // 404 for unauthenticated routes
     path: "*",
     element: <NotFound />,
   },

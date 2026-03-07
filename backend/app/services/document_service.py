@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.models.document import Document
 from app.models.indexing import IndexingJob, JobStatus
 from app.core.db import engine
+import asyncio
 
 
 class DocumentService:
@@ -47,12 +48,12 @@ class DocumentService:
                 json={
                     "filter": {"document_id": document_id},
                     "metadata": {"active": False},
-                }
+                },
             )
             response.raise_for_status()
         except Exception as e:
             print(f"⚠️ Failed to update ChromaDB for doc {document_id}: {e}")
-            
+
     async def _trigger_ai_indexing(
         self, doc_id: str, file_path: str, metadata: dict, job_id: int
     ):
@@ -79,10 +80,75 @@ class DocumentService:
                         obj_in={"status": JobStatus.FAILED, "error_msg": str(e)},
                     )
 
-                doc = await crud.document.get(db_bg, id=doc_id)
+                doc = await crud.document.get_by_id(db_bg, id=doc_id)
                 if doc:
                     await crud.document.update(
                         db_bg, db_obj=doc, obj_in={"status": "failed"}
+                    )
+        finally:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+
+    async def _test_trigger_ai_indexing(
+        self, doc_id: str, file_path: str, metadata: dict, job_id: int
+    ):
+        """
+        [MOCK FOR TESTING]
+        """
+        print(f"🤖 [MOCK AI] Starting mock indexing process for document {doc_id}...")
+
+        try:
+            # Open DB connection for background task
+            async with AsyncSession(engine) as db_bg:
+                job = await crud.indexing.get_by_id(db_bg, job_id)
+                if not job:
+                    return
+
+                # 1. Simulate EXTRACTING status (Wait 3 seconds)
+                await asyncio.sleep(3)
+                await crud.indexing.update(
+                    db_bg,
+                    db_obj=job,
+                    obj_in={"status": JobStatus.EXTRACTING, "progress_pct": 25.0},
+                )
+                print("🤖 [MOCK AI] Status -> EXTRACTING")
+
+                # 2. Simulate CHUNKING status (Wait 4 seconds)
+                await asyncio.sleep(4)
+                await crud.indexing.update(
+                    db_bg,
+                    db_obj=job,
+                    obj_in={"status": JobStatus.CHUNKING, "progress_pct": 50.0},
+                )
+                print("🤖 [MOCK AI] Status -> CHUNKING")
+
+                # 3. Simulate EMBEDDING status (Wait 5 seconds)
+                await asyncio.sleep(5)
+                await crud.indexing.update(
+                    db_bg,
+                    db_obj=job,
+                    obj_in={"status": JobStatus.EMBEDDING, "progress_pct": 80.0},
+                )
+                print("🤖 [MOCK AI] Status -> EMBEDDING")
+
+                # 4. Simulate DONE status (Complete!)
+                await asyncio.sleep(2)
+                await crud.indexing.update(
+                    db_bg,
+                    db_obj=job,
+                    obj_in={"status": JobStatus.DONE, "progress_pct": 100.0},
+                )
+                print("✅ [MOCK AI] Indexing Complete!")
+
+        except Exception as e:
+            print(f"❌ [MOCK AI] Error simulasi: {e}")
+            async with AsyncSession(engine) as db_bg:
+                job = await crud.indexing.get_by_id(db_bg, job_id)
+                if job:
+                    await crud.indexing.update(
+                        db_bg,
+                        db_obj=job,
+                        obj_in={"status": JobStatus.FAILED, "error_msg": str(e)},
                     )
         finally:
             if os.path.exists(file_path):
@@ -112,7 +178,7 @@ class DocumentService:
 
         # -- Update old document if replaces_id exists
         if new_doc.replaces_id:
-            old_doc = await crud.document.get(db, id=new_doc.replaces_id)
+            old_doc = await crud.document.get_by_id(db, id=new_doc.replaces_id)
             if old_doc:
                 await crud.document.update(
                     db, db_obj=old_doc, obj_in={"is_active": False}
@@ -140,7 +206,7 @@ class DocumentService:
         new_job = await crud.indexing.create(db, job)
 
         background_tasks.add_task(
-            self._trigger_ai_indexing,
+            self._test_trigger_ai_indexing, # NOTE: CHANGE TO _trigger_ai_indexing WHEN AI SERVICE IS READY
             doc_id=new_doc.id,
             file_path=temp_file_path,
             metadata={
@@ -190,7 +256,7 @@ class DocumentService:
         self, db: AsyncSession, document_id: str, metadata_in: dict
     ) -> Document:
         """Update document metadata in PostgreSQL and sync relevant fields to ChromaDB."""
-        
+
         doc = await crud.document.get_by_id(db, document_id)
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
