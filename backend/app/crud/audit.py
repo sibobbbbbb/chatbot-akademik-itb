@@ -22,7 +22,7 @@ class CRUDAudit:
             .order_by(AuditLog.created_at.desc())
         )
         result = await db.exec(statement)
-        return result.scalars().all()
+        return result.all()
 
     async def create(
         self,

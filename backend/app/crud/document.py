@@ -26,7 +26,7 @@ class CRUDDocument:
             .order_by(Document.uploaded_at.desc())
         )
         result = await db.exec(statement)
-        return result.scalars().all()
+        return result.all()
 
     async def create(self, db: AsyncSession, obj_in: Document) -> Document:
         """Create a new document record."""

@@ -26,7 +26,7 @@ class CRUDIndexing:
             .order_by(IndexingJob.created_at.desc())
         )
         result = await db.exec(statement)
-        return result.scalars().all()
+        return result.all()
 
     async def create(self, db: AsyncSession, obj_in: IndexingJob) -> IndexingJob:
         """Create a new indexing job record."""
