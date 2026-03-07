@@ -21,6 +21,7 @@ export type JobStatus = 'pending' | 'extracting' | 'chunking' | 'embedding' | 's
 export interface IndexingJob {
   id: number;
   document_id: string;
+  document_name: string;
   status: JobStatus;
   total_chunks: number;
   done_chunks: number;

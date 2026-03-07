@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { adminApi } from './admin';
+import { adminApi } from './adminApi';
 
 // Query keys for cache management
 export const adminKeys = {
@@ -53,5 +53,13 @@ export const useIndexingJobPolling = (jobId: number | null) => {
       }
       return 3000;
     },
+  });
+};
+
+export const useIndexingJobs = (skip = 0, limit = 50) => {
+  return useQuery({
+    queryKey: [...adminKeys.indexingJob(0), 'all', skip, limit],
+    queryFn: () => adminApi.getIndexingJobs(skip, limit),
+    refetchInterval: 3000,
   });
 };

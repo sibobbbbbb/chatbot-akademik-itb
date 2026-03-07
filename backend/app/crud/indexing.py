@@ -3,6 +3,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
 from sqlalchemy.sql.elements import BinaryExpression
 from app.models.indexing import IndexingJob
+from app.models.document import Document
 
 
 class CRUDIndexing:
@@ -19,14 +20,21 @@ class CRUDIndexing:
     ) -> List[IndexingJob]:
         """Retrieve multiple indexing jobs with pagination and sorting."""
         statement = (
-            select(IndexingJob)
+            select(IndexingJob, Document.name)
+            .join(Document, IndexingJob.document_id == Document.id)
             .where(*filters)
+            .order_by(IndexingJob.created_at.desc())
             .offset(offset)
             .limit(limit)
-            .order_by(IndexingJob.created_at.desc())
         )
         result = await db.exec(statement)
-        return result.all()
+        formatted_jobs = []
+        for job, doc_name in result.all():
+            job_dict = job.model_dump()
+            job_dict["document_name"] = doc_name
+            formatted_jobs.append(job_dict)
+
+        return formatted_jobs
 
     async def create(self, db: AsyncSession, obj_in: IndexingJob) -> IndexingJob:
         """Create a new indexing job record."""

@@ -6,6 +6,7 @@ import {
   FolderGit2,
   ShieldAlert,
   LayoutDashboard,
+  Database,
 } from "lucide-react";
 import { useAuthUser } from "@/features/auth/api/auth";
 import type { SidebarProps } from "@/features/chat/types";
@@ -113,6 +114,13 @@ export const Sidebar = ({
                   icon={<FolderGit2 size={18} />}
                   label="Document Management"
                   isActive={location.pathname.startsWith("/admin/documents")}
+                />
+
+                <AdminMenuItem 
+                  to="/admin/indexing" 
+                  icon={<Database size={18} />} 
+                  label="Monitor AI" 
+                  isActive={location.pathname.startsWith('/admin/indexing')} 
                 />
 
                 {/* MENU SUPER ADMIN */}

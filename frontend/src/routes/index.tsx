@@ -10,6 +10,7 @@ import { NotFound } from "@/components/NotFound";
 import { LoginView } from "@/features/auth/components/LoginView";
 import { ChatView } from "@/features/chat/components/ChatView";
 import { DocumentManagementView } from "@/features/admin/components/DocumentManagementView";
+import { IndexingMonitorView } from "@/features/admin/components/IndexingMonitorView";
 
 export const router = createBrowserRouter([
   {
@@ -32,18 +33,9 @@ export const router = createBrowserRouter([
           {
             element: <AdminRoute />,
             children: [
-              {
-                path: "/admin",
-                element: (
-                  <div className="p-8">
-                    Dashboard Admin (Not Implemented Yet)
-                  </div>
-                ),
-              },
-              {
-                path: "/admin/documents",
-                element: <DocumentManagementView />,
-              },
+              { path: "/admin", element: (<div className="p-8"> Dashboard Admin (Not Implemented Yet) </div>) },
+              { path: "/admin/documents", element: <DocumentManagementView /> },
+              { path: "/admin/indexing", element: <IndexingMonitorView /> },
             ],
           },
 
@@ -51,14 +43,7 @@ export const router = createBrowserRouter([
           {
             element: <SuperAdminRoute />,
             children: [
-              {
-                path: "/super-admin",
-                element: (
-                  <div className="p-8">
-                    Dashboard Super Admin (Not Implemented Yet) 
-                  </div>
-                ),
-              },
+              { path: "/super-admin", element: (<div className="p-8">Dashboard Super Admin (Not Implemented Yet)</div>) },
             ],
           },
 

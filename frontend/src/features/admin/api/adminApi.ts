@@ -36,4 +36,9 @@ export const adminApi = {
   getIndexingJob: async (jobId: number): Promise<IndexingJob> => {
     return apiFetch(`/admin/indexing/${jobId}`);
   },
+
+  // Get list of indexing jobs (for admin dashboard)
+  getIndexingJobs: async (skip = 0, limit = 50): Promise<PaginatedResponse<IndexingJob>> => {
+    return apiFetch(`/admin/indexing?skip=${skip}&limit=${limit}`);
+  },
 };
