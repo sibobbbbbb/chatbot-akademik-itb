@@ -39,6 +39,17 @@ export const adminApi = {
     });
   },
 
+  // Activate/deactivate document
+  toggleDocument: async (
+    documentId: string,
+    activate: boolean,
+  ): Promise<{ id: string; is_active: boolean; chromadb_synced: boolean }> => {
+    const action = activate ? 'activate' : 'deactivate';
+    return apiFetch(`/admin/documents/${documentId}/${action}`, {
+      method: 'POST',
+    });
+  },
+
   /*
     --- Indexing Job API Endpoints ---
   */
