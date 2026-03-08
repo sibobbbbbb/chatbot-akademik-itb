@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     BASE_URL: str
     API_V1_STR: str
     ENVIRONMENT: str = "development"
+    
+    # Ai Service
+    CORE_AI_URL: str
 
     # Security
     SECRET_KEY: str

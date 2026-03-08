@@ -1,0 +1,1 @@
+export { DocumentManagementView } from './document';

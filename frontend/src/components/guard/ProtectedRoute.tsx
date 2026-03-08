@@ -1,19 +1,20 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuthUser } from "@/features/auth/api/auth";
+import { Loader2 } from "lucide-react";
 
 export const ProtectedRoute = () => {
-  const { data: user, isLoading } = useAuthUser();
+  const { data: user, isLoading, isError } = useAuthUser();
 
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <p className="text-gray-500 animate-pulse">Verifying session...</p>
+        <Loader2 className="h-8 w-8 animate-spin text-itb-navy" />
       </div>
     );
   }
 
   // If no user, redirect to login page
-  if (!user) {
+  if (!user || isError) {
     return <Navigate to="/login" replace />;
   }
 

@@ -1,6 +1,12 @@
-import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from 'react';
-import { Send } from 'lucide-react';
-import type { ChatInputProps } from '@/features/chat/types';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  type KeyboardEvent,
+} from "react";
+import { Send } from "lucide-react";
+import type { ChatInputProps } from "@/features/chat/types";
 
 const MIN_HEIGHT = 48;
 const MAX_HEIGHT = 200;
@@ -12,9 +18,9 @@ export const ChatInput = ({
   onSend,
   isLoading = false,
   disabled = false,
-  placeholder = 'Type your message...',
+  placeholder = "Type your message...",
 }: ChatInputProps) => {
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize textarea based on content
@@ -32,12 +38,17 @@ export const ChatInput = ({
     adjustHeight();
   }, [message, adjustHeight]);
 
+  // Focus input 
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, []);
+
   const handleSubmit = useCallback(() => {
     const trimmed = message.trim();
     if (!trimmed || isLoading || disabled) return;
 
     onSend(trimmed);
-    setMessage('');
+    setMessage("");
     // Reset height after sending
     if (textareaRef.current) {
       textareaRef.current.style.height = `${MIN_HEIGHT}px`;
@@ -45,7 +56,7 @@ export const ChatInput = ({
   }, [message, isLoading, disabled, onSend]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit();
     }
@@ -88,7 +99,7 @@ export const ChatInput = ({
         <Send
           size={20}
           className={`transition-transform duration-150 ${
-            !isDisabled && !isInputEmpty ? 'group-hover:translate-x-0.5' : ''
+            !isDisabled && !isInputEmpty ? "group-hover:translate-x-0.5" : ""
           }`}
         />
       </button>

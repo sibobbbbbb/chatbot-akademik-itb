@@ -6,9 +6,7 @@ from alembic import context
 from app.core.config import settings
 
 from sqlmodel import SQLModel
-from app.models.user import User
-from app.models.audit import AuditLog 
-from app.models.chat import ChatSession, ChatMessage
+from app import models # noqa
 config = context.config
 
 if config.config_file_name is not None:

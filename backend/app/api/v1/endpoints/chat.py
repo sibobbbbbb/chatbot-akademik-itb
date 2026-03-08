@@ -9,7 +9,7 @@ from app.api import deps
 from app.models.user import User
 from app.models.chat import ChatMessage
 from app.schemas.chat import ChatRequest, CreateSessionRequest
-from app.crud import chat
+from app import crud
 
 router = APIRouter()
 
@@ -60,7 +60,7 @@ async def chat_stream(
     """
     # TODO: Integrate actual RAG engine and local LLM.
     if request.session_id:
-        await chat.create_message(
+        await crud.chat.create_message(
             session=db,
             session_id=request.session_id,
             sender="user",
@@ -80,7 +80,7 @@ async def get_chat_sessions(
     """
     Retrieve the list of chat session history belonging to the logged-in user.
     """
-    sessions = await chat.get_user_sessions(session=db, user_id=current_user.id)
+    sessions = await crud.chat.get_user_sessions(session=db, user_id=current_user.id)
 
     formatted_sessions = [
         {
@@ -102,7 +102,7 @@ async def create_chat_session(
     current_user: User = Depends(deps.get_current_user),
 ):
     """Create a new chat session with the given title."""
-    new_session = await chat.create_session(
+    new_session = await crud.chat.create_session(
         session=db, user_id=current_user.id, title=request.title
     )
 
@@ -124,7 +124,7 @@ async def get_chat_session_messages(
     """
     Retrieve the list of messages for a specific chat session.
     """
-    messages = await chat.get_session_messages(
+    messages = await crud.chat.get_session_messages(
         session=db, session_id=session_id, user_id=current_user.id
     )
 

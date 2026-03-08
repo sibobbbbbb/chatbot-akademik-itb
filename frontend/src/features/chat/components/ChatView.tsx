@@ -50,12 +50,13 @@ export const ChatView = () => {
 
     // Existing Session
     if (historyData) {
-      const isJustCreatedFromNewChat = previousSessionIdRef.current === undefined;
+      const isJustCreatedFromNewChat =
+        previousSessionIdRef.current === undefined;
 
       // if from new chat
       if (isJustCreatedFromNewChat && isTyping) {
         previousSessionIdRef.current = sessionId;
-        return; 
+        return;
       }
 
       // if from another session, load history
@@ -159,6 +160,7 @@ export const ChatView = () => {
       <div className="p-4 bg-white border-t border-gray-200 shrink-0">
         <div className="max-w-3xl mx-auto">
           <ChatInput
+            key={sessionId ?? "new"}
             onSend={handleSendMessage}
             isLoading={isTyping}
             placeholder="Ask me about ITB academic information..."
