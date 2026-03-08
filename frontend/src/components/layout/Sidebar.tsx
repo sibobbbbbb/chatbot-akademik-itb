@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   X,
@@ -5,9 +6,10 @@ import {
   MessageSquare,
   FolderGit2,
   ShieldAlert,
-  LayoutDashboard,
+  // LayoutDashboard,
   Database,
-  UserRoundKey
+  UserRoundKey,
+  ChevronDown,
 } from "lucide-react";
 import { useAuthUser } from "@/features/auth/api/auth";
 import type { SidebarProps } from "@/features/chat/types";
@@ -29,6 +31,11 @@ export const Sidebar = ({
 }: SidebarProps) => {
   const { data: user } = useAuthUser();
   const location = useLocation();
+
+  const isOnAdminRoute =
+    location.pathname.startsWith("/admin") ||
+    location.pathname.startsWith("/super-admin");
+  const [adminPanelOpen, setAdminPanelOpen] = useState(isOnAdminRoute);
 
   return (
     <>
@@ -97,50 +104,70 @@ export const Sidebar = ({
 
         {/* --- SCROLLABLE AREA --- */}
         <div className="flex-1 overflow-y-auto px-3 pb-3">
-          {/* ADMIN Mwnu */}
+          {/* ADMIN Menu */}
           {user?.is_admin && (
-            <div className="mb-6">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide px-2 mb-2">
-                Admin Panel
-              </p>
-              <div className="space-y-1">
-                <AdminMenuItem
+            <div className="mb-4">
+              {/* Toggle Header */}
+              <button
+                onClick={() => setAdminPanelOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg
+                           hover:bg-gray-50 transition-colors group"
+              >
+                <p className="text-xs font-medium text-gray-400 uppercase tracking-wide">
+                  Admin Panel
+                </p>
+                <ChevronDown
+                  size={14}
+                  className={`text-gray-400 transition-transform duration-200 group-hover:text-gray-500
+                    ${adminPanelOpen ? "rotate-180" : "rotate-0"}`}
+                />
+              </button>
+
+              {/* Collapsible Menu Items */}
+              <div
+                className={`overflow-hidden transition-all duration-200 ease-in-out
+                  ${adminPanelOpen ? "max-h-64 opacity-100 mt-1" : "max-h-0 opacity-0"}`}
+              >
+                {" "}
+                <div className="space-y-1">
+                  {/* <AdminMenuItem
                   to="/admin"
                   icon={<LayoutDashboard size={18} />}
                   label="Dashboard"
                   isActive={location.pathname === "/admin"}
-                />
+                /> */}
 
-                <AdminMenuItem
-                  to="/admin/documents"
-                  icon={<FolderGit2 size={18} />}
-                  label="Document Management"
-                  isActive={location.pathname.startsWith("/admin/documents")}
-                />
-
-                <AdminMenuItem
-                  to="/admin/indexing"
-                  icon={<Database size={18} />}
-                  label="Monitor AI"
-                  isActive={location.pathname.startsWith("/admin/indexing")}
-                />
-
-                <AdminMenuItem
-                  to="/admin/audit-logs"
-                  icon={<ShieldAlert size={18} />}
-                  label="Audit Logs"
-                  isActive={location.pathname.startsWith("/admin/audit-logs")}
-                />
-
-                {/* MENU SUPER ADMIN */}
-                {user?.is_super_admin && (
                   <AdminMenuItem
-                    to="/super-admin"
-                    icon={<UserRoundKey size={18} />}
-                    label="Admin Management"
-                    isActive={location.pathname.startsWith("/super-admin")}
+                    to="/admin/documents"
+                    icon={<FolderGit2 size={18} />}
+                    label="Document Management"
+                    isActive={location.pathname.startsWith("/admin/documents")}
                   />
-                )}
+
+                  <AdminMenuItem
+                    to="/admin/indexing"
+                    icon={<Database size={18} />}
+                    label="Monitor AI"
+                    isActive={location.pathname.startsWith("/admin/indexing")}
+                  />
+
+                  <AdminMenuItem
+                    to="/admin/audit-logs"
+                    icon={<ShieldAlert size={18} />}
+                    label="Audit Logs"
+                    isActive={location.pathname.startsWith("/admin/audit-logs")}
+                  />
+
+                  {/* MENU SUPER ADMIN */}
+                  {user?.is_super_admin && (
+                    <AdminMenuItem
+                      to="/super-admin"
+                      icon={<UserRoundKey size={18} />}
+                      label="Admin Management"
+                      isActive={location.pathname.startsWith("/super-admin")}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           )}

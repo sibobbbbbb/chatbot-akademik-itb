@@ -13,11 +13,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app import crud
 from app import services
 from app.api import deps
-from app.models.user import User
-from app.schemas.document import DocumentUpdate
 from app.core.route_handler import AuditLogRoute
+from app.core.security import is_super_admin
+from app.models.user import User
 from app.models.document import Document, AccessLevel
-
+from app.schemas.document import DocumentUpdate
 
 router = APIRouter(route_class=AuditLogRoute)
 
@@ -43,6 +43,7 @@ async def get_users(
             "full_name": u.full_name,
             "role": u.role,
             "is_admin": u.is_admin,
+            "is_super_admin": is_super_admin(u.identity_number),
         })
 
     return {
@@ -161,7 +162,7 @@ async def upload_new_document(
 ) -> Any:
     """Upload a new document, auto-detect replaces_id, and trigger AI Indexing."""
 
-    # Validate file type (Basic security)
+    # Validate file type
     file_type = [
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

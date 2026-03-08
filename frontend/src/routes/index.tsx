@@ -35,7 +35,7 @@ export const router = createBrowserRouter([
           {
             element: <AdminRoute />,
             children: [
-              { path: "/admin", element: (<div className="p-8"> Dashboard Admin (Not Implemented Yet) </div>) },
+              // { path: "/admin", element: (<div className="p-8"> Dashboard Admin (Not Implemented Yet) </div>) },
               { path: "/admin/documents", element: <DocumentManagementView /> },
               { path: "/admin/indexing", element: <IndexingMonitorView /> },
               { path: "/admin/audit-logs", element: <AuditLogView /> },
