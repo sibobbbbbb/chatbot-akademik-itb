@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X, Upload, FileText } from "lucide-react";
-import { useUploadDocument } from "../api/useAdminQueries";
-import { type AccessLevel } from "../types";
+import { useUploadDocument } from "../../api/useAdminQueries";
+import { type AccessLevel } from "../../types";
 import { APP_COLORS } from "@/utils/constants";
 
 interface UploadModalProps {
