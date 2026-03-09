@@ -231,17 +231,22 @@ class DocumentService:
             raise HTTPException(status_code=404, detail="Document not found")
 
         # --- DELETE ChromaDB
-        try:
-            resp = await self.http_client.request(
-                "DELETE", "/chunks", json={"document_id": document_id}
-            )
-            resp.raise_for_status()
-            deleted_count = resp.json().get("deleted_count", 0)
-        except httpx.RequestError as e:
-            raise HTTPException(
-                status_code=503,
-                detail=f"Failed to delete from ChromaDB, canceling DB deletion. Error: {str(e)}",
-            )
+        # --- NOTE: Delete Mock when AI Service is ready
+        print(f"🤖 [MOCK AI] Deleting chunks for document {document_id} in ChromaDB...")
+        deleted_count = 15  
+        await asyncio.sleep(1)
+        
+        # try:
+        #     resp = await self.http_client.request(
+        #         "DELETE", "/chunks", json={"document_id": document_id}
+        #     )
+        #     resp.raise_for_status()
+        #     deleted_count = resp.json().get("deleted_count", 0)
+        # except httpx.RequestError as e:
+        #     raise HTTPException(
+        #         status_code=503,
+        #         detail=f"Failed to delete from ChromaDB, canceling DB deletion. Error: {str(e)}",
+        #     )
 
         # --- DELETE PostgreSQL
         await crud.document.delete(db, id=document_id)
@@ -262,8 +267,8 @@ class DocumentService:
             raise HTTPException(status_code=404, detail="Document not found")
 
         # --- Update PostgreSQL
-        updated_doc = await crud.document.update(db, doc, metadata_in)
-
+        updated_doc = await crud.document.update(db, db_obj=doc, obj_in=metadata_in)
+        
         # --- Extract relevant fields for ChromaDB
         chroma_metadata = {}
         for key in ["version", "year", "category", "access_level", "is_active"]:
@@ -273,17 +278,20 @@ class DocumentService:
 
         # --- Sync ChromaDB if there are relevant changes
         if chroma_metadata:
-            try:
-                resp = await self.http_client.patch(
-                    "/chunks/metadata",
-                    json={"document_id": document_id, "metadata": chroma_metadata},
-                )
-                resp.raise_for_status()
-            except httpx.RequestError as e:
-                raise HTTPException(
-                    status_code=503,
-                    detail=f"Failed to sync ChromaDB. Data inconsistent! Error: {str(e)}",
-                )
+            # NOTE: Mock sync for testing, replace with actual HTTP call when AI Service is ready
+            print(f"🤖 [MOCK AI] sync new metadata {document_id}: {chroma_metadata}")
+            await asyncio.sleep(0.5)
+            # try:
+            #     resp = await self.http_client.patch(
+            #         "/chunks/metadata",
+            #         json={"document_id": document_id, "metadata": chroma_metadata},
+            #     )
+            #     resp.raise_for_status()
+            # except httpx.RequestError as e:
+            #     raise HTTPException(
+            #         status_code=503,
+            #         detail=f"Failed to sync ChromaDB. Data inconsistent! Error: {str(e)}",
+            #     )
 
         return updated_doc
 
