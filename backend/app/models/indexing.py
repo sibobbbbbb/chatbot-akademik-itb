@@ -21,7 +21,10 @@ class IndexingJob(SQLModel, table=True):
     __tablename__ = "indexing_jobs"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    document_id: str = Field(foreign_key="documents.id")
+    document_id: str = Field(
+        foreign_key="documents.id", 
+        ondelete="CASCADE"
+    )
     status: JobStatus = Field(default=JobStatus.PENDING)
     total_chunks: int = Field(default=0)
     done_chunks: int = Field(default=0)
