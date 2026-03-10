@@ -1,8 +1,10 @@
 import asyncio
 import json
+import logging
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api import deps
@@ -10,43 +12,94 @@ from app.models.user import User
 from app.models.chat import ChatMessage
 from app.schemas.chat import ChatRequest, CreateSessionRequest
 from app import crud
+from app.core.config import settings
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
-async def mock_rag_generator(prompt: str, db: AsyncSession, session_id: str | None):
+async def rag_stream_generator(prompt: str, db: AsyncSession, session_id: str | None):
     """
-    Mock generator to simulate RAG latency and local LLM streaming.
+    Proxy stream to ai-engine and normalize SSE format for frontend.
+
+    Frontend expects:
+    - data: "token"
+    - data: [DONE]
     """
-    # Pretend to search documents in Vector Database for 1.5 seconds
-    await asyncio.sleep(1.5)
+    full_response_parts: list[str] = []
+    ai_url = f"{settings.CORE_AI_URL.rstrip('/')}/api/chat"
 
-    dummy_text = f"""Halo! Kamu bertanya tentang: **"{prompt}"**
+    try:
+        timeout = httpx.Timeout(connect=15.0, read=600.0, write=30.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            async with client.stream(
+                "POST",
+                ai_url,
+                json={"query": prompt},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                if response.status_code >= 400:
+                    detail = await response.aread()
+                    msg = detail.decode("utf-8", errors="ignore")
+                    logger.error("AI engine error %s: %s", response.status_code, msg)
+                    yield f"data: {json.dumps('Gagal memproses pertanyaan di AI engine.')}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
 
-Berdasarkan dokumen akademik ITB yang tersedia, berikut informasi yang relevan:
+                async for line in response.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
 
-> *Ini adalah respons simulasi. Mesin RAG sesungguhnya akan mengambil data dari dokumen resmi kampus seperti peraturan akademik, kurikulum, dan panduan mahasiswa.*
+                    raw_data = line[len("data:") :].strip()
+                    if not raw_data:
+                        continue
 
-Beberapa hal yang mungkin dapat membantu:
-* Pastikan kamu merujuk pada **buku panduan akademik** tahun ajaran terkini.
-* Untuk pertanyaan spesifik terkait jadwal atau nilai, silakan cek **Portal Akademik ITB**.
-* Jika butuh bantuan lebih lanjut, kamu bisa menghubungi **Biro Akademik** fakultasmu.
+                    try:
+                        payload = json.loads(raw_data)
+                    except json.JSONDecodeError:
+                        # Non-JSON chunk fallback
+                        full_response_parts.append(raw_data)
+                        yield f"data: {json.dumps(raw_data)}\n\n"
+                        continue
 
-Apakah ada hal lain yang ingin kamu tanyakan?
-"""
+                    if isinstance(payload, dict):
+                        event_type = payload.get("type")
 
-    words = dummy_text.split(" ")
-    for i, word in enumerate(words):
-        token = word + " " if i < len(words) - 1 else word
-        yield f"data: {json.dumps(token)}\n\n"
-        await asyncio.sleep(0.05)
+                        if event_type == "token":
+                            token = str(payload.get("content", ""))
+                            if token:
+                                full_response_parts.append(token)
+                                yield f"data: {json.dumps(token)}\n\n"
 
-    if session_id:
-        bot_msg = ChatMessage(session_id=session_id, sender="bot", content=dummy_text)
-    db.add(bot_msg)
-    await db.commit()
+                        elif event_type == "error":
+                            err_msg = str(payload.get("content", "Terjadi kesalahan di AI engine."))
+                            yield f"data: {json.dumps(err_msg)}\n\n"
+                            yield "data: [DONE]\n\n"
+                            return
 
-    yield "data: [DONE]\n\n"
+                        elif event_type == "done":
+                            break
+                    else:
+                        token = str(payload)
+                        full_response_parts.append(token)
+                        yield f"data: {json.dumps(token)}\n\n"
+
+        full_response = "".join(full_response_parts).strip()
+        if session_id and full_response:
+            await crud.chat.create_message(
+                session=db,
+                session_id=session_id,
+                sender="bot",
+                content=full_response,
+            )
+
+        yield "data: [DONE]\n\n"
+
+    except Exception as e:
+        logger.exception("Error while proxying AI stream")
+        fallback = f"Terjadi error saat menghubungkan ke AI engine: {str(e)}"
+        yield f"data: {json.dumps(fallback)}\n\n"
+        yield "data: [DONE]\n\n"
 
 
 @router.post("/stream")
@@ -58,7 +111,6 @@ async def chat_stream(
     """
     Main endpoint to receive messages and return streaming SSE responses.
     """
-    # TODO: Integrate actual RAG engine and local LLM.
     if request.session_id:
         await crud.chat.create_message(
             session=db,
@@ -66,8 +118,9 @@ async def chat_stream(
             sender="user",
             content=request.message,
         )
+
     return StreamingResponse(
-        mock_rag_generator(request.message, db, request.session_id),
+        rag_stream_generator(request.message, db, request.session_id),
         media_type="text/event-stream",
     )
 
