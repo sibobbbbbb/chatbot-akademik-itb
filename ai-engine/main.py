@@ -181,7 +181,9 @@ async def startup_event():
             # Initialize LLM Engine
             logger.info("4. Initializing LLM Engine (this may take a minute)...")
             llm_engine = LLMEngine()
-            logger.info("   ✓ LLM Engine ready")
+            logger.info(
+                f"   ✓ LLM Engine ready (provider={getattr(llm_engine, 'provider', 'local')}, backend={getattr(llm_engine, 'backend', 'unknown')})"
+            )
             
             logger.info("✅ RAG Engine fully initialized and ready to serve!")
         else:
@@ -213,7 +215,9 @@ async def health_check():
             "indexer": "ready" if indexer else ("available" if DATA_INGESTION_AVAILABLE else "missing"),
             "retriever": "ready" if retriever else ("available" if RETRIEVER_AVAILABLE else "missing"),
             "reranker": "ready" if reranker else ("available" if RERANKER_AVAILABLE else "missing"),
-            "llm": "ready" if llm_engine else ("available" if LLM_AVAILABLE else "missing")
+            "llm": "ready" if llm_engine else ("available" if LLM_AVAILABLE else "missing"),
+            "llm_provider": getattr(llm_engine, "provider", "unavailable") if llm_engine else "unavailable",
+            "llm_backend": getattr(llm_engine, "backend", "unavailable") if llm_engine else "unavailable"
         },
         "message": "Full RAG functionality available" if full_mode else "Running in TEST MODE - install all dependencies for full features"
     }
@@ -224,13 +228,16 @@ async def health_check():
 async def get_info():
     """Get information about the RAG system."""
     full_mode = all([DATA_INGESTION_AVAILABLE, RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE])
+    llm_provider = getattr(llm_engine, "provider", "unavailable") if llm_engine else "unavailable"
     
     return {
         "name": "Academic RAG Engine",
         "version": "1.0.0",
         "mode": "full" if full_mode else "test",
         "documents": indexer.get_collection_size() if indexer else 0,
-        "features": ["hybrid_search", "re_ranking", "streaming", "local_llm"] if full_mode else ["basic_api"],
+        "features": ["hybrid_search", "re_ranking", "streaming", f"{llm_provider}_llm"] if full_mode else ["basic_api"],
+        "llm_provider": llm_provider,
+        "llm_backend": getattr(llm_engine, "backend", "unavailable") if llm_engine else "unavailable",
         "missing_dependencies": {
             "data_ingestion": not DATA_INGESTION_AVAILABLE,
             "retriever": not RETRIEVER_AVAILABLE,

@@ -53,7 +53,23 @@ cd ai-engine
 pip install -r requirements.txt
 ```
 
-### 2. Download & Place Local Model
+### 2. Configure the LLM Provider
+
+If you want to use Qwen through OpenRouter, create a local `.env` file in `ai-engine/` and set:
+
+```env
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=sk-or-your-key-here
+OPENROUTER_MODEL=qwen/qwen-2.5-7b-instruct
+OPENROUTER_SITE_URL=http://localhost:5173
+OPENROUTER_APP_NAME=chatbot-akademik-itb
+```
+
+You can copy the template from `.env.example`.
+
+If you want to keep the current fully local mode, leave `LLM_PROVIDER=local` and place a model in `ai-engine/model/`.
+
+### 3. Download & Place Local Model
 
 Download your preferred model from HuggingFace and place it in:
 ```
@@ -64,7 +80,7 @@ For example:
 - **Mistral 7B**: `mistralai/Mistral-7B-Instruct-v0.2`
 - **Llama 2 7B**: `meta-llama/Llama-2-7b-chat-hf`
 
-### 3. Start the Server
+### 4. Start the Server
 
 ```bash
 python main.py
@@ -75,7 +91,7 @@ Or with uvicorn:
 uvicorn main:app --reload --port 8001
 ```
 
-### 4. Open Documentation
+### 5. Open Documentation
 
 Visit: **http://localhost:8001/docs** (Swagger UI)
 
@@ -213,10 +229,16 @@ TOP_K_RERANKED = 3  # Final context docs
 MAX_NEW_TOKENS = 512
 TEMPERATURE = 0.7
 
+# LLM provider
+LLM_PROVIDER = "local"  # or "openrouter"
+OPENROUTER_MODEL = "qwen/qwen-2.5-7b-instruct"
+
 # Server
 API_PORT = 8001
 CORS_ORIGINS = ["*"]  # Allow all origins
 ```
+
+When `LLM_PROVIDER=openrouter`, the query and retrieved context are sent to OpenRouter for generation. In local mode, the current on-device model path is used instead.
 
 ## 📊 Performance Tuning
 
@@ -237,11 +259,13 @@ CORS_ORIGINS = ["*"]  # Allow all origins
 
 ## 🔐 Security & Privacy
 
-✅ **All data stays on your machine**
-- No cloud API calls
-- No data sent to external services
+✅ **Local mode keeps data on your machine**
+- No cloud API calls in local mode
+- No data sent to external services in local mode
 - Persistent local vector database
 - CORS configured for frontend integration
+
+If you enable OpenRouter, the user query and retrieved context are sent to the OpenRouter API for generation.
 
 ## 🐛 Troubleshooting
 

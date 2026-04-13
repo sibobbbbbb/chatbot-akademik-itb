@@ -34,6 +34,7 @@ scipy>=1.12.0
 python-dotenv>=1.0.0
 pydantic>=2.10.0
 pydantic-settings>=2.7.0
+httpx>=0.28.0
 
 # Logging & Monitoring
 python-json-logger>=2.0.7

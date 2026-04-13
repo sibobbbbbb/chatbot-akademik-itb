@@ -4,11 +4,17 @@ Configuration and constants for the RAG Engine.
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Directories
 BASE_DIR = Path(__file__).parent
 MODEL_DIR = BASE_DIR / "model"
 DB_DIR = BASE_DIR / "chroma_db"
 INDEX_DIR = BASE_DIR / "indices"
+
+# Load environment variables from local .env files when present.
+load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR.parent / ".env", override=False)
 
 # Create necessary directories
 DB_DIR.mkdir(exist_ok=True)
@@ -20,6 +26,15 @@ MODEL_PATH = str(MODEL_DIR)
 DEVICE = "auto"  # Options: "auto", "cuda", "cpu"
 LOAD_IN_4BIT = True
 LOAD_IN_8BIT = False
+
+# LLM Provider Configuration
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local").strip().lower()
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "qwen/qwen-2.5-7b-instruct").strip()
+OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip()
+OPENROUTER_SITE_URL = os.getenv("OPENROUTER_SITE_URL", "http://localhost:5173").strip()
+OPENROUTER_APP_NAME = os.getenv("OPENROUTER_APP_NAME", "chatbot-akademik-itb").strip()
+OPENROUTER_TIMEOUT = float(os.getenv("OPENROUTER_TIMEOUT", "60"))
 
 # Embedding Model Configuration
 EMBEDDING_MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
