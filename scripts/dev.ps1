@@ -125,15 +125,27 @@ switch ($Task) {
 
         Write-Host "1. Destroying Containers & Volumes..." -ForegroundColor $ColorYellow
         docker compose down -v
+        if ($LASTEXITCODE -ne 0) {
+            Print-Error "Failed to destroy containers/volumes. Aborting reset-db."
+            return
+        }
 
         Write-Host "2. Starting Fresh Containers..." -ForegroundColor $ColorYellow
         docker compose up -d --build
+        if ($LASTEXITCODE -ne 0) {
+            Print-Error "Failed to start fresh containers. Aborting reset-db."
+            return
+        }
         
         Write-Host "3. Waiting for DB to be ready..." -ForegroundColor $ColorYellow
         Start-Sleep -Seconds 5 
 
         Write-Host "4. Applying Migrations..." -ForegroundColor $ColorYellow
         docker compose exec backend alembic upgrade head
+        if ($LASTEXITCODE -ne 0) {
+            Print-Error "Failed to apply migrations during reset-db."
+            return
+        }
 
         Print-Success "Database has been reset and migrated fresh!"
     }

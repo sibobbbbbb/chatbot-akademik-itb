@@ -1,297 +1,429 @@
 import os
-import httpx
+import asyncio
 import aiofiles
-from fastapi import UploadFile, HTTPException, BackgroundTasks
+import httpx
+from datetime import datetime, timezone
+from typing import Optional, Tuple
+
+from fastapi import UploadFile, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
-from typing import Optional
 
 from app import crud
 from app.core.config import settings
-from app.models.document import Document
+from app.models.document import Document, DocumentStatus
 from app.models.indexing import IndexingJob, JobStatus
-from app.core.db import engine
-import asyncio
 
 
 class DocumentService:
     def __init__(self):
         self.http_client = httpx.AsyncClient(
-            base_url=settings.CORE_AI_URL, timeout=60.0
+            base_url=settings.CORE_AI_URL,
+            timeout=httpx.Timeout(connect=10.0, read=300.0, write=60.0, pool=10.0),
         )
 
-    # --- Helper Methods ---
+    # ----------------------------------------------------------------
+    # Private helpers
+    # ----------------------------------------------------------------
+
     async def _auto_detect_replaces_id(
         self, db: AsyncSession, name: str, year: Optional[int]
     ) -> Optional[str]:
-        """Auto-detect replaces_id based on name and year."""
-
-        filters = [Document.name == name, Document.is_active]
-
+        """Return the ID of the current ACTIVE document with the same name/year, if any."""
+        filters = [Document.name == name, Document.status == DocumentStatus.ACTIVE]
         if year:
             filters.append(Document.year == year)
         else:
-            # NOTE: Can be false positive if the admin insert same document name but its different.
             filters.append(Document.year.is_(None))
-
         documents = await crud.document.get_multi_by_filters(db, *filters)
+        return documents[0].id if documents else None
 
-        if documents:
-            return documents[0].id
+    async def _save_temp_file(self, upload_file: UploadFile, doc_id: str) -> str:
+        """Persist upload to /tmp and return the path."""
+        os.makedirs("/tmp/chatbot_docs", exist_ok=True)
+        path = f"/tmp/chatbot_docs/{doc_id}_{upload_file.filename}"
+        async with aiofiles.open(path, "wb") as f:
+            while chunk := await upload_file.read(1024 * 1024):
+                await f.write(chunk)
+        return path
 
-        return None
+    def _cleanup_file(self, path: Optional[str]) -> None:
+        if path and os.path.exists(path):
+            os.remove(path)
 
-    async def _deactivate_in_chromadb(self, document_id: str):
-        """Deactivate old document in ChromaDB when a new version is uploaded with replaces_id."""
+    async def _call_ai_index(
+        self,
+        db: AsyncSession,
+        doc: Document,
+        file_path: str,
+        job: IndexingJob,
+    ) -> None:
+        """
+        TL-A2 / TL-B2 — POST /index to Core AI Service (synchronous).
+        Updates IndexingJob status through to DONE before returning.
+        Raises RuntimeError on failure so the caller can compensate.
+
+        NOTE: Replace the MOCK block with the REAL block when AI service is ready.
+        """
+        # --- MOCK ---
+        print(f"[MOCK AI] Starting indexing for document {doc.id}...")
         try:
-            response = await self.http_client.post(
-                "/api/chromadb/update",
-                json={
-                    "filter": {"document_id": document_id},
-                    "metadata": {"active": False},
+            now = datetime.now(timezone.utc)
+            await crud.indexing.update(
+                db, db_obj=job,
+                obj_in={"status": JobStatus.EXTRACTING, "progress_pct": 25.0, "started_at": now},
+            )
+            await asyncio.sleep(1)
+            await crud.indexing.update(
+                db, db_obj=job,
+                obj_in={"status": JobStatus.CHUNKING, "progress_pct": 50.0},
+            )
+            await asyncio.sleep(1)
+            await crud.indexing.update(
+                db, db_obj=job,
+                obj_in={"status": JobStatus.EMBEDDING, "progress_pct": 80.0},
+            )
+            await asyncio.sleep(1)
+            await crud.indexing.update(
+                db, db_obj=job,
+                obj_in={
+                    "status": JobStatus.DONE,
+                    "progress_pct": 100.0,
+                    "finished_at": datetime.now(timezone.utc),
                 },
             )
-            response.raise_for_status()
+            print(f"[MOCK AI] Indexing complete for document {doc.id}")
         except Exception as e:
-            print(f"⚠️ Failed to update ChromaDB for doc {document_id}: {e}")
+            raise RuntimeError(f"Mock AI indexing failed: {e}") from e
 
-    async def _trigger_ai_indexing(
-        self, doc_id: str, file_path: str, metadata: dict, job_id: int
-    ):
-        """Trigger AI indexing via HTTP call to Core AI Service."""
-        try:
-            with open(file_path, "rb") as f:
-                files = {"file": (os.path.basename(file_path), f, "application/pdf")}
-                data = {"metadata": str(metadata)}
-                response = await self.http_client.post(
-                    "/api/documents/index",  # NOTE: CHECK ENDPOINT
-                    files=files,
-                    data=data,
-                )
-                response.raise_for_status()
+        # --- REAL (uncomment when AI service is ready, remove MOCK block above) ---
+        # try:
+        #     with open(file_path, "rb") as f:
+        #         files = {"file": (os.path.basename(file_path), f, "application/pdf")}
+        #         data = {
+        #             "metadata": str({
+        #                 "document_id": doc.id,
+        #                 "filename": doc.filename,
+        #                 "version": doc.version,
+        #                 "access_level": doc.access_level.value,
+        #                 "category": doc.category,
+        #             })
+        #         }
+        #         response = await self.http_client.post("/api/documents/index", files=files, data=data)
+        #         response.raise_for_status()
+        # except Exception as e:
+        #     raise RuntimeError(f"AI indexing failed: {e}") from e
 
-        except Exception as e:
-            print(f"❌ Failed to trigger indexing for doc {doc_id}: {e}")
-            async with AsyncSession(engine) as db_bg:
-                job = await crud.indexing.get_by_id(db_bg, job_id)
-                if job:
-                    await crud.indexing.update(
-                        db_bg,
-                        db_obj=job,
-                        obj_in={"status": JobStatus.FAILED, "error_msg": str(e)},
-                    )
-
-                doc = await crud.document.get_by_id(db_bg, id=doc_id)
-                if doc:
-                    await crud.document.update(
-                        db_bg, db_obj=doc, obj_in={"status": "failed"}
-                    )
-        finally:
-            if os.path.exists(file_path):
-                os.remove(file_path)
-
-    async def _test_trigger_ai_indexing(
-        self, doc_id: str, file_path: str, metadata: dict, job_id: int
-    ):
+    async def _call_ai_delete(self, document_id: str) -> None:
         """
-        [MOCK FOR TESTING]
+        TL-B4 — DELETE /documents/{id} embeddings from ChromaDB via Core AI.
+        Raises RuntimeError on failure so the caller can compensate.
+
+        NOTE: Replace the MOCK block with the REAL block when AI service is ready.
         """
-        print(f"🤖 [MOCK AI] Starting mock indexing process for document {doc_id}...")
+        # --- MOCK ---
+        print(f"[MOCK AI] Deleting embeddings for document {document_id}...")
+        await asyncio.sleep(0.5)
+        print(f"[MOCK AI] Embeddings deleted for document {document_id}")
 
-        try:
-            # Open DB connection for background task
-            async with AsyncSession(engine) as db_bg:
-                job = await crud.indexing.get_by_id(db_bg, job_id)
-                if not job:
-                    return
+        # --- REAL ---
+        # try:
+        #     response = await self.http_client.delete(f"/documents/{document_id}")
+        #     response.raise_for_status()
+        # except Exception as e:
+        #     raise RuntimeError(f"AI delete embeddings failed: {e}") from e
 
-                # 1. Simulate EXTRACTING status (Wait 3 seconds)
-                await asyncio.sleep(3)
-                await crud.indexing.update(
-                    db_bg,
-                    db_obj=job,
-                    obj_in={"status": JobStatus.EXTRACTING, "progress_pct": 25.0},
-                )
-                print("🤖 [MOCK AI] Status -> EXTRACTING")
+    # ----------------------------------------------------------------
+    # Saga A — upload_document (new document, no supersession)
+    # ----------------------------------------------------------------
 
-                # 2. Simulate CHUNKING status (Wait 4 seconds)
-                await asyncio.sleep(4)
-                await crud.indexing.update(
-                    db_bg,
-                    db_obj=job,
-                    obj_in={"status": JobStatus.CHUNKING, "progress_pct": 50.0},
-                )
-                print("🤖 [MOCK AI] Status -> CHUNKING")
-
-                # 3. Simulate EMBEDDING status (Wait 5 seconds)
-                await asyncio.sleep(5)
-                await crud.indexing.update(
-                    db_bg,
-                    db_obj=job,
-                    obj_in={"status": JobStatus.EMBEDDING, "progress_pct": 80.0},
-                )
-                print("🤖 [MOCK AI] Status -> EMBEDDING")
-
-                # 4. Simulate DONE status (Complete!)
-                await asyncio.sleep(2)
-                await crud.indexing.update(
-                    db_bg,
-                    db_obj=job,
-                    obj_in={"status": JobStatus.DONE, "progress_pct": 100.0},
-                )
-                print("✅ [MOCK AI] Indexing Complete!")
-
-        except Exception as e:
-            print(f"❌ [MOCK AI] Error simulasi: {e}")
-            async with AsyncSession(engine) as db_bg:
-                job = await crud.indexing.get_by_id(db_bg, job_id)
-                if job:
-                    await crud.indexing.update(
-                        db_bg,
-                        db_obj=job,
-                        obj_in={"status": JobStatus.FAILED, "error_msg": str(e)},
-                    )
-        finally:
-            if os.path.exists(file_path):
-                os.remove(file_path)
-
-    # --- Main Methods ---
     async def upload_document(
         self,
         db: AsyncSession,
         upload_file: UploadFile,
         doc_in: Document,
         uploaded_by: int,
-        background_tasks: BackgroundTasks,
-    ) -> Document:
-        """Handle document upload, including DB insertion, file saving, and triggering AI indexing."""
+    ) -> Tuple[Document, IndexingJob]:
+        """
+        Saga A — Upload a brand-new document.
 
-        # -- Check replaces_id
+        TL-A1: Save file + create Document(INDEXING) + create IndexingJob(PENDING) [atomic]
+        TL-A2: POST /index to Core AI (synchronous — blocks until DONE)
+        TL-A3: Document status INDEXING → ACTIVE
+        Compensation (TL-A2 or TL-A3 fails): Document → FAILED, job.error_msg set
+        """
+        temp_path: Optional[str] = None
+
+        # ── TL-A1 ────────────────────────────────────────────────────
+        try:
+            temp_path = await self._save_temp_file(upload_file, doc_in.id)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to save file: {e}")
+
+        try:
+            doc_in.uploaded_by = uploaded_by
+            doc_in.status = DocumentStatus.INDEXING
+            db.add(doc_in)
+
+            job = IndexingJob(document_id=doc_in.id, status=JobStatus.PENDING)
+            db.add(job)
+
+            await db.commit()
+            await db.refresh(doc_in)
+            await db.refresh(job)
+        except Exception as e:
+            self._cleanup_file(temp_path)
+            raise HTTPException(status_code=500, detail=f"TL-A1 failed: {e}")
+
+        # ── TL-A2 ────────────────────────────────────────────────────
+        try:
+            await self._call_ai_index(db, doc_in, temp_path, job)
+        except Exception as e:
+            error = str(e)
+            try:
+                doc_in.status = DocumentStatus.FAILED
+                db.add(doc_in)
+                job.status = JobStatus.FAILED
+                job.error_msg = error
+                job.finished_at = datetime.now(timezone.utc)
+                db.add(job)
+                await db.commit()
+            except Exception as comp_err:
+                print(f"[SAGA A] Compensation failed: {comp_err}")
+            self._cleanup_file(temp_path)
+            raise HTTPException(
+                status_code=502,
+                detail=f"TL-A2 failed — AI indexing error, document marked FAILED: {error}",
+            )
+
+        # ── TL-A3 ────────────────────────────────────────────────────
+        try:
+            doc_in.status = DocumentStatus.ACTIVE
+            db.add(doc_in)
+            await db.commit()
+            await db.refresh(doc_in)
+        except Exception as e:
+            error = str(e)
+            try:
+                doc_in.status = DocumentStatus.FAILED
+                db.add(doc_in)
+                job.status = JobStatus.FAILED
+                job.error_msg = f"TL-A3 failed: {error}"
+                job.finished_at = datetime.now(timezone.utc)
+                db.add(job)
+                await db.commit()
+            except Exception as comp_err:
+                print(f"[SAGA A] TL-A3 compensation failed: {comp_err}")
+            self._cleanup_file(temp_path)
+            raise HTTPException(
+                status_code=500,
+                detail=f"TL-A3 failed — could not activate document: {error}",
+            )
+
+        self._cleanup_file(temp_path)
+        return doc_in, job
+
+    # ----------------------------------------------------------------
+    # Saga B — supersede_document (replace an existing active document)
+    # ----------------------------------------------------------------
+
+    async def supersede_document(
+        self,
+        db: AsyncSession,
+        upload_file: UploadFile,
+        doc_in: Document,
+        old_doc_id: str,
+        uploaded_by: int,
+    ) -> Tuple[Document, IndexingJob]:
+        """
+        Saga B — Replace an existing ACTIVE document.
+
+        TL-B1: Atomic — old doc → PENDING_SUPERSESSION, new doc(INDEXING) + job(PENDING)
+        TL-B2: POST /index for new doc to Core AI (synchronous)
+        TL-B3: Confirm IndexingJob.status == DONE
+        TL-B4: DELETE old embeddings from ChromaDB
+        TL-B5: Atomic — old → SUPERSEDED, new → ACTIVE
+        Compensation at any failure point: old → ACTIVE, new → FAILED
+        """
+        # Validate old document
+        old_doc = await crud.document.get_by_id(db, id=old_doc_id)
+        if not old_doc:
+            raise HTTPException(status_code=404, detail="Document to supersede not found.")
+        if old_doc.status != DocumentStatus.ACTIVE:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Cannot supersede document with status '{old_doc.status}'. "
+                    "Only ACTIVE documents can be superseded."
+                ),
+            )
+
+        temp_path: Optional[str] = None
+
+        # Save file before touching the DB
+        try:
+            temp_path = await self._save_temp_file(upload_file, doc_in.id)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to save file: {e}")
+
+        # ── TL-B1 ────────────────────────────────────────────────────
+        try:
+            old_doc.status = DocumentStatus.PENDING_SUPERSESSION
+            db.add(old_doc)
+
+            doc_in.uploaded_by = uploaded_by
+            doc_in.status = DocumentStatus.INDEXING
+            doc_in.replaces_id = old_doc_id
+            db.add(doc_in)
+
+            job = IndexingJob(document_id=doc_in.id, status=JobStatus.PENDING)
+            db.add(job)
+
+            await db.commit()
+            await db.refresh(old_doc)
+            await db.refresh(doc_in)
+            await db.refresh(job)
+        except Exception as e:
+            self._cleanup_file(temp_path)
+            raise HTTPException(status_code=500, detail=f"TL-B1 failed: {e}")
+
+        # Compensation helper: old → ACTIVE, new → FAILED
+        async def _compensate(reason: str) -> None:
+            try:
+                old_doc.status = DocumentStatus.ACTIVE
+                db.add(old_doc)
+                doc_in.status = DocumentStatus.FAILED
+                db.add(doc_in)
+                job.status = JobStatus.FAILED
+                job.error_msg = reason
+                job.finished_at = datetime.now(timezone.utc)
+                db.add(job)
+                await db.commit()
+            except Exception as comp_err:
+                print(f"[SAGA B] Compensation failed: {comp_err}")
+
+        # ── TL-B2 ────────────────────────────────────────────────────
+        try:
+            await self._call_ai_index(db, doc_in, temp_path, job)
+        except Exception as e:
+            error = str(e)
+            await _compensate(error)
+            self._cleanup_file(temp_path)
+            raise HTTPException(
+                status_code=502,
+                detail=f"TL-B2 failed — AI indexing error: {error}",
+            )
+
+        # ── TL-B3 ────────────────────────────────────────────────────
+        await db.refresh(job)
+        if job.status != JobStatus.DONE:
+            error = f"TL-B3: IndexingJob not DONE after indexing (status={job.status})"
+            await _compensate(error)
+            self._cleanup_file(temp_path)
+            raise HTTPException(status_code=502, detail=error)
+
+        # ── TL-B4 ────────────────────────────────────────────────────
+        try:
+            await self._call_ai_delete(old_doc_id)
+        except Exception as e:
+            error = str(e)
+            await _compensate(error)
+            self._cleanup_file(temp_path)
+            raise HTTPException(
+                status_code=502,
+                detail=f"TL-B4 failed — ChromaDB delete error: {error}",
+            )
+
+        # ── TL-B5 ────────────────────────────────────────────────────
+        try:
+            old_doc.status = DocumentStatus.SUPERSEDED
+            db.add(old_doc)
+            doc_in.status = DocumentStatus.ACTIVE
+            db.add(doc_in)
+            await db.commit()
+            await db.refresh(old_doc)
+            await db.refresh(doc_in)
+        except Exception as e:
+            error = str(e)
+            await _compensate(f"TL-B5 failed: {error}")
+            self._cleanup_file(temp_path)
+            raise HTTPException(
+                status_code=500,
+                detail=f"TL-B5 failed — final status update error: {error}",
+            )
+
+        self._cleanup_file(temp_path)
+        return doc_in, job
+
+    # ----------------------------------------------------------------
+    # Entry point — routes to Saga A or Saga B
+    # ----------------------------------------------------------------
+
+    async def handle_upload(
+        self,
+        db: AsyncSession,
+        upload_file: UploadFile,
+        doc_in: Document,
+        uploaded_by: int,
+    ) -> Tuple[Document, IndexingJob]:
+        """
+        Detect whether this is a new upload (Saga A) or a supersession (Saga B).
+        Auto-detects replaces_id if not explicitly provided.
+        """
         if doc_in.replaces_id is None:
             doc_in.replaces_id = await self._auto_detect_replaces_id(
                 db, doc_in.name, doc_in.year
             )
 
-        # -- Insert to Db
-        doc_in.uploaded_by = uploaded_by
-        doc_in.filename = upload_file.filename
-        new_doc = await crud.document.create(db, doc_in)
-
-        # -- Update old document if replaces_id exists
-        if new_doc.replaces_id:
-            old_doc = await crud.document.get_by_id(db, id=new_doc.replaces_id)
-            if old_doc:
-                await crud.document.update(
-                    db, db_obj=old_doc, obj_in={"is_active": False}
-                )
-                background_tasks.add_task(
-                    self._deactivate_in_chromadb, new_doc.replaces_id
-                )
-
-        # -- Save file temporarily
-        os.makedirs("/tmp/chatbot_docs", exist_ok=True)
-        temp_file_path = f"/tmp/chatbot_docs/{new_doc.id}_{upload_file.filename}"
-
-        try:
-            async with aiofiles.open(temp_file_path, "wb") as out_file:
-                while content := await upload_file.read(1024 * 1024):
-                    await out_file.write(content)
-        except Exception as e:
-            await crud.document.delete(db, id=new_doc.id)
-            raise HTTPException(
-                status_code=500, detail=f"Failed to save temporary file: {str(e)}"
+        if doc_in.replaces_id:
+            return await self.supersede_document(
+                db=db,
+                upload_file=upload_file,
+                doc_in=doc_in,
+                old_doc_id=doc_in.replaces_id,
+                uploaded_by=uploaded_by,
+            )
+        else:
+            return await self.upload_document(
+                db=db,
+                upload_file=upload_file,
+                doc_in=doc_in,
+                uploaded_by=uploaded_by,
             )
 
-        # -- Create Indexing Job & Trigger AI Service
-        job = IndexingJob(document_id=new_doc.id, status=JobStatus.PENDING)
-        new_job = await crud.indexing.create(db, job)
-
-        background_tasks.add_task(
-            self._test_trigger_ai_indexing, # NOTE: CHANGE TO _trigger_ai_indexing WHEN AI SERVICE IS READY
-            doc_id=new_doc.id,
-            file_path=temp_file_path,
-            metadata={
-                "document_id": new_doc.id,
-                "filename": new_doc.filename,
-                "version": new_doc.version,
-                "active": True,
-                "access_level": new_doc.access_level.value,
-                "category": new_doc.category,
-            },
-            job_id=new_job.id,
-        )
-
-        return new_doc
+    # ----------------------------------------------------------------
+    # Other methods
+    # ----------------------------------------------------------------
 
     async def delete_document(self, db: AsyncSession, document_id: str) -> dict:
-        """
-        Handle document deletion, including DB deletion and ChromaDB cleanup. Returns summary of deletion.
-        """
+        """Delete document embeddings from ChromaDB then remove PostgreSQL record."""
         doc = await crud.document.get_by_id(db, document_id)
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
 
-        # --- DELETE ChromaDB
-        # --- NOTE: Delete Mock when AI Service is ready
-        print(f"🤖 [MOCK AI] Deleting chunks for document {document_id} in ChromaDB...")
-        deleted_count = 15  
-        await asyncio.sleep(1)
-        
-        # try:
-        #     resp = await self.http_client.request(
-        #         "DELETE", "/chunks", json={"document_id": document_id}
-        #     )
-        #     resp.raise_for_status()
-        #     deleted_count = resp.json().get("deleted_count", 0)
-        # except httpx.RequestError as e:
-        #     raise HTTPException(
-        #         status_code=503,
-        #         detail=f"Failed to delete from ChromaDB, canceling DB deletion. Error: {str(e)}",
-        #     )
-
-        # --- DELETE PostgreSQL
+        await self._call_ai_delete(document_id)
         await crud.document.delete(db, id=document_id)
 
-        return {
-            "id": document_id,
-            "deleted_chunks": deleted_count,
-            "message": "Document successfully deleted",
-        }
+        return {"id": document_id, "message": "Document successfully deleted"}
 
     async def update_metadata(
         self, db: AsyncSession, document_id: str, metadata_in: dict
     ) -> Document:
         """Update document metadata in PostgreSQL and sync relevant fields to ChromaDB."""
-
         doc = await crud.document.get_by_id(db, document_id)
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
 
-        # --- Update PostgreSQL
         updated_doc = await crud.document.update(db, db_obj=doc, obj_in=metadata_in)
-        
-        # --- Extract relevant fields for ChromaDB
-        chroma_metadata = {}
-        for key in ["version", "year", "category", "access_level", "is_active"]:
-            if key in metadata_in:
-                chroma_key = "active" if key == "is_active" else key
-                chroma_metadata[chroma_key] = metadata_in[key]
 
-        # --- Sync ChromaDB if there are relevant changes
+        chroma_metadata = {
+            key: metadata_in[key]
+            for key in ["version", "year", "category", "access_level", "status"]
+            if key in metadata_in
+        }
         if chroma_metadata:
-            # NOTE: Mock sync for testing, replace with actual HTTP call when AI Service is ready
-            print(f"🤖 [MOCK AI] sync new metadata {document_id}: {chroma_metadata}")
+            # NOTE: Replace with real HTTP call when AI service is ready
+            print(f"[MOCK AI] Sync metadata for {document_id}: {chroma_metadata}")
             await asyncio.sleep(0.5)
-            # try:
-            #     resp = await self.http_client.patch(
-            #         "/chunks/metadata",
-            #         json={"document_id": document_id, "metadata": chroma_metadata},
-            #     )
-            #     resp.raise_for_status()
-            # except httpx.RequestError as e:
-            #     raise HTTPException(
-            #         status_code=503,
-            #         detail=f"Failed to sync ChromaDB. Data inconsistent! Error: {str(e)}",
-            #     )
 
         return updated_doc
 

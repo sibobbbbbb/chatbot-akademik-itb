@@ -1,8 +1,12 @@
 import { useState, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ChatMessage } from "../types";
+import type { ChatMessage, Source } from "../types";
 
-export function useChatStream() {
+interface UseChatStreamOptions {
+  onSources?: (sources: Source[]) => void;
+}
+
+export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -10,7 +14,7 @@ export function useChatStream() {
   // AbortController to cancel stream if the user navigates away
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const sendMessage = useCallback(async (content: string,sessionId?: string) => {
+  const sendMessage = useCallback(async (content: string, sessionId?: string) => {
     if (!content.trim()) return;
 
     // Create user message object
@@ -31,7 +35,6 @@ export function useChatStream() {
     };
 
     setMessages((prev) => [...prev, userMessage, botPlaceholder]);
-
     setIsTyping(true);
 
     try {
@@ -41,9 +44,7 @@ export function useChatStream() {
         `${import.meta.env.VITE_API_URL}/chat/stream`,
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ message: content, session_id: sessionId }),
           signal: abortControllerRef.current.signal,
@@ -51,19 +52,18 @@ export function useChatStream() {
       );
 
       if (!response.ok) {
-        if (response.status === 401) {
-          window.location.href = "/login";
-        }
+        if (response.status === 401) window.location.href = "/login";
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      // Start processing byte stream
       const reader = response.body?.getReader();
       const decoder = new TextDecoder("utf-8");
 
       if (!reader) throw new Error("Browser does not support streaming API");
 
       let done = false;
+      // Track the current SSE event type across lines within a chunk
+      let currentEvent = "";
 
       while (!done) {
         const { value, done: readerDone } = await reader.read();
@@ -74,29 +74,63 @@ export function useChatStream() {
           const lines = chunk.split("\n");
 
           for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              const data = line.replace("data: ", "");
+            // ── Event type line 
+            if (line.startsWith("event: ")) {
+              currentEvent = line.slice(7).trim();
+              continue;
+            }
 
+            // ── Data line
+            if (line.startsWith("data: ")) {
+              const data = line.slice(6);
+
+              // Legacy sentinel — kept for backwards compatibility
               if (data.trim() === "[DONE]") {
                 done = true;
                 break;
               }
 
-              // Update the empty bot message
+              if (currentEvent === "done") {
+                done = true;
+                break;
+              }
+
+              if (currentEvent === "sources") {
+                try {
+                  const sources: Source[] = JSON.parse(data);
+                  // Attach sources to the bot message before any tokens arrive
+                  setMessages((prev) =>
+                    prev.map((msg) =>
+                      msg.id === botId ? { ...msg, sources } : msg,
+                    ),
+                  );
+                  onSources?.(sources);
+                } catch (e) {
+                  console.error("Failed to parse sources event:", e);
+                }
+                continue;
+              }
+
+              // "token" event OR no event type (legacy plain data: format)
               try {
                 const parsedToken = JSON.parse(data);
-
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === botId
                       ? { ...msg, content: msg.content + parsedToken }
-                      : msg
-                  )
+                      : msg,
+                  ),
                 );
-              } catch (e: unknown) {
+              } catch (e) {
                 console.error("Failed to parse token:", e);
-                console.error("Gagal parse:", data);
+                console.error("Raw data:", data);
               }
+              continue;
+            }
+
+            // ── Empty line = end of SSE event block
+            if (line === "") {
+              currentEvent = "";
             }
           }
         }
@@ -125,12 +159,10 @@ export function useChatStream() {
         queryClient.invalidateQueries({ queryKey: ["chat", "sessions"] });
       }
     }
-  }, [queryClient]);
+  }, [queryClient, onSources]);
 
   const stopStreaming = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    abortControllerRef.current?.abort();
   }, []);
 
   return {

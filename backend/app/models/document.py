@@ -12,6 +12,14 @@ class AccessLevel(str, Enum):
     ADMIN = "admin"
 
 
+class DocumentStatus(str, Enum):
+    INDEXING = "INDEXING"
+    ACTIVE = "ACTIVE"
+    PENDING_SUPERSESSION = "PENDING_SUPERSESSION"
+    SUPERSEDED = "SUPERSEDED"
+    FAILED = "FAILED"
+
+
 class Document(SQLModel, table=True):
     __tablename__ = "documents"
 
@@ -20,12 +28,12 @@ class Document(SQLModel, table=True):
     # --- Core Metadata ---
     filename: str = Field(nullable=False, description="Original filename")
     name: str = Field(nullable=False, description="Document name/title")
-    version: str
+    version: Optional[str] = None
     year: Optional[int] = None
     replaces_id: Optional[str] = Field(default=None, foreign_key="documents.id")
     category: Optional[str] = None
     access_level: AccessLevel = Field(default=AccessLevel.PUBLIC)
-    is_active: bool = Field(default=True)
+    status: DocumentStatus = Field(default=DocumentStatus.INDEXING)
     description: Optional[str] = None
 
     # Ownership & Timestamps

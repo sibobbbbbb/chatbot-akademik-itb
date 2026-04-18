@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
-from app.models.chat import ChatSession, ChatMessage
+from app.models.chat import ChatSession, ChatMessage, ChatMessageSource
 
 
 class CRUDChat:
@@ -48,6 +48,33 @@ class CRUDChat:
         await session.refresh(db_msg)
 
         return db_msg
+
+    async def create_message_sources(
+        self,
+        session: AsyncSession,
+        message_id: str,
+        sources: list[dict],
+        retrieved_at: datetime,
+    ) -> None:
+        """
+        Persist ChatMessageSource snapshot records for a bot message.
+        Called after the Core AI response is received, before SSE streaming.
+        """
+        for source in sources:
+            record = ChatMessageSource(
+                message_id=message_id,
+                document_id=source.get("document_id"),
+                document_name=source.get("document_name", ""),
+                document_version=source.get("document_version"),
+                chunk_index=source.get("chunk_index"),
+                snippet=source.get("snippet", ""),
+                page_number=source.get("page_number"),
+                similarity_score=source.get("similarity_score", 0.0),
+                retrieved_at=retrieved_at,
+            )
+            session.add(record)
+        if sources:
+            await session.commit()
 
     async def get_session_messages(
         self, session: AsyncSession, session_id: str, user_id: int

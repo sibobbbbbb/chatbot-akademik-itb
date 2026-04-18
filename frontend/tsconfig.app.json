@@ -26,7 +26,6 @@
 
     /* Path mapping */
     "composite": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },

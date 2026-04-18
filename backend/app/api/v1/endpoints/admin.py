@@ -6,7 +6,6 @@ from fastapi import (
     UploadFile,
     File,
     Form,
-    BackgroundTasks,
 )
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -16,7 +15,7 @@ from app.api import deps
 from app.core.route_handler import AuditLogRoute
 from app.core.security import is_super_admin
 from app.models.user import User
-from app.models.document import Document, AccessLevel
+from app.models.document import Document, AccessLevel, DocumentStatus
 from app.schemas.document import DocumentUpdate
 
 router = APIRouter(route_class=AuditLogRoute)
@@ -143,36 +142,35 @@ async def get_document_detail(
     return doc
 
 
-@router.post("/documents/upload")
+@router.post("/documents/upload", status_code=202)
 async def upload_new_document(
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     # --- Form Data Fields ---
     file: UploadFile = File(...),
     name: str = Form(..., description="Document name/Major category"),
-    version: str = Form(..., description="Document version, e.g: v1, v2, etc."),
+    version: Optional[str] = Form(None, description="Document version, e.g: v1, v2, etc."),
     year: Optional[int] = Form(None, description="Year the document is effective"),
     category: Optional[str] = Form(None),
     access_level: AccessLevel = Form(AccessLevel.PUBLIC),
     replaces_id: Optional[str] = Form(
-        None, description="ID of old document being replaced"
+        None, description="ID of old document being replaced (triggers supersession saga)"
     ),
     description: Optional[str] = Form(None),
 ) -> Any:
-    """Upload a new document, auto-detect replaces_id, and trigger AI Indexing."""
-
-    # Validate file type
-    file_type = [
+    """
+    Upload a document.
+    Returns 202 Accepted with document_id and job_id for status polling.
+    """
+    allowed_types = {
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ]
-    if file.content_type not in file_type:
+    }
+    if file.content_type not in allowed_types:
         raise HTTPException(
             status_code=400, detail="Only PDF and XLSX files are allowed."
         )
 
-    # Prepare Document object for creation
     doc_in = Document(
         filename=file.filename,
         name=name,
@@ -182,24 +180,27 @@ async def upload_new_document(
         access_level=access_level,
         replaces_id=replaces_id,
         description=description,
-        is_active=True,
         uploaded_by=current_admin.id,
     )
 
-    # Execute orchestration via Service
-    new_doc = await services.document_service.upload_document(
+    new_doc, job = await services.document_service.handle_upload(
         db=db,
         upload_file=file,
         doc_in=doc_in,
         uploaded_by=current_admin.id,
-        background_tasks=background_tasks,
     )
 
     return {
-        "id": new_doc.id,
+        "document_id": new_doc.id,
+        "job_id": job.id,
         "name": new_doc.name,
-        "version": new_doc.version,
-        "message": "Document uploaded successfully and is being processed for AI indexing.",
+        "status": new_doc.status,
+        "superseded_id": new_doc.replaces_id,
+        "message": (
+            "Document supersession complete."
+            if new_doc.replaces_id
+            else "Document uploaded and indexed successfully."
+        ),
     }
 
 
@@ -248,11 +249,11 @@ async def activate_document(
 ):
     """Activate a document for versioning purposes."""
     updated_doc = await services.document_service.update_metadata(
-        db, document_id, {"is_active": True}
+        db, document_id, {"status": DocumentStatus.ACTIVE}
     )
     return {
         "id": updated_doc.id,
-        "is_active": updated_doc.is_active,
+        "status": updated_doc.status,
         "chromadb_synced": True,
     }
 
@@ -265,11 +266,11 @@ async def deactivate_document(
 ):
     """Deactivate a document for versioning purposes."""
     updated_doc = await services.document_service.update_metadata(
-        db, document_id, {"is_active": False}
+        db, document_id, {"status": DocumentStatus.SUPERSEDED}
     )
     return {
         "id": updated_doc.id,
-        "is_active": updated_doc.is_active,
+        "status": updated_doc.status,
         "chromadb_synced": True,
     }
 
