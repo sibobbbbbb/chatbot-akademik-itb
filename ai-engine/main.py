@@ -1,0 +1,544 @@
+"""
+FastAPI Main Server: Integration point for all RAG components.
+Provides REST API endpoints for chat and document upload.
+"""
+import logging
+import asyncio
+import json
+from pathlib import Path
+from typing import Any, List, Optional
+from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+# Try to import config
+try:
+    from config import (
+        CORS_ORIGINS, CORS_CREDENTIALS, CORS_METHODS, CORS_HEADERS,
+        API_PORT, API_HOST, BM25_INDEX_PATH, BM25_METADATA_PATH,
+        ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED
+    )
+except ImportError:
+    # Fallback config if config.py has issues
+    CORS_ORIGINS = ["*"]
+    CORS_CREDENTIALS = True
+    CORS_METHODS = ["*"]
+    CORS_HEADERS = ["*"]
+    API_PORT = 8001
+    API_HOST = "0.0.0.0"
+    BM25_INDEX_PATH = Path("indices/bm25_index.pkl")
+    BM25_METADATA_PATH = Path("indices/bm25_metadata.pkl")
+    ALLOWED_EXTENSIONS = {"pdf", "xlsx", "xls", "csv"}
+    MAX_FILE_SIZE = 50 * 1024 * 1024
+    UPLOAD_DIR = Path("uploads")
+    TOP_K_RERANKED = 3
+
+# Try to import modules (graceful degradation)
+try:
+    from utils import setup_logging, log_execution_time
+except ImportError:
+    def setup_logging(name):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.INFO)
+        if not logger.handlers:
+            handler = logging.StreamHandler()
+            handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
+            logger.addHandler(handler)
+        return logger
+    log_execution_time = lambda f: f
+
+# Optional imports for full RAG functionality
+DATA_INGESTION_AVAILABLE = False
+RETRIEVER_AVAILABLE = False
+RERANKER_AVAILABLE = False
+LLM_AVAILABLE = False
+
+# Dummy classes for when modules aren't available
+class DummyIndexer:
+    def get_collection_size(self):
+        return 0
+
+try:
+    from data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
+    DATA_INGESTION_AVAILABLE = True
+except ImportError as e:
+    logging.warning(f"Data ingestion module not available: {e}")
+    DataIndexer = DummyIndexer
+
+try:
+    from hybrid_retriever import HybridRetriever
+    RETRIEVER_AVAILABLE = True
+except ImportError as e:
+    logging.warning(f"Hybrid retriever not available: {e}")
+    HybridRetriever = None
+
+try:
+    from re_ranker import ReRanker
+    RERANKER_AVAILABLE = True
+except ImportError as e:
+    logging.warning(f"Re-ranker not available: {e}")
+    ReRanker = None
+
+try:
+    from llm_engine import LLMEngine
+    LLM_AVAILABLE = True
+except ImportError as e:
+    logging.warning(f"LLM engine not available: {e}")
+    LLMEngine = None
+
+# Setup logging
+logger = setup_logging(__name__)
+
+# Initialize FastAPI app
+app = FastAPI(
+    title="Academic RAG Engine API",
+    description="Local LLM RAG system for academic documents",
+    version="1.0.0"
+)
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=CORS_CREDENTIALS,
+    allow_methods=CORS_METHODS,
+    allow_headers=CORS_HEADERS,
+)
+
+# Global instances (initialized on startup)
+indexer: Any = None
+retriever: Any = None
+reranker: Any = None
+llm_engine: Any = None
+
+
+# Pydantic models
+class ChatRequest(BaseModel):
+    """Request model for chat endpoint."""
+    query: str
+    top_k: int = TOP_K_RERANKED
+    temperature: float = 0.7
+    
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "query": "What is the capital of Indonesia?",
+                "top_k": 3,
+                "temperature": 0.7
+            }
+        }
+
+
+class ChatResponse(BaseModel):
+    """Response model for chat endpoint."""
+    query: str
+    response: str
+    sources: List[str]
+
+
+class UploadResponse(BaseModel):
+    """Response model for upload endpoint."""
+    status: str
+    filename: str
+    chunks_created: int
+    total_documents: int
+
+
+# Startup event
+@app.on_event("startup")
+async def startup_event():
+    """Initialize all components on server startup."""
+    global indexer, retriever, reranker, llm_engine
+    
+    try:
+        logger.info("🚀 Starting RAG Engine Initialization...")
+        
+        # Check which components are available
+        full_mode = all([DATA_INGESTION_AVAILABLE, RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE])
+        
+        if full_mode:
+            logger.info("✅ Full RAG Mode - All dependencies available")
+            
+            # Initialize Data Indexer
+            logger.info("1. Initializing Data Indexer...")
+            indexer = DataIndexer()
+            logger.info("   ✓ Data Indexer ready")
+            
+            # Initialize Hybrid Retriever
+            logger.info("2. Initializing Hybrid Retriever...")
+            retriever = HybridRetriever(
+                bm25_index_path=str(BM25_INDEX_PATH),
+                bm25_metadata_path=str(BM25_METADATA_PATH)
+            )
+            logger.info("   ✓ Hybrid Retriever ready")
+            
+            # Initialize Re-Ranker
+            logger.info("3. Initializing Re-Ranker...")
+            reranker = ReRanker()
+            logger.info("   ✓ Re-Ranker ready")
+            
+            # Initialize LLM Engine
+            logger.info("4. Initializing LLM Engine (this may take a minute)...")
+            llm_engine = LLMEngine()
+            logger.info("   ✓ LLM Engine ready")
+            
+            logger.info("✅ RAG Engine fully initialized and ready to serve!")
+        else:
+            logger.warning("⚠️  TEST MODE - Some dependencies missing")
+            logger.info("   → Data Ingestion: " + ("✓" if DATA_INGESTION_AVAILABLE else "✗ (Install: chromadb, PyMuPDF, pandas)"))
+            logger.info("   → Hybrid Retriever: " + ("✓" if RETRIEVER_AVAILABLE else "✗ (Install: chromadb, rank-bm25)"))
+            logger.info("   → Re-Ranker: " + ("✓" if RERANKER_AVAILABLE else "✗ (Install: sentence-transformers)"))
+            logger.info("   → LLM Engine: " + ("✓" if LLM_AVAILABLE else "✗ (Install: torch, transformers, bitsandbytes)"))
+            logger.info("")
+            logger.info("Running in TEST MODE for frontend integration testing")
+            logger.info("Install all requirements: pip install -r requirements.txt")
+            logger.info("✅ Server ready for testing!")
+        
+    except Exception as e:
+        logger.error(f"❌ Initialization error: {str(e)}")
+        logger.warning("Continuing in TEST MODE...")
+
+
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    """Health check endpoint."""
+    full_mode = all([DATA_INGESTION_AVAILABLE, RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE])
+    
+    return {
+        "status": "healthy",
+        "mode": "full" if full_mode else "test",
+        "components": {
+            "indexer": "ready" if indexer else ("available" if DATA_INGESTION_AVAILABLE else "missing"),
+            "retriever": "ready" if retriever else ("available" if RETRIEVER_AVAILABLE else "missing"),
+            "reranker": "ready" if reranker else ("available" if RERANKER_AVAILABLE else "missing"),
+            "llm": "ready" if llm_engine else ("available" if LLM_AVAILABLE else "missing")
+        },
+        "message": "Full RAG functionality available" if full_mode else "Running in TEST MODE - install all dependencies for full features"
+    }
+
+
+# Info endpoint
+@app.get("/info")
+async def get_info():
+    """Get information about the RAG system."""
+    full_mode = all([DATA_INGESTION_AVAILABLE, RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE])
+    
+    return {
+        "name": "Academic RAG Engine",
+        "version": "1.0.0",
+        "mode": "full" if full_mode else "test",
+        "documents": indexer.get_collection_size() if indexer else 0,
+        "features": ["hybrid_search", "re_ranking", "streaming", "local_llm"] if full_mode else ["basic_api"],
+        "missing_dependencies": {
+            "data_ingestion": not DATA_INGESTION_AVAILABLE,
+            "retriever": not RETRIEVER_AVAILABLE,
+            "reranker": not RERANKER_AVAILABLE,
+            "llm": not LLM_AVAILABLE
+        }
+    }
+
+
+# Upload documents endpoint
+@app.post("/api/upload", response_model=UploadResponse)
+async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
+    """
+    Upload and ingest a document (PDF, Excel, CSV).
+    
+    Args:
+        file: Document file to upload
+        
+    Returns:
+        Upload status and statistics
+    """
+    global indexer
+    
+    if not DATA_INGESTION_AVAILABLE or not indexer:
+        raise HTTPException(
+            status_code=503,
+            detail="Document ingestion not available. Install dependencies: pip install chromadb PyMuPDF pandas openpyxl"
+        )
+    
+    try:
+        # Validate file type
+        file_ext = Path(file.filename).suffix.lower().lstrip(".")
+        if file_ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File type .{file_ext} not allowed. Allowed: {ALLOWED_EXTENSIONS}"
+            )
+        
+        # Validate file size
+        content = await file.read()
+        if len(content) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File size exceeds limit of {MAX_FILE_SIZE / 1024 / 1024:.0f}MB"
+            )
+        
+        # Save file temporarily
+        upload_path = UPLOAD_DIR / file.filename
+        with open(upload_path, "wb") as f:
+            f.write(content)
+        
+        logger.info(f"Processing uploaded file: {file.filename}")
+        
+        # Ingest document
+        result = ingest_document(
+            file_path=str(upload_path),
+            source_name=file.filename,
+            indexer=indexer
+        )
+        
+        if result["status"] == "error":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Error processing document: {result.get('error', 'Unknown error')}"
+            )
+        
+        # Reload BM25 index so the retriever picks up the newly indexed documents
+        if retriever is not None:
+            retriever._load_bm25_index(
+                str(BM25_INDEX_PATH),
+                str(BM25_METADATA_PATH)
+            )
+            logger.info("BM25 index reloaded after document upload")
+        
+        return UploadResponse(
+            status="success",
+            filename=file.filename,
+            chunks_created=result["chunks_created"],
+            total_documents=result["total_documents"]
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Upload error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Chat endpoint with streaming
+@app.post("/api/chat")
+async def chat_stream(request: ChatRequest):
+    """
+    Chat endpoint with streaming response using Server-Sent Events (SSE).
+    
+    Args:
+        request: ChatRequest with query and parameters
+        
+    Returns:
+        StreamingResponse with SSE formatted tokens
+    """
+    global retriever, reranker, llm_engine
+    
+    # Check if full RAG is available
+    if not all([RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE]):
+        async def test_response():
+            yield 'data: {"type": "error", "content": "Full RAG Engine not available. Install dependencies: pip install -r requirements.txt"}\n\n'
+            yield 'data: {"type": "done"}\n\n'
+        
+        return StreamingResponse(
+            test_response(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        )
+    
+    if not all([retriever, reranker, llm_engine]):
+        async def init_error():
+            yield 'data: {"type": "error", "content": "RAG components not initialized. Check /health endpoint for details."}\n\n'
+            yield 'data: {"type": "done"}\n\n'
+        
+        return StreamingResponse(
+            init_error(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        )
+    
+    async def generate_stream():
+        """Generator function for SSE stream."""
+        try:
+            logger.info(f"Processing query: {request.query}")
+            
+            # Step 1: Hybrid Retrieval
+            logger.info("Step 1: Performing hybrid retrieval...")
+            retrieved_docs = retriever.retrieve(
+                query=request.query,
+                top_k_vector=10,
+                top_k_lexical=10
+            )
+            
+            if not retrieved_docs:
+                yield "data: " + json.dumps({
+                    "type": "error",
+                    "content": "No relevant documents found in knowledge base."
+                }) + "\n\n"
+                return
+            
+            # Step 2: Re-ranking
+            logger.info("Step 2: Re-ranking retrieved documents...")
+            reranked_docs = reranker.rerank(
+                query=request.query,
+                documents=retrieved_docs,
+                top_k=request.top_k
+            )
+            
+            # Prepare context from top documents
+            # Budget: 4096 total - 512 output - 200 overhead = ~3384 tokens
+            # Previous test: 10000 chars = 4656 tokens -> 1 char = 0.47 token
+            # Safe context: 3384 * (1/0.47) = ~7200 chars, use 3000 to be well under
+            MAX_CONTEXT_CHARS = 3000
+            chars_per_doc = MAX_CONTEXT_CHARS // max(len(reranked_docs), 1)
+            context = "\n---\n".join([
+                f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text'][:chars_per_doc]}"
+                for doc in reranked_docs
+            ])
+            
+            # Send context to client
+            sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
+            yield "data: " + json.dumps({
+                "type": "sources",
+                "content": sources
+            }) + "\n\n"
+            
+            # Step 3: Generate response with streaming
+            logger.info("Step 3: Generating response...")
+            for token in llm_engine.generate_stream(
+                query=request.query,
+                context=context,
+                temperature=request.temperature
+            ):
+                if token:
+                    yield "data: " + json.dumps({
+                        "type": "token",
+                        "content": token
+                    }) + "\n\n"
+            
+            # Send completion signal
+            yield "data: " + json.dumps({
+                "type": "done"
+            }) + "\n\n"
+            
+            logger.info("Response generation completed")
+            
+        except Exception as e:
+            logger.error(f"Error in chat stream: {str(e)}")
+            yield "data: " + json.dumps({
+                "type": "error",
+                "content": f"Error generating response: {str(e)}"
+            }) + "\n\n"
+    
+    return StreamingResponse(
+        generate_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no"
+        }
+    )
+
+
+# Chat endpoint without streaming (for testing)
+@app.post("/api/chat-sync", response_model=ChatResponse)
+async def chat_sync(request: ChatRequest) -> ChatResponse:
+    """
+    Synchronous chat endpoint for testing (non-streaming).
+    
+    Args:
+        request: ChatRequest with query and parameters
+        
+    Returns:
+        ChatResponse with complete response
+    """
+    global retriever, reranker, llm_engine
+    
+    # Test mode fallback
+    if not all([RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE]) or \
+       not all([retriever, reranker, llm_engine]):
+        return ChatResponse(
+            query=request.query,
+            response=f"""[TEST MODE Response]
+
+Your query: {request.query}
+
+⚠️  Full RAG Engine is not available. This is a test response.
+
+To enable full functionality:
+1. Install dependencies: pip install -r requirements.txt
+2. Download a local LLM model to ai-engine/model/
+3. Upload documents via /api/upload
+4. Restart the server
+
+Current status:
+- Data Ingestion: {"✓" if DATA_INGESTION_AVAILABLE else "✗"}
+- Retriever: {"✓" if RETRIEVER_AVAILABLE else "✗"}
+- Re-Ranker: {"✓" if RERANKER_AVAILABLE else "✗"}
+- LLM Engine: {"✓" if LLM_AVAILABLE else "✗"}
+
+This test server is ready for frontend integration testing!
+""",
+            sources=["test-mode"]
+        )
+    
+    try:
+        logger.info(f"Processing sync query: {request.query}")
+        
+        # Retrieve and re-rank
+        retrieved_docs = retriever.retrieve(
+            query=request.query,
+            top_k_vector=10,
+            top_k_lexical=10
+        )
+        
+        if not retrieved_docs:
+            return ChatResponse(
+                query=request.query,
+                response="No relevant documents found in knowledge base.",
+                sources=[]
+            )
+        
+        reranked_docs = reranker.rerank(
+            query=request.query,
+            documents=retrieved_docs,
+            top_k=request.top_k
+        )
+        
+        # Prepare context (truncated to avoid exceeding LLM context window)
+        MAX_CONTEXT_CHARS = 3000
+        chars_per_doc = MAX_CONTEXT_CHARS // max(len(reranked_docs), 1)
+        context = "\n---\n".join([
+            f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text'][:chars_per_doc]}"
+            for doc in reranked_docs
+        ])
+        
+        # Generate response
+        response = llm_engine.generate(
+            query=request.query,
+            context=context,
+            temperature=request.temperature
+        )
+        
+        sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
+        
+        return ChatResponse(
+            query=request.query,
+            response=response,
+            sources=sources
+        )
+        
+    except Exception as e:
+        logger.error(f"Error in sync chat: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+if __name__ == "__main__":
+    import uvicorn
+    
+    logger.info(f"Starting RAG Engine on {API_HOST}:{API_PORT}")
+    uvicorn.run(
+        app,
+        host=API_HOST,
+        port=API_PORT,
+        log_level="info"
+    )

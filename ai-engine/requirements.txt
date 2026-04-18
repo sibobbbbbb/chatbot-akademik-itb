@@ -1,0 +1,42 @@
+
+# Core Framework
+fastapi>=0.128.0
+uvicorn[standard]>=0.40.0
+python-multipart>=0.0.20
+
+# LLM & Inference
+torch>=2.6.0
+transformers>=4.50.0
+accelerate>=1.0.0
+peft>=0.15.0
+# bitsandbytes is optional and often unavailable on Windows
+
+# Embeddings & Cross-Encoders
+sentence-transformers>=3.0.0
+
+# Vector Database
+chromadb>=1.0.0
+
+# Lexical Search
+rank-bm25>=0.2.2
+
+# Document Parsing
+PyMuPDF>=1.24.0
+pdfplumber>=0.11.0
+pandas>=2.2.0
+openpyxl>=3.1.0
+
+# Data Processing
+numpy>=1.26.0
+scipy>=1.12.0
+
+# Utilities
+python-dotenv>=1.0.0
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+
+# Logging & Monitoring
+python-json-logger>=2.0.7
+
+# Optional GGUF backend (for local .gguf model files)
+llama-cpp-python>=0.3.0

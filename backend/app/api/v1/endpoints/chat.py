@@ -1,18 +1,22 @@
 import asyncio
 import json
+import logging
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
+import httpx
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api import deps
+from app.core.config import settings
 from app.models.user import User
 from app.schemas.chat import ChatRequest, CreateSessionRequest
 from app import crud
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 # ----------------------------------------------------------------
@@ -21,63 +25,82 @@ router = APIRouter()
 
 async def _call_core_ai(prompt: str) -> dict:
     """
-    POST /query to Core AI and return {"answer": str, "sources": list[dict]}.
+    Call the AI engine at CORE_AI_URL/api/chat, collect the full streamed
+    response, and return {"answer": str, "sources": list[dict]}.
 
-    Expected response contract:
-    {
-      "answer": "string",
-      "sources": [
-        {
-          "document_id": "uuid or null",
-          "document_name": "string",
-          "document_version": "string or null",
-          "chunk_index": 0,
-          "snippet": "string",
-          "page_number": null,
-          "similarity_score": 0.95
-        }
-      ]
-    }
+    The AI engine streams SSE events in this format:
+      data: {"type": "token",  "content": "..."}
+      data: {"type": "done"}
+      data: {"type": "error",  "content": "..."}
 
-    NOTE: Replace MOCK block with REAL block when AI service is ready.
+    NOTE: sources are not yet returned by the AI engine.
+    Update this function when the /api/chat contract is extended with sources.
     """
-    # --- MOCK ---
-    await asyncio.sleep(1.5)  # simulate retrieval + generation latency
-    return {
-        "answer": (
-            "Halo! Berdasarkan dokumen akademik ITB yang tersedia, "
-            "berikut informasi yang relevan:\n\n"
-            "> *Ini adalah respons simulasi. Mesin RAG sesungguhnya akan mengambil "
-            "data dari dokumen resmi kampus seperti peraturan akademik, kurikulum, "
-            "dan panduan mahasiswa.*\n\n"
-            "Beberapa hal yang mungkin dapat membantu:\n"
-            "* Pastikan kamu merujuk pada **buku panduan akademik** tahun ajaran terkini.\n"
-            "* Untuk pertanyaan spesifik terkait jadwal atau nilai, "
-            "silakan cek **Portal Akademik ITB**.\n"
-            "* Jika butuh bantuan lebih lanjut, kamu bisa menghubungi "
-            "**Biro Akademik** fakultasmu.\n\n"
-            "Apakah ada hal lain yang ingin kamu tanyakan?"
-        ),
-        "sources": [
-            {
-                "document_id": None,
-                "document_name": "Peraturan Akademik ITB 2024",
-                "document_version": "v2",
-                "chunk_index": 0,
-                "snippet": "Mahasiswa wajib mengambil minimum 12 SKS per semester kecuali pada semester akhir.",
-                "page_number": 5,
-                "similarity_score": 0.92,
-            }
-        ],
-    }
+    full_response_parts: list[str] = []
+    ai_url = f"{settings.CORE_AI_URL.rstrip('/')}/api/chat"
 
-    # --- REAL (uncomment when AI service is ready, remove MOCK block above) ---
-    # import httpx
-    # from app.core.config import settings
-    # async with httpx.AsyncClient(base_url=settings.CORE_AI_URL, timeout=60.0) as client:
-    #     response = await client.post("/query", json={"query": prompt})
-    #     response.raise_for_status()
-    #     return response.json()
+    try:
+        timeout = httpx.Timeout(connect=15.0, read=600.0, write=30.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            async with client.stream(
+                "POST",
+                ai_url,
+                json={"query": prompt},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                if response.status_code >= 400:
+                    detail = await response.aread()
+                    msg = detail.decode("utf-8", errors="ignore")
+                    logger.error("AI engine error %s: %s", response.status_code, msg)
+                    return {
+                        "answer": "Gagal memproses pertanyaan di AI engine.",
+                        "sources": [],
+                    }
+
+                async for line in response.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+
+                    raw_data = line[len("data:"):].strip()
+                    if not raw_data:
+                        continue
+
+                    try:
+                        payload = json.loads(raw_data)
+                    except json.JSONDecodeError:
+                        full_response_parts.append(raw_data)
+                        continue
+
+                    if isinstance(payload, dict):
+                        event_type = payload.get("type")
+
+                        if event_type == "token":
+                            token = str(payload.get("content", ""))
+                            if token:
+                                full_response_parts.append(token)
+
+                        elif event_type == "error":
+                            err_msg = str(
+                                payload.get("content", "Terjadi kesalahan di AI engine.")
+                            )
+                            return {"answer": err_msg, "sources": []}
+
+                        elif event_type == "done":
+                            break
+                    else:
+                        full_response_parts.append(str(payload))
+
+    except Exception:
+        logger.exception("Error while calling AI engine")
+        return {
+            "answer": "Terjadi error saat menghubungkan ke AI engine.",
+            "sources": [],
+        }
+
+    return {
+        "answer": "".join(full_response_parts).strip(),
+        "sources": [],  # NOTE: extend when AI engine contract includes sources
+    }
 
 
 # ----------------------------------------------------------------
@@ -102,7 +125,7 @@ async def _sse_stream(
     for i, word in enumerate(words):
         token = word + (" " if i < len(words) - 1 else "")
         yield f"event: token\ndata: {json.dumps(token)}\n\n"
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.01)
 
     # 3. Done
     yield "event: done\ndata: {}\n\n"
@@ -121,15 +144,12 @@ async def chat_stream(
     """
     Receive a user message and return a streaming SSE response.
 
-    Order of operations — all DB writes complete BEFORE streaming begins:
+    All DB writes complete BEFORE streaming begins:
     1. Save user ChatMessage to DB
-    2. Call Core AI POST /query (synchronous, awaited in full)
+    2. Call Core AI (collects full answer synchronously)
     3. Save bot ChatMessage to DB
-    4. Save ChatMessageSource snapshot records to DB
-    5. Return StreamingResponse:
-         event: sources  → always first
-         event: token    → one per word
-         event: done     → end of stream
+    4. Save ChatMessageSource records to DB
+    5. Stream: event:sources → event:token (per word) → event:done
     """
     # Step 1 — persist user message
     if request.session_id:
@@ -140,7 +160,7 @@ async def chat_stream(
             content=request.message,
         )
 
-    # Step 2 — query Core AI; capture timestamp before the call
+    # Step 2 — call Core AI; capture timestamp before the call
     retrieved_at = datetime.now(timezone.utc)
     ai_response = await _call_core_ai(request.message)
     answer: str = ai_response.get("answer", "")
