@@ -36,7 +36,7 @@ except ImportError:
 
 # Try to import modules (graceful degradation)
 try:
-    from utils import setup_logging, log_execution_time
+    from utils import setup_logging, log_execution_time, save_trace
 except ImportError:
     def setup_logging(name):
         logger = logging.getLogger(name)
@@ -47,6 +47,7 @@ except ImportError:
             logger.addHandler(handler)
         return logger
     log_execution_time = lambda f: f
+    save_trace = lambda *args, **kwargs: None
 
 # Optional imports for full RAG functionality
 DATA_INGESTION_AVAILABLE = False
@@ -411,17 +412,31 @@ async def chat_stream(request: ChatRequest):
             
             # Step 3: Generate response with streaming
             logger.info("Step 3: Generating response...")
+            full_response = ""
             for token in llm_engine.generate_stream(
                 query=request.query,
                 context=context,
                 temperature=request.temperature
             ):
                 if token:
+                    full_response += token
                     yield "data: " + json.dumps({
                         "type": "token",
                         "content": token
                     }) + "\n\n"
             
+            # Save trace after completion
+            try:
+                save_trace(
+                    query=request.query,
+                    retrieved_docs=retrieved_docs,
+                    reranked_docs=reranked_docs,
+                    context=context,
+                    response=full_response
+                )
+            except Exception as trace_err:
+                logger.error(f"Error saving trace: {str(trace_err)}")
+
             # Send completion signal
             yield "data: " + json.dumps({
                 "type": "done"
@@ -525,6 +540,18 @@ This test server is ready for frontend integration testing!
             context=context,
             temperature=request.temperature
         )
+        
+        # Save trace
+        try:
+            save_trace(
+                query=request.query,
+                retrieved_docs=retrieved_docs,
+                reranked_docs=reranked_docs,
+                context=context,
+                response=response
+            )
+        except Exception as trace_err:
+            logger.error(f"Error saving trace: {str(trace_err)}")
         
         sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
         
