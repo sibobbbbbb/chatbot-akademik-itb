@@ -17,7 +17,8 @@ try:
     from config import (
         CORS_ORIGINS, CORS_CREDENTIALS, CORS_METHODS, CORS_HEADERS,
         API_PORT, API_HOST, BM25_INDEX_PATH, BM25_METADATA_PATH,
-        ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED
+        ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED,
+        TOP_K_VECTOR, TOP_K_LEXICAL
     )
 except ImportError:
     # Fallback config if config.py has issues
@@ -373,8 +374,8 @@ async def chat_stream(request: ChatRequest):
             logger.info("Step 1: Performing hybrid retrieval...")
             retrieved_docs = retriever.retrieve(
                 query=request.query,
-                top_k_vector=10,
-                top_k_lexical=10
+                top_k_vector=TOP_K_VECTOR,
+                top_k_lexical=TOP_K_LEXICAL
             )
             
             if not retrieved_docs:
@@ -393,13 +394,10 @@ async def chat_stream(request: ChatRequest):
             )
             
             # Prepare context from top documents
-            # Budget: 4096 total - 512 output - 200 overhead = ~3384 tokens
-            # Previous test: 10000 chars = 4656 tokens -> 1 char = 0.47 token
-            # Safe context: 3384 * (1/0.47) = ~7200 chars, use 3000 to be well under
-            MAX_CONTEXT_CHARS = 3000
-            chars_per_doc = MAX_CONTEXT_CHARS // max(len(reranked_docs), 1)
+            # CHUNK_SIZE is 500 tokens. With TOP_K_RERANKED=3, total is ~1500 tokens.
+            # This easily fits within a 4096 context window without character truncation.
             context = "\n---\n".join([
-                f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text'][:chars_per_doc]}"
+                f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text']}"
                 for doc in reranked_docs
             ])
             
@@ -509,8 +507,8 @@ This test server is ready for frontend integration testing!
         # Retrieve and re-rank
         retrieved_docs = retriever.retrieve(
             query=request.query,
-            top_k_vector=10,
-            top_k_lexical=10
+            top_k_vector=TOP_K_VECTOR,
+            top_k_lexical=TOP_K_LEXICAL
         )
         
         if not retrieved_docs:
@@ -526,11 +524,11 @@ This test server is ready for frontend integration testing!
             top_k=request.top_k
         )
         
-        # Prepare context (truncated to avoid exceeding LLM context window)
-        MAX_CONTEXT_CHARS = 3000
-        chars_per_doc = MAX_CONTEXT_CHARS // max(len(reranked_docs), 1)
+        # Prepare context
+        # CHUNK_SIZE is 500 tokens. With TOP_K_RERANKED=3, total is ~1500 tokens.
+        # This easily fits within a 4096 context window without character truncation.
         context = "\n---\n".join([
-            f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text'][:chars_per_doc]}"
+            f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text']}"
             for doc in reranked_docs
         ])
         

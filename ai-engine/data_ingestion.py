@@ -10,6 +10,7 @@ import fitz  # PyMuPDF
 
 from rank_bm25 import BM25Okapi
 import chromadb
+from chromadb.utils import embedding_functions
 
 from config import (
     CHUNK_SIZE, CHUNK_OVERLAP, BM25_INDEX_PATH, BM25_METADATA_PATH,
@@ -187,11 +188,19 @@ class DataIndexer:
     def _init_chromadb(self):
         """Initialize or get ChromaDB collection."""
         try:
+            # Initialize configured embedding function
+            device = EMBEDDING_DEVICE if EMBEDDING_DEVICE != "auto" else None
+            emb_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+                model_name=EMBEDDING_MODEL_NAME,
+                device=device
+            )
+            
             self.collection = self.chroma_client.get_or_create_collection(
                 name=CHROMA_COLLECTION_NAME,
+                embedding_function=emb_fn,
                 metadata={"hnsw:space": "cosine"}
             )
-            logger.info(f"ChromaDB collection '{CHROMA_COLLECTION_NAME}' initialized")
+            logger.info(f"ChromaDB collection '{CHROMA_COLLECTION_NAME}' initialized with {EMBEDDING_MODEL_NAME}")
         except Exception as e:
             logger.error(f"Error initializing ChromaDB: {str(e)}")
             raise
