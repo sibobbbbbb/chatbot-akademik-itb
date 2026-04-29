@@ -109,10 +109,16 @@ def save_trace(
     def clean_docs_for_trace(docs):
         cleaned = []
         for d in docs:
+            # Determine which score to use. Prefer rerank_score if available.
+            score = d.get("rerank_score", d.get("score", d.get("rrf_score", 0)))
+            text_snippet = d.get("text", "")
+            if len(text_snippet) > 1500:
+                text_snippet = text_snippet[:1500] + "..."
+            
             cleaned.append({
                 "source": d.get("source", d.get("metadata", {}).get("source", "Unknown")),
-                "score": d.get("score", d.get("rrf_score", 0)),
-                "text_snippet": d.get("text", "")[:500] + "..." if len(d.get("text", "")) > 500 else d.get("text", ""),
+                "score": score,
+                "text_snippet": text_snippet,
                 "full_metadata": d.get("metadata", {})
             })
         return cleaned

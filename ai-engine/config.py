@@ -47,9 +47,9 @@ RERANKER_DEVICE = "auto"
 # Retrieval Configuration
 CHUNK_SIZE = 500  # tokens per chunk
 CHUNK_OVERLAP = 100  # overlap tokens
-TOP_K_VECTOR = 10  # Top-K from vector search
-TOP_K_LEXICAL = 10  # Top-K from BM25 search
-TOP_K_RERANKED = 3  # Final Top-K documents to use as context
+TOP_K_VECTOR = 100  # Top-K from vector search
+TOP_K_LEXICAL = 100  # Top-K from BM25 search
+TOP_K_RERANKED = 30  # Final Top-K documents to use as context
 
 # ChromaDB Configuration
 CHROMA_PERSIST_DIR = str(DB_DIR)
@@ -85,10 +85,11 @@ SYSTEM_PROMPT = """You are an academic assistant specialized in providing accura
 
 Instructions:
 1. Answer the user's query strictly using the provided context.
-2. If the answer is not found in the context, respond with: "Information not found in the provided documents."
-3. Do NOT hallucinate or generate information beyond the context.
-4. Provide clear, structured, and academic-style responses.
-5. If relevant, cite the source document in your response."""
+2. ALWAYS answer in the SAME LANGUAGE as the user's query. Since this is an ITB academic assistant, queries will mostly be in Indonesian, so you MUST respond in Indonesian unless asked otherwise.
+3. If the answer is not found in the context, respond with: "Maaf, informasi tersebut tidak ditemukan di dalam dokumen yang tersedia."
+4. Do NOT hallucinate or generate information beyond the context.
+5. Provide clear, structured, and academic-style responses.
+6. If relevant, cite the source document in your response."""
 
 # File Upload Configuration
 ALLOWED_EXTENSIONS = {"pdf", "xlsx", "xls", "csv"}
