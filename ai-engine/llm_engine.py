@@ -20,7 +20,7 @@ from config import (
     MAX_NEW_TOKENS, TEMPERATURE, TOP_P, TOP_K, REPETITION_PENALTY,
     SYSTEM_PROMPT, LLM_PROVIDER, OPENROUTER_API_KEY, OPENROUTER_MODEL,
     OPENROUTER_BASE_URL, OPENROUTER_SITE_URL, OPENROUTER_APP_NAME,
-    OPENROUTER_TIMEOUT
+    OPENROUTER_TIMEOUT, GOOGLE_API_KEY, GEMINI_MODEL
 )
 from utils import setup_logging, log_execution_time
 
@@ -58,6 +58,7 @@ class LLMEngine:
         self.gguf_model_path = None
         self.openrouter_client = None
         self.openrouter_model = OPENROUTER_MODEL
+        self.gemini_model = None
         
         self._load_model()
 
@@ -106,6 +107,22 @@ class LLMEngine:
             self.device = "api"
             logger.info(f"OpenRouter client initialized with model {OPENROUTER_MODEL}")
             return
+            
+        if self.provider == "gemini":
+            if not GOOGLE_API_KEY:
+                raise RuntimeError(
+                    "GOOGLE_API_KEY is required when LLM_PROVIDER=gemini"
+                )
+            try:
+                import google.generativeai as genai
+                genai.configure(api_key=GOOGLE_API_KEY)
+                self.gemini_model = genai.GenerativeModel(GEMINI_MODEL)
+                self.backend = "gemini"
+                self.device = "api"
+                logger.info(f"Google AI Studio initialized with model {GEMINI_MODEL}")
+                return
+            except ImportError:
+                raise RuntimeError("google-generativeai package is not installed. Run: pip install google-generativeai")
 
         logger.info(f"Loading model from {self.model_path}...")
         selected_device = self._resolve_device()
@@ -247,6 +264,48 @@ class LLMEngine:
                         yield content
             logger.info(f"OpenRouter generated {token_count} tokens")
 
+    def _stream_gemini(
+        self,
+        query: str,
+        context: str,
+        max_new_tokens: int,
+        temperature: float,
+        top_p: float,
+    ) -> Generator[str, None, None]:
+        """Stream tokens from Google Gemini API."""
+        import google.generativeai as genai
+        
+        prompt = self._construct_prompt(query, context)
+        
+        from google.generativeai.types import HarmCategory, HarmBlockThreshold
+        
+        generation_config = genai.types.GenerationConfig(
+            temperature=temperature,
+            top_p=top_p,
+            max_output_tokens=max_new_tokens,
+        )
+        
+        safety_settings = {
+            HarmCategory.HARM_CATEGORY_HATE_SPEECH: HarmBlockThreshold.BLOCK_NONE,
+            HarmCategory.HARM_CATEGORY_HARASSMENT: HarmBlockThreshold.BLOCK_NONE,
+            HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: HarmBlockThreshold.BLOCK_NONE,
+            HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_NONE,
+        }
+        
+        response = self.gemini_model.generate_content(
+            prompt, 
+            stream=True, 
+            generation_config=generation_config,
+            safety_settings=safety_settings
+        )
+        
+        token_count = 0
+        for chunk in response:
+            if chunk.text:
+                token_count += 1
+                yield chunk.text
+        logger.info(f"Gemini streamed {token_count} chunks")
+
     def _generate_openrouter(
         self,
         query: str,
@@ -279,6 +338,9 @@ class LLMEngine:
 
     def _is_openrouter(self) -> bool:
         return self.backend == "openrouter"
+
+    def _is_gemini(self) -> bool:
+        return self.backend == "gemini"
 
     def _close_clients(self):
         if self.openrouter_client is not None:
@@ -356,6 +418,21 @@ Assistant Response:"""
                         token_count += 1
                         yield token
                 logger.info(f"OpenRouter streamed {token_count} tokens")
+                return
+
+            if self._is_gemini():
+                stream = self._stream_gemini(
+                    query=query,
+                    context=context,
+                    max_new_tokens=max_new_tokens,
+                    temperature=temperature,
+                    top_p=top_p,
+                )
+                token_count = 0
+                for token in stream:
+                    if token:
+                        token_count += 1
+                        yield token
                 return
 
             if self.backend == "ctransformers":
@@ -453,6 +530,17 @@ Assistant Response:"""
                 temperature=temperature,
                 top_p=top_p,
             )
+        elif self._is_gemini():
+            for token in self.generate_stream(
+                query=query,
+                context=context,
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                repetition_penalty=repetition_penalty
+            ):
+                response += token
         else:
             for token in self.generate_stream(
                 query=query,

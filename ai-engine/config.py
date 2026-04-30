@@ -29,12 +29,18 @@ LOAD_IN_8BIT = False
 
 # LLM Provider Configuration
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local").strip().lower()
+
+# OpenRouter Config
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "qwen/qwen-2.5-7b-instruct").strip()
 OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip()
 OPENROUTER_SITE_URL = os.getenv("OPENROUTER_SITE_URL", "http://localhost:5173").strip()
 OPENROUTER_APP_NAME = os.getenv("OPENROUTER_APP_NAME", "chatbot-akademik-itb").strip()
 OPENROUTER_TIMEOUT = float(os.getenv("OPENROUTER_TIMEOUT", "60"))
+
+# Google AI Studio / Gemini Config
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash").strip()
 
 # Embedding Model Configuration
 EMBEDDING_MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
@@ -74,7 +80,7 @@ LOG_LEVEL = "INFO"
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
 # LLM Generation Parameters
-MAX_NEW_TOKENS = 512
+MAX_NEW_TOKENS = 2048
 TEMPERATURE = 0.7
 TOP_P = 0.95
 TOP_K = 50

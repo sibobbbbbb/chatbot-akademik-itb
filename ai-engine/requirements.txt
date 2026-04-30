@@ -41,3 +41,6 @@ python-json-logger>=2.0.7
 
 # Optional GGUF backend (for local .gguf model files)
 llama-cpp-python>=0.3.0
+
+# Google AI
+google-generativeai>=0.8.0
