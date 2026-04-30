@@ -6,10 +6,11 @@ import pickle
 from typing import List, Dict, Tuple, Optional
 from pathlib import Path
 import pandas as pd
-import fitz  # PyMuPDF
+import pdfplumber
 
 from rank_bm25 import BM25Okapi
 import chromadb
+from chromadb.utils import embedding_functions
 
 from config import (
     CHUNK_SIZE, CHUNK_OVERLAP, BM25_INDEX_PATH, BM25_METADATA_PATH,
@@ -36,12 +37,13 @@ class DocumentParser:
             Extracted text
         """
         try:
-            doc = fitz.open(file_path)
             text = ""
-            for page_num, page in enumerate(doc):
-                text += f"\n--- Page {page_num + 1} ---\n"
-                text += page.get_text()
-            doc.close()
+            with pdfplumber.open(file_path) as pdf:
+                for page_num, page in enumerate(pdf.pages):
+                    text += f"\n--- Page {page_num + 1} ---\n"
+                    page_text = page.extract_text()
+                    if page_text:
+                        text += page_text + "\n"
             logger.info(f"Successfully parsed PDF: {file_path}")
             return text
         except Exception as e:
@@ -187,11 +189,19 @@ class DataIndexer:
     def _init_chromadb(self):
         """Initialize or get ChromaDB collection."""
         try:
+            # Initialize configured embedding function
+            device = EMBEDDING_DEVICE if EMBEDDING_DEVICE != "auto" else None
+            emb_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+                model_name=EMBEDDING_MODEL_NAME,
+                device=device
+            )
+            
             self.collection = self.chroma_client.get_or_create_collection(
                 name=CHROMA_COLLECTION_NAME,
+                embedding_function=emb_fn,
                 metadata={"hnsw:space": "cosine"}
             )
-            logger.info(f"ChromaDB collection '{CHROMA_COLLECTION_NAME}' initialized")
+            logger.info(f"ChromaDB collection '{CHROMA_COLLECTION_NAME}' initialized with {EMBEDDING_MODEL_NAME}")
         except Exception as e:
             logger.error(f"Error initializing ChromaDB: {str(e)}")
             raise

@@ -1,10 +1,12 @@
 """
 LLM Engine: Load local quantized model and generate responses with streaming.
 """
+import json
 import logging
 from typing import Generator, Dict, Optional
 from pathlib import Path
 import torch
+import httpx
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -16,7 +18,9 @@ from threading import Thread
 from config import (
     MODEL_PATH, DEVICE, LOAD_IN_4BIT, LOAD_IN_8BIT,
     MAX_NEW_TOKENS, TEMPERATURE, TOP_P, TOP_K, REPETITION_PENALTY,
-    SYSTEM_PROMPT
+    SYSTEM_PROMPT, LLM_PROVIDER, OPENROUTER_API_KEY, OPENROUTER_MODEL,
+    OPENROUTER_BASE_URL, OPENROUTER_SITE_URL, OPENROUTER_APP_NAME,
+    OPENROUTER_TIMEOUT, GOOGLE_API_KEY, GEMINI_MODEL
 )
 from utils import setup_logging, log_execution_time
 
@@ -25,24 +29,36 @@ logger = setup_logging(__name__)
 
 class LLMEngine:
     """
-    Local LLM inference engine with 4-bit quantization support.
+    LLM inference engine with local and OpenRouter backends.
     Streams token generation for real-time response.
     """
     
-    def __init__(self, model_path: str = MODEL_PATH, device: str = DEVICE):
+    def __init__(
+        self,
+        model_path: str = MODEL_PATH,
+        device: str = DEVICE,
+        provider: str = LLM_PROVIDER,
+    ):
         """
-        Initialize LLM engine with local model.
+        Initialize LLM engine.
         
         Args:
             model_path: Path to local model directory
             device: Device to load model on (cuda/cpu)
+            provider: LLM provider name (local, openrouter, auto)
         """
         self.model_path = model_path
         self.device = device
+        self.provider = (provider or "local").strip().lower()
+        if self.provider == "auto":
+            self.provider = "openrouter" if OPENROUTER_API_KEY else "local"
         self.model = None
         self.tokenizer = None
         self.backend = "transformers"
         self.gguf_model_path = None
+        self.openrouter_client = None
+        self.openrouter_model = OPENROUTER_MODEL
+        self.gemini_model = None
         
         self._load_model()
 
@@ -66,7 +82,48 @@ class LLMEngine:
         return str(ggufs[0]) if ggufs else None
     
     def _load_model(self):
-        """Load quantized model with BitsAndBytes."""
+        """Load local model or initialize OpenRouter client."""
+        if self.provider == "openrouter":
+            if not OPENROUTER_API_KEY:
+                raise RuntimeError(
+                    "OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter"
+                )
+
+            headers = {
+                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                "Content-Type": "application/json",
+                "X-Title": OPENROUTER_APP_NAME,
+            }
+            if OPENROUTER_SITE_URL:
+                headers["HTTP-Referer"] = OPENROUTER_SITE_URL
+
+            self.openrouter_client = httpx.Client(
+                base_url=OPENROUTER_BASE_URL,
+                headers=headers,
+                timeout=OPENROUTER_TIMEOUT,
+            )
+            self.model = OPENROUTER_MODEL
+            self.backend = "openrouter"
+            self.device = "api"
+            logger.info(f"OpenRouter client initialized with model {OPENROUTER_MODEL}")
+            return
+            
+        if self.provider == "gemini":
+            if not GOOGLE_API_KEY:
+                raise RuntimeError(
+                    "GOOGLE_API_KEY is required when LLM_PROVIDER=gemini"
+                )
+            try:
+                import google.generativeai as genai
+                genai.configure(api_key=GOOGLE_API_KEY)
+                self.gemini_model = genai.GenerativeModel(GEMINI_MODEL)
+                self.backend = "gemini"
+                self.device = "api"
+                logger.info(f"Google AI Studio initialized with model {GEMINI_MODEL}")
+                return
+            except ImportError:
+                raise RuntimeError("google-generativeai package is not installed. Run: pip install google-generativeai")
+
         logger.info(f"Loading model from {self.model_path}...")
         selected_device = self._resolve_device()
 
@@ -151,6 +208,144 @@ class LLMEngine:
         self.backend = "ctransformers"
         self.device = selected_device
         logger.info(f"GGUF model loaded successfully: {gguf_path} (device={selected_device})")
+
+    def _build_openrouter_messages(self, query: str, context: str) -> list[dict[str, str]]:
+        """Build OpenRouter chat messages."""
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"Context:\n{context}\n\nUser Query: {query}",
+            },
+        ]
+
+    def _stream_openrouter(
+        self,
+        query: str,
+        context: str,
+        max_new_tokens: int,
+        temperature: float,
+        top_p: float,
+    ) -> Generator[str, None, None]:
+        """Stream tokens from OpenRouter chat completions."""
+        payload = {
+            "model": self.openrouter_model,
+            "messages": self._build_openrouter_messages(query, context),
+            "stream": True,
+            "max_tokens": max_new_tokens,
+            "temperature": temperature,
+            "top_p": top_p,
+        }
+
+        if self.openrouter_client is None:
+            raise RuntimeError("OpenRouter client is not initialized")
+
+        with self.openrouter_client.stream("POST", "/chat/completions", json=payload) as response:
+            response.raise_for_status()
+            token_count = 0
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                if line.startswith("data: "):
+                    data = line[6:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    content = delta.get("content")
+                    if content:
+                        token_count += 1
+                        yield content
+            logger.info(f"OpenRouter generated {token_count} tokens")
+
+    def _stream_gemini(
+        self,
+        query: str,
+        context: str,
+        max_new_tokens: int,
+        temperature: float,
+        top_p: float,
+    ) -> Generator[str, None, None]:
+        """Stream tokens from Google Gemini API."""
+        import google.generativeai as genai
+        
+        prompt = self._construct_prompt(query, context)
+        
+        from google.generativeai.types import HarmCategory, HarmBlockThreshold
+        
+        generation_config = genai.types.GenerationConfig(
+            temperature=temperature,
+            top_p=top_p,
+            max_output_tokens=max_new_tokens,
+        )
+        
+        safety_settings = {
+            HarmCategory.HARM_CATEGORY_HATE_SPEECH: HarmBlockThreshold.BLOCK_NONE,
+            HarmCategory.HARM_CATEGORY_HARASSMENT: HarmBlockThreshold.BLOCK_NONE,
+            HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: HarmBlockThreshold.BLOCK_NONE,
+            HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_NONE,
+        }
+        
+        response = self.gemini_model.generate_content(
+            prompt, 
+            stream=True, 
+            generation_config=generation_config,
+            safety_settings=safety_settings
+        )
+        
+        token_count = 0
+        for chunk in response:
+            if chunk.text:
+                token_count += 1
+                yield chunk.text
+        logger.info(f"Gemini streamed {token_count} chunks")
+
+    def _generate_openrouter(
+        self,
+        query: str,
+        context: str,
+        max_new_tokens: int,
+        temperature: float,
+        top_p: float,
+    ) -> str:
+        """Generate a complete OpenRouter response without streaming."""
+        payload = {
+            "model": self.openrouter_model,
+            "messages": self._build_openrouter_messages(query, context),
+            "stream": False,
+            "max_tokens": max_new_tokens,
+            "temperature": temperature,
+            "top_p": top_p,
+        }
+
+        if self.openrouter_client is None:
+            raise RuntimeError("OpenRouter client is not initialized")
+
+        response = self.openrouter_client.post("/chat/completions", json=payload)
+        response.raise_for_status()
+        data = response.json()
+        choices = data.get("choices") or []
+        if not choices:
+            raise RuntimeError("OpenRouter returned no choices")
+        message = choices[0].get("message") or {}
+        return message.get("content", "")
+
+    def _is_openrouter(self) -> bool:
+        return self.backend == "openrouter"
+
+    def _is_gemini(self) -> bool:
+        return self.backend == "gemini"
+
+    def _close_clients(self):
+        if self.openrouter_client is not None:
+            self.openrouter_client.close()
+            self.openrouter_client = None
     
     def _construct_prompt(self, query: str, context: str) -> str:
         """
@@ -208,6 +403,37 @@ Assistant Response:"""
             # Construct prompt
             prompt = self._construct_prompt(query, context)
             logger.info(f"Prompt length: {len(prompt)} chars (~{len(prompt.split())} words)")
+
+            if self._is_openrouter():
+                stream = self._stream_openrouter(
+                    query=query,
+                    context=context,
+                    max_new_tokens=max_new_tokens,
+                    temperature=temperature,
+                    top_p=top_p,
+                )
+                token_count = 0
+                for token in stream:
+                    if token:
+                        token_count += 1
+                        yield token
+                logger.info(f"OpenRouter streamed {token_count} tokens")
+                return
+
+            if self._is_gemini():
+                stream = self._stream_gemini(
+                    query=query,
+                    context=context,
+                    max_new_tokens=max_new_tokens,
+                    temperature=temperature,
+                    top_p=top_p,
+                )
+                token_count = 0
+                for token in stream:
+                    if token:
+                        token_count += 1
+                        yield token
+                return
 
             if self.backend == "ctransformers":
                 stream = self.model(
@@ -296,14 +522,37 @@ Assistant Response:"""
             Complete generated response
         """
         response = ""
-        for token in self.generate_stream(
-            query=query,
-            context=context,
-            max_new_tokens=max_new_tokens,
-            temperature=temperature,
-            top_p=top_p,
-            top_k=top_k,
-            repetition_penalty=repetition_penalty
-        ):
-            response += token
+        if self._is_openrouter():
+            response = self._generate_openrouter(
+                query=query,
+                context=context,
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                top_p=top_p,
+            )
+        elif self._is_gemini():
+            for token in self.generate_stream(
+                query=query,
+                context=context,
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                repetition_penalty=repetition_penalty
+            ):
+                response += token
+        else:
+            for token in self.generate_stream(
+                query=query,
+                context=context,
+                max_new_tokens=max_new_tokens,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                repetition_penalty=repetition_penalty
+            ):
+                response += token
         return response
+
+    def __del__(self):
+        self._close_clients()

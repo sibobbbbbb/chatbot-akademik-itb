@@ -17,7 +17,8 @@ try:
     from config import (
         CORS_ORIGINS, CORS_CREDENTIALS, CORS_METHODS, CORS_HEADERS,
         API_PORT, API_HOST, BM25_INDEX_PATH, BM25_METADATA_PATH,
-        ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED
+        ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED,
+        TOP_K_VECTOR, TOP_K_LEXICAL
     )
 except ImportError:
     # Fallback config if config.py has issues
@@ -36,7 +37,7 @@ except ImportError:
 
 # Try to import modules (graceful degradation)
 try:
-    from utils import setup_logging, log_execution_time
+    from utils import setup_logging, log_execution_time, save_trace
 except ImportError:
     def setup_logging(name):
         logger = logging.getLogger(name)
@@ -47,6 +48,7 @@ except ImportError:
             logger.addHandler(handler)
         return logger
     log_execution_time = lambda f: f
+    save_trace = lambda *args, **kwargs: None
 
 # Optional imports for full RAG functionality
 DATA_INGESTION_AVAILABLE = False
@@ -181,7 +183,9 @@ async def startup_event():
             # Initialize LLM Engine
             logger.info("4. Initializing LLM Engine (this may take a minute)...")
             llm_engine = LLMEngine()
-            logger.info("   ✓ LLM Engine ready")
+            logger.info(
+                f"   ✓ LLM Engine ready (provider={getattr(llm_engine, 'provider', 'local')}, backend={getattr(llm_engine, 'backend', 'unknown')})"
+            )
             
             logger.info("✅ RAG Engine fully initialized and ready to serve!")
         else:
@@ -213,7 +217,9 @@ async def health_check():
             "indexer": "ready" if indexer else ("available" if DATA_INGESTION_AVAILABLE else "missing"),
             "retriever": "ready" if retriever else ("available" if RETRIEVER_AVAILABLE else "missing"),
             "reranker": "ready" if reranker else ("available" if RERANKER_AVAILABLE else "missing"),
-            "llm": "ready" if llm_engine else ("available" if LLM_AVAILABLE else "missing")
+            "llm": "ready" if llm_engine else ("available" if LLM_AVAILABLE else "missing"),
+            "llm_provider": getattr(llm_engine, "provider", "unavailable") if llm_engine else "unavailable",
+            "llm_backend": getattr(llm_engine, "backend", "unavailable") if llm_engine else "unavailable"
         },
         "message": "Full RAG functionality available" if full_mode else "Running in TEST MODE - install all dependencies for full features"
     }
@@ -224,13 +230,16 @@ async def health_check():
 async def get_info():
     """Get information about the RAG system."""
     full_mode = all([DATA_INGESTION_AVAILABLE, RETRIEVER_AVAILABLE, RERANKER_AVAILABLE, LLM_AVAILABLE])
+    llm_provider = getattr(llm_engine, "provider", "unavailable") if llm_engine else "unavailable"
     
     return {
         "name": "Academic RAG Engine",
         "version": "1.0.0",
         "mode": "full" if full_mode else "test",
         "documents": indexer.get_collection_size() if indexer else 0,
-        "features": ["hybrid_search", "re_ranking", "streaming", "local_llm"] if full_mode else ["basic_api"],
+        "features": ["hybrid_search", "re_ranking", "streaming", f"{llm_provider}_llm"] if full_mode else ["basic_api"],
+        "llm_provider": llm_provider,
+        "llm_backend": getattr(llm_engine, "backend", "unavailable") if llm_engine else "unavailable",
         "missing_dependencies": {
             "data_ingestion": not DATA_INGESTION_AVAILABLE,
             "retriever": not RETRIEVER_AVAILABLE,
@@ -365,8 +374,8 @@ async def chat_stream(request: ChatRequest):
             logger.info("Step 1: Performing hybrid retrieval...")
             retrieved_docs = retriever.retrieve(
                 query=request.query,
-                top_k_vector=10,
-                top_k_lexical=10
+                top_k_vector=TOP_K_VECTOR,
+                top_k_lexical=TOP_K_LEXICAL
             )
             
             if not retrieved_docs:
@@ -385,13 +394,10 @@ async def chat_stream(request: ChatRequest):
             )
             
             # Prepare context from top documents
-            # Budget: 4096 total - 512 output - 200 overhead = ~3384 tokens
-            # Previous test: 10000 chars = 4656 tokens -> 1 char = 0.47 token
-            # Safe context: 3384 * (1/0.47) = ~7200 chars, use 3000 to be well under
-            MAX_CONTEXT_CHARS = 3000
-            chars_per_doc = MAX_CONTEXT_CHARS // max(len(reranked_docs), 1)
+            # CHUNK_SIZE is 500 tokens. With TOP_K_RERANKED=3, total is ~1500 tokens.
+            # This easily fits within a 4096 context window without character truncation.
             context = "\n---\n".join([
-                f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text'][:chars_per_doc]}"
+                f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text']}"
                 for doc in reranked_docs
             ])
             
@@ -404,17 +410,31 @@ async def chat_stream(request: ChatRequest):
             
             # Step 3: Generate response with streaming
             logger.info("Step 3: Generating response...")
+            full_response = ""
             for token in llm_engine.generate_stream(
                 query=request.query,
                 context=context,
                 temperature=request.temperature
             ):
                 if token:
+                    full_response += token
                     yield "data: " + json.dumps({
                         "type": "token",
                         "content": token
                     }) + "\n\n"
             
+            # Save trace after completion
+            try:
+                save_trace(
+                    query=request.query,
+                    retrieved_docs=retrieved_docs,
+                    reranked_docs=reranked_docs,
+                    context=context,
+                    response=full_response
+                )
+            except Exception as trace_err:
+                logger.error(f"Error saving trace: {str(trace_err)}")
+
             # Send completion signal
             yield "data: " + json.dumps({
                 "type": "done"
@@ -487,8 +507,8 @@ This test server is ready for frontend integration testing!
         # Retrieve and re-rank
         retrieved_docs = retriever.retrieve(
             query=request.query,
-            top_k_vector=10,
-            top_k_lexical=10
+            top_k_vector=TOP_K_VECTOR,
+            top_k_lexical=TOP_K_LEXICAL
         )
         
         if not retrieved_docs:
@@ -504,11 +524,11 @@ This test server is ready for frontend integration testing!
             top_k=request.top_k
         )
         
-        # Prepare context (truncated to avoid exceeding LLM context window)
-        MAX_CONTEXT_CHARS = 3000
-        chars_per_doc = MAX_CONTEXT_CHARS // max(len(reranked_docs), 1)
+        # Prepare context
+        # CHUNK_SIZE is 500 tokens. With TOP_K_RERANKED=3, total is ~1500 tokens.
+        # This easily fits within a 4096 context window without character truncation.
         context = "\n---\n".join([
-            f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text'][:chars_per_doc]}"
+            f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text']}"
             for doc in reranked_docs
         ])
         
@@ -518,6 +538,18 @@ This test server is ready for frontend integration testing!
             context=context,
             temperature=request.temperature
         )
+        
+        # Save trace
+        try:
+            save_trace(
+                query=request.query,
+                retrieved_docs=retrieved_docs,
+                reranked_docs=reranked_docs,
+                context=context,
+                response=response
+            )
+        except Exception as trace_err:
+            logger.error(f"Error saving trace: {str(trace_err)}")
         
         sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
         

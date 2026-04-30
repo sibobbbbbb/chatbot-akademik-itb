@@ -70,3 +70,83 @@ def count_tokens(text: str) -> int:
         Approximate token count
     """
     return len(text.split())
+
+import json
+from pathlib import Path
+from datetime import datetime
+from typing import List, Dict
+
+def save_trace(
+    query: str, 
+    retrieved_docs: List[Dict], 
+    reranked_docs: List[Dict], 
+    context: str, 
+    response: str
+) -> str:
+    """
+    Save the execution trace of a RAG query to help debug missing context errors.
+    
+    Args:
+        query: User's original query
+        retrieved_docs: Documents retrieved by the hybrid search
+        reranked_docs: Documents after re-ranking
+        context: The exact text context sent to the LLM
+        response: The final response from the LLM
+        
+    Returns:
+        Path to the saved trace file
+    """
+    trace_dir = Path("traces")
+    trace_dir.mkdir(exist_ok=True)
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    # Clean query to be safe for filename (limit length)
+    safe_query = "".join([c if c.isalnum() else "_" for c in query])[:30]
+    filename = f"trace_{timestamp}_{safe_query}.json"
+    filepath = trace_dir / filename
+    
+    # Strip heavy data from retrieved docs if necessary, but we want scores
+    def clean_docs_for_trace(docs):
+        cleaned = []
+        for d in docs:
+            # Determine which score to use. Prefer rerank_score if available.
+            score = d.get("rerank_score", d.get("score", d.get("rrf_score", 0)))
+            text_snippet = d.get("text", "")
+            if len(text_snippet) > 1500:
+                text_snippet = text_snippet[:1500] + "..."
+            
+            cleaned.append({
+                "source": d.get("source", d.get("metadata", {}).get("source", "Unknown")),
+                "score": score,
+                "text_snippet": text_snippet,
+                "full_metadata": d.get("metadata", {})
+            })
+        return cleaned
+
+    trace_data = {
+        "timestamp": datetime.now().isoformat(),
+        "query": query,
+        "retrieval_stage": {
+            "total_retrieved": len(retrieved_docs),
+            "documents": clean_docs_for_trace(retrieved_docs)
+        },
+        "reranking_stage": {
+            "total_reranked": len(reranked_docs),
+            "documents": clean_docs_for_trace(reranked_docs)
+        },
+        "llm_stage": {
+            "context_length_chars": len(context),
+            "context_text": context,
+            "response": response
+        }
+    }
+    
+    try:
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(trace_data, f, ensure_ascii=False, indent=2)
+        logging.getLogger(__name__).info(f"RAG trace saved to {filepath}")
+        return str(filepath)
+    except Exception as e:
+        logging.getLogger(__name__).error(f"Failed to save RAG trace: {e}")
+        return ""
+

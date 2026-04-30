@@ -5,11 +5,13 @@ using Reciprocal Rank Fusion (RRF).
 import logging
 from typing import List, Dict, Optional, Tuple
 import chromadb
+from chromadb.utils import embedding_functions
 from rank_bm25 import BM25Okapi
 import pickle
 
 from config import (
-    TOP_K_VECTOR, TOP_K_LEXICAL, CHROMA_PERSIST_DIR, CHROMA_COLLECTION_NAME
+    TOP_K_VECTOR, TOP_K_LEXICAL, CHROMA_PERSIST_DIR, CHROMA_COLLECTION_NAME,
+    EMBEDDING_MODEL_NAME, EMBEDDING_DEVICE
 )
 from utils import setup_logging, log_execution_time
 
@@ -43,8 +45,14 @@ class HybridRetriever:
     def _init_chromadb(self):
         """Initialize ChromaDB collection."""
         try:
+            device = EMBEDDING_DEVICE if EMBEDDING_DEVICE != "auto" else None
+            emb_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+                model_name=EMBEDDING_MODEL_NAME,
+                device=device
+            )
             self.collection = self.chroma_client.get_collection(
-                name=CHROMA_COLLECTION_NAME
+                name=CHROMA_COLLECTION_NAME,
+                embedding_function=emb_fn
             )
             logger.info("ChromaDB collection loaded for retrieval")
         except Exception as e:

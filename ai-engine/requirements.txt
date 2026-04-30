@@ -34,9 +34,13 @@ scipy>=1.12.0
 python-dotenv>=1.0.0
 pydantic>=2.10.0
 pydantic-settings>=2.7.0
+httpx>=0.28.0
 
 # Logging & Monitoring
 python-json-logger>=2.0.7
 
 # Optional GGUF backend (for local .gguf model files)
 llama-cpp-python>=0.3.0
+
+# Google AI
+google-generativeai>=0.8.0
