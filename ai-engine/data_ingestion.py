@@ -6,7 +6,7 @@ import pickle
 from typing import List, Dict, Tuple, Optional
 from pathlib import Path
 import pandas as pd
-import fitz  # PyMuPDF
+import pdfplumber
 
 from rank_bm25 import BM25Okapi
 import chromadb
@@ -37,12 +37,13 @@ class DocumentParser:
             Extracted text
         """
         try:
-            doc = fitz.open(file_path)
             text = ""
-            for page_num, page in enumerate(doc):
-                text += f"\n--- Page {page_num + 1} ---\n"
-                text += page.get_text()
-            doc.close()
+            with pdfplumber.open(file_path) as pdf:
+                for page_num, page in enumerate(pdf.pages):
+                    text += f"\n--- Page {page_num + 1} ---\n"
+                    page_text = page.extract_text()
+                    if page_text:
+                        text += page_text + "\n"
             logger.info(f"Successfully parsed PDF: {file_path}")
             return text
         except Exception as e:
