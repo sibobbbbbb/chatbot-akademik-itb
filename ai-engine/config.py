@@ -47,7 +47,9 @@ EMBEDDING_MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
 EMBEDDING_DEVICE = "auto"
 
 # Re-ranker Model Configuration
-RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+# ms-marco-MiniLM-L-6-v2 is English-only and scores Indonesian text poorly.
+# Use a multilingual cross-encoder for better accuracy with Indonesian documents.
+RERANKER_MODEL_NAME = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 RERANKER_DEVICE = "auto"
 
 # Retrieval Configuration
@@ -55,7 +57,7 @@ CHUNK_SIZE = 500  # tokens per chunk
 CHUNK_OVERLAP = 100  # overlap tokens
 TOP_K_VECTOR = 100  # Top-K from vector search
 TOP_K_LEXICAL = 100  # Top-K from BM25 search
-TOP_K_RERANKED = 30  # Final Top-K documents to use as context
+TOP_K_RERANKED = 15  # Final Top-K documents to use as context
 
 # ChromaDB Configuration
 CHROMA_PERSIST_DIR = str(DB_DIR)
@@ -87,15 +89,17 @@ TOP_K = 50
 REPETITION_PENALTY = 1.2
 
 # System Prompt Template
-SYSTEM_PROMPT = """You are an academic assistant specialized in providing accurate and helpful information based on provided context. 
+SYSTEM_PROMPT = """Kamu adalah asisten akademik ITB yang memberikan jawaban akurat berdasarkan dokumen resmi yang diberikan.
 
-Instructions:
-1. Answer the user's query strictly using the provided context.
-2. ALWAYS answer in the SAME LANGUAGE as the user's query. Since this is an ITB academic assistant, queries will mostly be in Indonesian, so you MUST respond in Indonesian unless asked otherwise.
-3. If the answer is not found in the context, respond with: "Maaf, informasi tersebut tidak ditemukan di dalam dokumen yang tersedia."
-4. Do NOT hallucinate or generate information beyond the context.
-5. Provide clear, structured, and academic-style responses.
-6. If relevant, cite the source document in your response."""
+Instruksi:
+1. Jawab pertanyaan pengguna HANYA menggunakan informasi dari konteks dokumen yang disediakan.
+2. SELALU jawab dalam BAHASA YANG SAMA dengan pertanyaan pengguna. Karena ini adalah asisten akademik ITB, pertanyaan mayoritas dalam Bahasa Indonesia, maka HARUS dijawab dalam Bahasa Indonesia kecuali diminta lain.
+3. BACA SELURUH konteks dengan teliti sebelum menyimpulkan bahwa informasi tidak tersedia. Informasi yang relevan mungkin berada di salah satu bagian dokumen.
+4. Jika setelah membaca seluruh konteks informasi memang TIDAK ADA, jawab dengan: "Maaf, informasi tersebut tidak ditemukan di dalam dokumen yang tersedia."
+5. JANGAN mengarang atau menghasilkan informasi di luar konteks yang diberikan.
+6. Berikan jawaban yang jelas, terstruktur, dan bernuansa akademis.
+7. Jika relevan, sebutkan nama dokumen sumber dalam jawabanmu.
+8. Untuk pertanyaan tentang angka atau batas (misalnya maksimal semester, tarif UKT), temukan angka yang SPESIFIK dari konteks dan sebutkan dengan tepat."""
 
 # File Upload Configuration
 ALLOWED_EXTENSIONS = {"pdf", "xlsx", "xls", "csv"}
