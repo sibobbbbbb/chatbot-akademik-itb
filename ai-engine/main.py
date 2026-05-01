@@ -2,6 +2,15 @@
 FastAPI Main Server: Integration point for all RAG components.
 Provides REST API endpoints for chat and document upload.
 """
+import os
+import warnings
+
+# Suppress annoying warnings from AI libraries
+os.environ["TRANSFORMERS_VERBOSITY"] = "error"
+os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+warnings.filterwarnings("ignore", category=UserWarning, module="huggingface_hub")
+
 import logging
 import asyncio
 import json
@@ -10,7 +19,8 @@ from typing import Any, List, Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from contextlib import asynccontextmanager
+from pydantic import BaseModel, ConfigDict
 
 # Try to import config
 try:
@@ -96,7 +106,8 @@ logger = setup_logging(__name__)
 app = FastAPI(
     title="Academic RAG Engine API",
     description="Local LLM RAG system for academic documents",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lambda app: lifespan(app)
 )
 
 # Add CORS middleware
@@ -122,14 +133,15 @@ class ChatRequest(BaseModel):
     top_k: int = TOP_K_RERANKED
     temperature: float = 0.7
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "query": "What is the capital of Indonesia?",
                 "top_k": 3,
                 "temperature": 0.7
             }
         }
+    )
 
 
 class ChatResponse(BaseModel):
@@ -147,9 +159,8 @@ class UploadResponse(BaseModel):
     total_documents: int
 
 
-# Startup event
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     """Initialize all components on server startup."""
     global indexer, retriever, reranker, llm_engine
     
@@ -202,6 +213,8 @@ async def startup_event():
     except Exception as e:
         logger.error(f"❌ Initialization error: {str(e)}")
         logger.warning("Continuing in TEST MODE...")
+        
+    yield
 
 
 # Health check endpoint
