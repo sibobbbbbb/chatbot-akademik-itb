@@ -8,6 +8,8 @@ python-multipart>=0.0.20
 torch>=2.6.0
 transformers>=4.50.0
 accelerate>=1.0.0
+peft>=0.15.0
+# bitsandbytes is optional and often unavailable on Windows
 
 # Embeddings & Cross-Encoders
 sentence-transformers>=3.0.0
@@ -19,6 +21,7 @@ chromadb>=1.0.0
 rank-bm25>=0.2.2
 
 # Document Parsing
+PyMuPDF>=1.24.0
 pdfplumber>=0.11.0
 pandas>=2.2.0
 openpyxl>=3.1.0
@@ -35,6 +38,9 @@ httpx>=0.28.0
 
 # Logging & Monitoring
 python-json-logger>=2.0.7
+
+# Optional GGUF backend (for local .gguf model files)
+llama-cpp-python>=0.3.0
 
 # Google AI
 google-generativeai>=0.8.0
