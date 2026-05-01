@@ -46,13 +46,14 @@ services:
     ports:
       - "8001:8001"
     volumes:
-      # Persistent data — survive container restarts & rebuilds
-      - ai_engine_chroma:/app/chroma_db
-      - ai_engine_indices:/app/indices
-      - ai_engine_uploads:/app/uploads
-      - ai_engine_hf_cache:/app/.cache/huggingface
-      # Mount documents folder from host for easy PDF ingestion
+      # Bind mount ke folder lokal — langsung pakai data yang sudah ada
+      - ./ai-engine/chroma_db:/app/chroma_db
+      - ./ai-engine/indices:/app/indices
+      - ./ai-engine/uploads:/app/uploads
       - ./ai-engine/documents:/app/documents:ro
+      # HuggingFace model cache tetap pakai named volume (tidak ada di local)
+      - ai_engine_hf_cache:/app/.cache/huggingface
+
     env_file:
       - ./ai-engine/.env
     networks:
