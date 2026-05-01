@@ -149,6 +149,7 @@ class ChatResponse(BaseModel):
     query: str
     response: str
     sources: List[str]
+    contexts: List[str] = []
 
 
 class UploadResponse(BaseModel):
@@ -511,7 +512,8 @@ Current status:
 
 This test server is ready for frontend integration testing!
 """,
-            sources=["test-mode"]
+            sources=["test-mode"],
+            contexts=[]
         )
     
     try:
@@ -528,7 +530,8 @@ This test server is ready for frontend integration testing!
             return ChatResponse(
                 query=request.query,
                 response="No relevant documents found in knowledge base.",
-                sources=[]
+                sources=[],
+                contexts=[]
             )
         
         reranked_docs = reranker.rerank(
@@ -565,11 +568,13 @@ This test server is ready for frontend integration testing!
             logger.error(f"Error saving trace: {str(trace_err)}")
         
         sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
+        contexts = [doc['text'] for doc in reranked_docs]
         
         return ChatResponse(
             query=request.query,
             response=response,
-            sources=sources
+            sources=sources,
+            contexts=contexts
         )
         
     except Exception as e:
