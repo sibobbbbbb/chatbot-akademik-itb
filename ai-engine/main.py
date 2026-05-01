@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 # Try to import config
 try:
-    from config import (
+    from app.config import (
         CORS_ORIGINS, CORS_CREDENTIALS, CORS_METHODS, CORS_HEADERS,
         API_PORT, API_HOST, BM25_INDEX_PATH, BM25_METADATA_PATH,
         ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED,
@@ -47,7 +47,7 @@ except ImportError:
 
 # Try to import modules (graceful degradation)
 try:
-    from utils import setup_logging, log_execution_time, save_trace
+    from app.utils import setup_logging, log_execution_time, save_trace
 except ImportError:
     def setup_logging(name):
         logger = logging.getLogger(name)
@@ -72,28 +72,28 @@ class DummyIndexer:
         return 0
 
 try:
-    from data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
+    from app.services.data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
     DATA_INGESTION_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Data ingestion module not available: {e}")
     DataIndexer = DummyIndexer
 
 try:
-    from hybrid_retriever import HybridRetriever
+    from app.services.hybrid_retriever import HybridRetriever
     RETRIEVER_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Hybrid retriever not available: {e}")
     HybridRetriever = None
 
 try:
-    from re_ranker import ReRanker
+    from app.services.re_ranker import ReRanker
     RERANKER_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Re-ranker not available: {e}")
     ReRanker = None
 
 try:
-    from llm_engine import LLMEngine
+    from app.services.llm_engine import LLMEngine
     LLM_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"LLM engine not available: {e}")

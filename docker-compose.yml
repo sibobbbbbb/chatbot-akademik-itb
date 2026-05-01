@@ -39,9 +39,39 @@ services:
     networks:
       - app-network
 
+  # AI ENGINE (RAG Pipeline)
+  ai-engine:
+    build: ./ai-engine
+    container_name: chatbot-ai-engine
+    ports:
+      - "8001:8001"
+    volumes:
+      # Persistent data — survive container restarts & rebuilds
+      - ai_engine_chroma:/app/chroma_db
+      - ai_engine_indices:/app/indices
+      - ai_engine_uploads:/app/uploads
+      - ai_engine_hf_cache:/app/.cache/huggingface
+      # Mount documents folder from host for easy PDF ingestion
+      - ./ai-engine/documents:/app/documents:ro
+    env_file:
+      - ./ai-engine/.env
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
 networks:
   app-network:
     driver: bridge
 
 volumes:
   postgres_data:
+  ai_engine_chroma:
+  ai_engine_indices:
+  ai_engine_uploads:
+  ai_engine_hf_cache:
