@@ -19,4 +19,6 @@ npm-debug.log
 # Postgres Data
 postgres_data/
 
-docs/md
+docs
+.claude
+CLAUDE.md
