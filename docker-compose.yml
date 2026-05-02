@@ -39,9 +39,40 @@ services:
     networks:
       - app-network
 
+  # AI ENGINE (RAG Pipeline)
+  ai-engine:
+    build: ./ai-engine
+    container_name: chatbot-ai-engine
+    ports:
+      - "8001:8001"
+    volumes:
+      # Bind mount ke folder lokal — langsung pakai data yang sudah ada
+      - ./ai-engine/chroma_db:/app/chroma_db
+      - ./ai-engine/indices:/app/indices
+      - ./ai-engine/uploads:/app/uploads
+      - ./ai-engine/documents:/app/documents:ro
+      # HuggingFace model cache tetap pakai named volume (tidak ada di local)
+      - ai_engine_hf_cache:/app/.cache/huggingface
+
+    env_file:
+      - ./ai-engine/.env
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
 networks:
   app-network:
     driver: bridge
 
 volumes:
   postgres_data:
+  ai_engine_chroma:
+  ai_engine_indices:
+  ai_engine_uploads:
+  ai_engine_hf_cache:

@@ -1,5 +1,5 @@
 """
-__init__.py for RAG Engine package.
+Services Package — RAG Pipeline Components.
 """
 
 from .data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
@@ -16,5 +16,3 @@ __all__ = [
     "ReRanker",
     "LLMEngine",
 ]
-
-__version__ = "1.0.0"

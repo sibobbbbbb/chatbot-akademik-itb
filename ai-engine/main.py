@@ -2,6 +2,15 @@
 FastAPI Main Server: Integration point for all RAG components.
 Provides REST API endpoints for chat and document upload.
 """
+import os
+import warnings
+
+# Suppress annoying warnings from AI libraries
+os.environ["TRANSFORMERS_VERBOSITY"] = "error"
+os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+warnings.filterwarnings("ignore", category=UserWarning, module="huggingface_hub")
+
 import logging
 import asyncio
 import json
@@ -10,11 +19,12 @@ from typing import Any, List, Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from contextlib import asynccontextmanager
+from pydantic import BaseModel, ConfigDict
 
 # Try to import config
 try:
-    from config import (
+    from app.config import (
         CORS_ORIGINS, CORS_CREDENTIALS, CORS_METHODS, CORS_HEADERS,
         API_PORT, API_HOST, BM25_INDEX_PATH, BM25_METADATA_PATH,
         ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED,
@@ -37,7 +47,7 @@ except ImportError:
 
 # Try to import modules (graceful degradation)
 try:
-    from utils import setup_logging, log_execution_time, save_trace
+    from app.utils import setup_logging, log_execution_time, save_trace
 except ImportError:
     def setup_logging(name):
         logger = logging.getLogger(name)
@@ -62,28 +72,28 @@ class DummyIndexer:
         return 0
 
 try:
-    from data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
+    from app.services.data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
     DATA_INGESTION_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Data ingestion module not available: {e}")
     DataIndexer = DummyIndexer
 
 try:
-    from hybrid_retriever import HybridRetriever
+    from app.services.hybrid_retriever import HybridRetriever
     RETRIEVER_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Hybrid retriever not available: {e}")
     HybridRetriever = None
 
 try:
-    from re_ranker import ReRanker
+    from app.services.re_ranker import ReRanker
     RERANKER_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Re-ranker not available: {e}")
     ReRanker = None
 
 try:
-    from llm_engine import LLMEngine
+    from app.services.llm_engine import LLMEngine
     LLM_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"LLM engine not available: {e}")
@@ -96,7 +106,8 @@ logger = setup_logging(__name__)
 app = FastAPI(
     title="Academic RAG Engine API",
     description="Local LLM RAG system for academic documents",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lambda app: lifespan(app)
 )
 
 # Add CORS middleware
@@ -122,14 +133,15 @@ class ChatRequest(BaseModel):
     top_k: int = TOP_K_RERANKED
     temperature: float = 0.7
     
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "query": "What is the capital of Indonesia?",
                 "top_k": 3,
                 "temperature": 0.7
             }
         }
+    )
 
 
 class ChatResponse(BaseModel):
@@ -137,6 +149,7 @@ class ChatResponse(BaseModel):
     query: str
     response: str
     sources: List[str]
+    contexts: List[str] = []
 
 
 class UploadResponse(BaseModel):
@@ -147,9 +160,8 @@ class UploadResponse(BaseModel):
     total_documents: int
 
 
-# Startup event
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     """Initialize all components on server startup."""
     global indexer, retriever, reranker, llm_engine
     
@@ -202,6 +214,8 @@ async def startup_event():
     except Exception as e:
         logger.error(f"❌ Initialization error: {str(e)}")
         logger.warning("Continuing in TEST MODE...")
+        
+    yield
 
 
 # Health check endpoint
@@ -498,7 +512,8 @@ Current status:
 
 This test server is ready for frontend integration testing!
 """,
-            sources=["test-mode"]
+            sources=["test-mode"],
+            contexts=[]
         )
     
     try:
@@ -515,7 +530,8 @@ This test server is ready for frontend integration testing!
             return ChatResponse(
                 query=request.query,
                 response="No relevant documents found in knowledge base.",
-                sources=[]
+                sources=[],
+                contexts=[]
             )
         
         reranked_docs = reranker.rerank(
@@ -552,11 +568,13 @@ This test server is ready for frontend integration testing!
             logger.error(f"Error saving trace: {str(trace_err)}")
         
         sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
+        contexts = [doc['text'] for doc in reranked_docs]
         
         return ChatResponse(
             query=request.query,
             response=response,
-            sources=sources
+            sources=sources,
+            contexts=contexts
         )
         
     except Exception as e:

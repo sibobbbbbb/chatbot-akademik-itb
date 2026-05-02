@@ -6,8 +6,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Directories
-BASE_DIR = Path(__file__).parent
+# Directories — resolve relative to the ai-engine root (parent of this file's package)
+BASE_DIR = Path(__file__).parent.parent
 MODEL_DIR = BASE_DIR / "model"
 DB_DIR = BASE_DIR / "chroma_db"
 INDEX_DIR = BASE_DIR / "indices"
