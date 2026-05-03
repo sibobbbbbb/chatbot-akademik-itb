@@ -395,7 +395,7 @@ async def index_document(req: IndexRequest):
             raise ValueError(f"Unsupported file type: .{file_ext}")
 
         # Step 2: Chunk text
-        chunker = SemanticChunker()
+        chunker = StructureAwareChunker()
         chunks = chunker.chunk_text(
             text=text,
             metadata={"source": source_name, "file_type": file_ext},
@@ -537,15 +537,16 @@ async def chat_stream(request: ChatRequest):
                 for doc in reranked_docs
             ])
             
-            # Send context to client
-            sources = []
-            seen_sources = set()
+            # Build rich sources payload & clean citation names
+            sources_payload: List[Dict] = []
             for doc in reranked_docs:
                 meta = doc.get('metadata', {})
-                src = meta.get('source', 'Unknown')
+                src = doc.get("document_name") or meta.get('source', 'Unknown')
+                
                 # Clean filename for cleaner citations
                 if src.lower().endswith('.pdf'): src = src[:-4]
                 src = src.replace('_', ' ')
+                
                 structs = []
                 if 'bab' in meta: structs.append(meta['bab'])
                 if 'pasal' in meta: structs.append(meta['pasal'])
@@ -554,9 +555,15 @@ async def chat_stream(request: ChatRequest):
                 if structs:
                     src = f"{src} ({', '.join(structs)})"
                 
-                if src not in seen_sources:
-                    sources.append(src)
-                    seen_sources.add(src)
+                # Masukkan nama yang sudah rapi ke dalam payload integrasi
+                sources_payload.append({
+                    "document_id":      doc.get("document_id", ""),
+                    "document_name":    src,
+                    "document_version": doc.get("document_version") or None,
+                    "chunk_index":      doc.get("chunk_index", None),
+                    "snippet":          doc.get("text", "")[:500],
+                    "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
+                })
                     
             yield "data: " + json.dumps({
                 "type": "sources",
@@ -710,13 +717,15 @@ This test server is ready for frontend integration testing!
         except Exception as trace_err:
             logger.error(f"Error saving trace: {str(trace_err)}")
         
-        sources = []
+        sources_payload: List[Dict] = []
         for doc in reranked_docs:
             meta = doc.get('metadata', {})
-            src = meta.get('source', 'Unknown')
+            src = doc.get("document_name") or meta.get('source', 'Unknown')
+            
             # Clean filename for cleaner citations
             if src.lower().endswith('.pdf'): src = src[:-4]
             src = src.replace('_', ' ')
+            
             structs = []
             if 'bab' in meta: structs.append(meta['bab'])
             if 'pasal' in meta: structs.append(meta['pasal'])
@@ -724,7 +733,16 @@ This test server is ready for frontend integration testing!
             if 'page' in meta: structs.append(meta['page'])
             if structs:
                 src = f"{src} ({', '.join(structs)})"
-            sources.append(src)
+                
+            sources_payload.append({
+                "document_id":      doc.get("document_id", ""),
+                "document_name":    src,
+                "document_version": doc.get("document_version") or None,
+                "chunk_index":      doc.get("chunk_index", None),
+                "snippet":          doc.get("text", "")[:500],
+                "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
+            })
+            
         contexts = [doc['text'] for doc in reranked_docs]
 
         return ChatResponse(
