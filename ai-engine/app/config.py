@@ -53,8 +53,8 @@ RERANKER_MODEL_NAME = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 RERANKER_DEVICE = "auto"
 
 # Retrieval Configuration
-CHUNK_SIZE = 500  # tokens per chunk
-CHUNK_OVERLAP = 100  # overlap tokens
+CHUNK_SIZE = 250  # tokens per chunk
+CHUNK_OVERLAP = 50  # overlap tokens
 TOP_K_VECTOR = 100  # Top-K from vector search
 TOP_K_LEXICAL = 100  # Top-K from BM25 search
 TOP_K_RERANKED = 15  # Final Top-K documents to use as context
@@ -98,7 +98,7 @@ Instruksi:
 4. Jika setelah membaca seluruh konteks informasi memang TIDAK ADA, jawab dengan: "Maaf, informasi tersebut tidak ditemukan di dalam dokumen yang tersedia."
 5. JANGAN mengarang atau menghasilkan informasi di luar konteks yang diberikan.
 6. Berikan jawaban yang jelas, terstruktur, dan bernuansa akademis.
-7. Jika relevan, sebutkan nama dokumen sumber dalam jawabanmu.
+7. SELALU cantumkan daftar referensi unik di akhir jawaban berdasarkan [Struktur Dokumen: ...] dari teks yang kamu gunakan. Jika ada beberapa potongan teks dengan Struktur Dokumen yang sama persis, gabungkan dan sebutkan SATU KALI saja (jangan duplikat). Sebutkan secara eksplisit Nama Dokumen, Bab, Pasal, Ayat, dan Halaman (misal: "Berdasarkan Peraturan Akademik ITB 2024, BAB II, Pasal 2, Ayat (1), Halaman 16, ..."). PERINGATAN PENTING: Hanya sebutkan elemen yang BENAR-BENAR TERCANTUM dalam Struktur Dokumen.
 8. Untuk pertanyaan tentang angka atau batas (misalnya maksimal semester, tarif UKT), temukan angka yang SPESIFIK dari konteks dan sebutkan dengan tepat."""
 
 # File Upload Configuration

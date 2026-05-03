@@ -3,6 +3,7 @@ Data Ingestion Module: Extract, parse, chunk, and index documents.
 """
 import logging
 import pickle
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -26,6 +27,25 @@ class DocumentParser:
     """Parse documents from various formats (PDF, Excel, CSV)."""
 
     @staticmethod
+    def _get_logical_page_number(page, physical_num: int) -> str:
+        """Heuristic to extract printed page number from footer/header."""
+        words = page.extract_words()
+        if not words:
+            return str(physical_num)
+        
+        words.sort(key=lambda w: w['bottom'], reverse=True)
+        bottom_y = words[0]['bottom']
+        bottom_words = [w for w in words if abs(bottom_y - w['bottom']) < 5]
+        bottom_words.sort(key=lambda w: w['x0'])
+        
+        if bottom_words:
+            last_word = bottom_words[-1]['text']
+            match = re.search(r'\b(\d+)\b', last_word)
+            if match:
+                return match.group(1)
+        return str(physical_num)
+
+    @staticmethod
     def parse_pdf(file_path: str) -> str:
         """
         Extract text from PDF files using pdfplumber (preserves table structure).
@@ -40,7 +60,8 @@ class DocumentParser:
             text = ""
             with pdfplumber.open(file_path) as pdf:
                 for page_num, page in enumerate(pdf.pages):
-                    text += f"\n--- Page {page_num + 1} ---\n"
+                    logical_page = DocumentParser._get_logical_page_number(page, page_num + 1)
+                    text += f"\n--- Page {logical_page} ---\n"
                     page_text = page.extract_text()
                     if page_text:
                         text += page_text + "\n"
@@ -96,75 +117,168 @@ class DocumentParser:
             raise
 
 
-class SemanticChunker:
+class StructureAwareChunker:
     """
-    Sentence-aware token-based chunking with overlap.
-    Splits text at sentence boundaries then groups by token budget.
+    Structure-aware token-based chunking.
+    Tracks 'Bab', 'Pasal', and 'Ayat' headers to inject structural context into chunks.
     """
 
     def __init__(self, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP):
-        """
-        Initialize chunker.
-
-        Args:
-            chunk_size: Target tokens per chunk
-            overlap: Overlap tokens between consecutive chunks
-        """
         self.chunk_size = chunk_size
         self.overlap = overlap
+        # Regex patterns for Indonesian legal/academic documents
+        self.bab_pattern = re.compile(r"^(?i:Bab\s+[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Ringkasan\s+.*|Prakata)|^[IVXLCDM]+\.\s+[A-Z].*|^[IVXLCDM]+\.\d+\s+[A-Z].*")
+        self.pasal_pattern = re.compile(r"(?i)^(Pasal\s+\d+)")
+        self.ayat_pattern = re.compile(r"(?i)^(Ayat\s+\d+|\(\d+\))")
+        self.page_pattern = re.compile(r"(?i)^---\s*Page\s+(\d+)\s*---")
+        self.toc_pattern = re.compile(r"\.{3,}\s*\d+$")
 
     def chunk_text(self, text: str, metadata: Dict) -> List[Dict]:
-        """
-        Chunk text into semantic segments with metadata.
-
-        Args:
-            text: Raw text to chunk
-            metadata: Metadata to attach to each chunk (source, date, etc.)
-
-        Returns:
-            List of chunk dictionaries with text and metadata
-        """
         text = clean_text(text)
-
-        # Split at sentence boundaries for better semantic coherence
-        sentences = (
-            text.replace("! ", "!|||")
-                .replace("? ", "?|||")
-                .replace(". ", ".|||")
-                .split("|||")
-        )
-        sentences = [s.strip() for s in sentences if s.strip()]
+        lines = text.split("\n")
 
         chunks: List[Dict] = []
-        current_chunk: List[str] = []
+        current_chunk_lines: List[str] = []
+        current_tokens = 0
+        
+        current_bab = ""
+        current_pasal = ""
+        current_ayat = ""
+        current_page = ""
+
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
+
+            # Update structural state
+            # Skip TOC lines (usually contain many dots like '....')
+            is_toc = "...." in line or "...." in line or re.search(r"\.{3,}\s*\d+$", line)
+            
+            page_match = self.page_pattern.match(line)
+            if page_match:
+                current_page = f"Halaman {page_match.group(1)}"
+            elif not is_toc and self.bab_pattern.match(line):
+                current_bab = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
+                current_pasal = ""
+                current_ayat = ""
+            elif not is_toc and self.pasal_pattern.match(line):
+                current_pasal = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
+                current_ayat = ""
+            elif not is_toc and self.ayat_pattern.match(line):
+                # Format (1) as Ayat (1)
+                clean_ayat = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
+                if clean_ayat.startswith("(") and clean_ayat.endswith(")"):
+                    current_ayat = f"Ayat {clean_ayat}"
+                else:
+                    current_ayat = clean_ayat
+
+            line_tokens = count_tokens(line)
+
+        current_chunk_data = []
         current_tokens = 0
 
-        for sentence in sentences:
-            sentence_tokens = count_tokens(sentence)
+        for line in lines:
+            line = line.strip()
+            if not line:
+                continue
 
-            if current_tokens + sentence_tokens > self.chunk_size and current_chunk:
-                chunk_text = " ".join(current_chunk)
+            # Skip TOC
+            if self.toc_pattern.search(line):
+                continue
+
+            # Track structure updates
+            if self.page_pattern.match(line):
+                page_match = self.page_pattern.match(line)
+                current_page = f"Halaman {page_match.group(1)}"
+            else:
+                if self.bab_pattern.match(line):
+                    current_bab = line
+                    current_pasal = None
+                    current_ayat = None
+                elif self.pasal_pattern.match(line):
+                    current_pasal = line
+                    current_ayat = None
+                elif self.ayat_pattern.match(line):
+                    clean_ayat = line.split(" ")[0] if line.startswith("(") else line
+                    if clean_ayat.startswith("(") and clean_ayat.endswith(")"):
+                        current_ayat = f"Ayat {clean_ayat}"
+                    else:
+                        current_ayat = clean_ayat
+
+            line_tokens = count_tokens(line)
+
+            if current_tokens + line_tokens > self.chunk_size and current_chunk_data:
+                # Build the chunk text
+                chunk_text = "\n".join(d[0] for d in current_chunk_data)
+                
+                # The state of the chunk is the state of its first line
+                start_state = current_chunk_data[0]
+                chunk_bab, chunk_pasal, chunk_ayat, chunk_page = start_state[1:5]
+                
+                # Prepend structural context so LLM reads it
+                structural_header = []
+                if chunk_bab: structural_header.append(chunk_bab)
+                if chunk_pasal: structural_header.append(chunk_pasal)
+                if chunk_ayat: structural_header.append(chunk_ayat)
+                if chunk_page: structural_header.append(chunk_page)
+                
+                if structural_header:
+                    header_str = " - ".join(structural_header)
+                    chunk_text = f"[Struktur Dokumen: {header_str}]\n{chunk_text}"
+
+                # Update metadata
+                chunk_meta = metadata.copy()
+                if chunk_bab: chunk_meta["bab"] = chunk_bab
+                if chunk_pasal: chunk_meta["pasal"] = chunk_pasal
+                if chunk_ayat: chunk_meta["ayat"] = chunk_ayat
+                if chunk_page: chunk_meta["page"] = chunk_page
+
                 chunks.append({
                     "text": chunk_text,
                     "tokens": current_tokens,
-                    "metadata": metadata.copy(),
+                    "metadata": chunk_meta,
                 })
-                # Keep last few sentences as overlap
-                overlap_sentences = (
-                    current_chunk[-(self.overlap // 10):]
-                    if len(current_chunk) > 1 else []
-                )
-                current_chunk = overlap_sentences + [sentence]
-                current_tokens = sum(count_tokens(s) for s in current_chunk)
-            else:
-                current_chunk.append(sentence)
-                current_tokens += sentence_tokens
 
-        if current_chunk:
+                # Overlap: keep the last few lines
+                overlap_count = self.overlap // 20
+                if len(current_chunk_data) > 1:
+                    current_chunk_data = current_chunk_data[-overlap_count:] if overlap_count > 0 else []
+                else:
+                    current_chunk_data = []
+                
+                current_chunk_data.append((line, current_bab, current_pasal, current_ayat, current_page, line_tokens))
+                current_tokens = sum(d[5] for d in current_chunk_data)
+            else:
+                current_chunk_data.append((line, current_bab, current_pasal, current_ayat, current_page, line_tokens))
+                current_tokens += line_tokens
+
+        if current_chunk_data:
+            chunk_text = "\n".join(d[0] for d in current_chunk_data)
+            
+            start_state = current_chunk_data[0]
+            chunk_bab, chunk_pasal, chunk_ayat, chunk_page = start_state[1:5]
+            
+            structural_header = []
+            if chunk_bab: structural_header.append(chunk_bab)
+            if chunk_pasal: structural_header.append(chunk_pasal)
+            if chunk_ayat: structural_header.append(chunk_ayat)
+            if chunk_page: structural_header.append(chunk_page)
+            
+            if structural_header:
+                header_str = " - ".join(structural_header)
+                chunk_text = f"[Struktur Dokumen: {header_str}]\n{chunk_text}"
+
+            chunk_meta = metadata.copy()
+            if chunk_bab: chunk_meta["bab"] = chunk_bab
+            if chunk_pasal: chunk_meta["pasal"] = chunk_pasal
+            if chunk_ayat: chunk_meta["ayat"] = chunk_ayat
+            if chunk_page: chunk_meta["page"] = chunk_page
+
             chunks.append({
-                "text": " ".join(current_chunk),
+                "text": chunk_text,
                 "tokens": current_tokens,
-                "metadata": metadata.copy(),
+                "metadata": chunk_meta,
             })
 
         logger.info(f"Created {len(chunks)} chunks from document")
@@ -302,7 +416,7 @@ def ingest_document(file_path: str, source_name: str, indexer: DataIndexer) -> D
         else:
             raise ValueError(f"Unsupported file format: {file_ext}")
 
-        chunker = SemanticChunker(chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
+        chunker = StructureAwareChunker(chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
         chunks = chunker.chunk_text(
             text=text,
             metadata={"source": source_name, "file_type": file_ext},
