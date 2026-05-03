@@ -15,7 +15,7 @@ import logging
 import asyncio
 import json
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -28,7 +28,7 @@ try:
         CORS_ORIGINS, CORS_CREDENTIALS, CORS_METHODS, CORS_HEADERS,
         API_PORT, API_HOST, BM25_INDEX_PATH, BM25_METADATA_PATH,
         ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR, TOP_K_RERANKED,
-        TOP_K_VECTOR, TOP_K_LEXICAL
+        TOP_K_VECTOR, TOP_K_LEXICAL, SHARED_UPLOADS_DIR
     )
 except ImportError:
     # Fallback config if config.py has issues
@@ -43,6 +43,7 @@ except ImportError:
     ALLOWED_EXTENSIONS = {"pdf", "xlsx", "xls", "csv"}
     MAX_FILE_SIZE = 50 * 1024 * 1024
     UPLOAD_DIR = Path("uploads")
+    SHARED_UPLOADS_DIR = Path("/app/uploads")
     TOP_K_RERANKED = 3
 
 # Try to import modules (graceful degradation)
@@ -144,11 +145,21 @@ class ChatRequest(BaseModel):
     )
 
 
+class IndexRequest(BaseModel):
+    """Request model for the Saga Pattern index endpoint."""
+    document_id: str
+    file_path: str
+    document_name: str = ""
+    document_version: Optional[str] = None
+    year: Optional[int] = None
+    category: Optional[str] = None
+
+
 class ChatResponse(BaseModel):
     """Response model for chat endpoint."""
     query: str
     response: str
-    sources: List[str]
+    sources: List[Any]
     contexts: List[str] = []
 
 
@@ -342,6 +353,115 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# index endpoint
+@app.post("/api/documents/index")
+async def index_document(req: IndexRequest):
+    """
+    Index a document from a shared volume path into ChromaDB + BM25.
+    """
+    global indexer
+
+    if not DATA_INGESTION_AVAILABLE or not indexer:
+        raise HTTPException(
+            status_code=503,
+            detail="Indexer not available. Install dependencies: pip install -r requirements.txt"
+        )
+
+    file_path = Path(req.file_path)
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=400,
+            detail=f"File not found at path: {req.file_path}"
+        )
+
+    file_ext = file_path.suffix.lower().lstrip(".")
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type: .{file_ext}. Allowed: {ALLOWED_EXTENSIONS}"
+        )
+
+    try:
+        source_name = req.document_name or file_path.name
+
+        # Step 1: Parse document
+        if file_ext == "pdf":
+            text = DocumentParser.parse_pdf(str(file_path))
+        elif file_ext in ("xlsx", "xls"):
+            text = DocumentParser.parse_excel(str(file_path))
+        elif file_ext == "csv":
+            text = DocumentParser.parse_csv(str(file_path))
+        else:
+            raise ValueError(f"Unsupported file type: .{file_ext}")
+
+        # Step 2: Chunk text
+        chunker = SemanticChunker()
+        chunks = chunker.chunk_text(
+            text=text,
+            metadata={"source": source_name, "file_type": file_ext},
+        )
+
+        # Step 3: Index WITH full Saga metadata so DELETE can find by document_id
+        indexer.index_chunks(
+            chunks=chunks,
+            source_file=source_name,
+            document_id=req.document_id,
+            document_version=req.document_version or "",
+            year=req.year or 0,
+            category=req.category or "",
+        )
+
+        # Reload BM25 in retriever so new document is immediately searchable
+        if retriever is not None:
+            retriever._load_bm25_index(str(BM25_INDEX_PATH), str(BM25_METADATA_PATH))
+            logger.info("BM25 index reloaded after /api/documents/index")
+
+        return {
+            "status": "success",
+            "document_id": req.document_id,
+            "chunks_created": len(chunks),
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Indexing error for document {req.document_id}: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# delete endpoint
+@app.delete("/api/documents/{document_id}")
+async def delete_document_embeddings(document_id: str):
+    """
+    Delete all embeddings for a document from ChromaDB + BM25.
+    """
+    global indexer
+
+    if not DATA_INGESTION_AVAILABLE or not indexer:
+        raise HTTPException(
+            status_code=503,
+            detail="Indexer not available. Install dependencies: pip install -r requirements.txt"
+        )
+
+    try:
+        chunks_deleted = indexer.delete_document(document_id)
+
+        # Reload BM25 in retriever so deleted document is no longer searchable
+        if retriever is not None:
+            retriever._load_bm25_index(str(BM25_INDEX_PATH), str(BM25_METADATA_PATH))
+            logger.info(f"BM25 index reloaded after deleting document {document_id}")
+
+        return {
+            "status": "success",
+            "document_id": document_id,
+            "chunks_deleted": chunks_deleted,
+        }
+
+    except Exception as e:
+        logger.error(f"Delete error for document {document_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # Chat endpoint with streaming
 @app.post("/api/chat")
 async def chat_stream(request: ChatRequest):
@@ -415,12 +535,21 @@ async def chat_stream(request: ChatRequest):
                 for doc in reranked_docs
             ])
             
-            # Send context to client
-            sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
+            # Build rich sources payload for contextual provenance
+            sources_payload: List[Dict] = []
+            for doc in reranked_docs:
+                sources_payload.append({
+                    "document_id":      doc.get("document_id", ""),
+                    "document_name":    doc.get("document_name") or doc.get("metadata", {}).get("source", ""),
+                    "document_version": doc.get("document_version") or None,
+                    "chunk_index":      doc.get("chunk_index", None),
+                    "snippet":          doc.get("text", "")[:500],
+                    "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
+                })
             yield "data: " + json.dumps({
                 "type": "sources",
-                "content": sources
-            }) + "\n\n"
+                "content": sources_payload
+            }, ensure_ascii=False) + "\n\n"
             
             # Step 3: Generate response with streaming
             logger.info("Step 3: Generating response...")
@@ -567,13 +696,22 @@ This test server is ready for frontend integration testing!
         except Exception as trace_err:
             logger.error(f"Error saving trace: {str(trace_err)}")
         
-        sources = [doc['metadata'].get('source', 'Unknown') for doc in reranked_docs]
+        sources_payload: List[Dict] = []
+        for doc in reranked_docs:
+            sources_payload.append({
+                "document_id":      doc.get("document_id", ""),
+                "document_name":    doc.get("document_name") or doc.get("metadata", {}).get("source", ""),
+                "document_version": doc.get("document_version") or None,
+                "chunk_index":      doc.get("chunk_index", None),
+                "snippet":          doc.get("text", "")[:500],
+                "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
+            })
         contexts = [doc['text'] for doc in reranked_docs]
-        
+
         return ChatResponse(
             query=request.query,
             response=response,
-            sources=sources,
+            sources=sources_payload,
             contexts=contexts
         )
         

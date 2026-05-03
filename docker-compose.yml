@@ -19,10 +19,12 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - shared_uploads:/app/uploads
     env_file:
       - ./backend/.env
     depends_on:
       - db
+      - ai-engine
     networks:
       - app-network
 
@@ -46,12 +48,10 @@ services:
     ports:
       - "8001:8001"
     volumes:
-      # Bind mount ke folder lokal — langsung pakai data yang sudah ada
       - ./ai-engine/chroma_db:/app/chroma_db
       - ./ai-engine/indices:/app/indices
-      - ./ai-engine/uploads:/app/uploads
+      - shared_uploads:/app/uploads
       - ./ai-engine/documents:/app/documents:ro
-      # HuggingFace model cache tetap pakai named volume (tidak ada di local)
       - ai_engine_hf_cache:/app/.cache/huggingface
 
     env_file:
@@ -72,7 +72,8 @@ networks:
 
 volumes:
   postgres_data:
+  shared_uploads:
   ai_engine_chroma:
   ai_engine_indices:
   ai_engine_uploads:
-  ai_engine_hf_cache:
+  ai_engine_hf_cache:

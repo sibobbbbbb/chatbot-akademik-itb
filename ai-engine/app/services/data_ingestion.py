@@ -236,13 +236,25 @@ class DataIndexer:
             raise
 
     @log_execution_time
-    def index_chunks(self, chunks: List[Dict], source_file: str) -> None:
+    def index_chunks(
+        self,
+        chunks: List[Dict],
+        source_file: str,
+        document_id: str = "",
+        document_version: str = "",
+        year: int = 0,
+        category: str = "",
+    ) -> None:
         """
         Index chunks into both ChromaDB and BM25.
 
         Args:
             chunks: List of chunk dictionaries with text and metadata
             source_file: Name of the source file (used as identifier)
+            document_id: PostgreSQL document UUID for provenance tracking
+            document_version: Document version string
+            year: Document publication year
+            category: Document category
         """
         try:
             ids, texts, metadatas = [], [], []
@@ -255,6 +267,11 @@ class DataIndexer:
                 meta = chunk.get("metadata", {})
                 meta["source"] = source_file
                 meta["chunk_id"] = idx
+                meta["document_id"] = document_id
+                meta["document_version"] = document_version
+                meta["chunk_index"] = idx
+                meta["year"] = year
+                meta["category"] = category
                 metadatas.append(meta)
 
                 self.bm25_corpus.append(chunk["text"])
@@ -270,6 +287,52 @@ class DataIndexer:
             logger.info(f"Indexed {len(chunks)} chunks from {source_file}")
         except Exception as e:
             logger.error(f"Error indexing chunks: {str(e)}")
+            raise
+
+    def delete_document(self, document_id: str) -> int:
+        """
+        Delete all chunks with the given document_id from ChromaDB and BM25.
+
+        Args:
+            document_id: PostgreSQL document UUID to delete
+
+        Returns:
+            Number of chunks deleted
+        """
+        if not document_id:
+            return 0
+
+        try:
+            results = self.collection.get(where={"document_id": document_id})
+            count = len(results.get("ids", []))
+
+            if count > 0:
+                self.collection.delete(where={"document_id": document_id})
+
+                # Rebuild BM25 corpus without the deleted document
+                new_corpus: List[str] = []
+                new_metadata: List[Dict] = []
+                for text, meta in zip(self.bm25_corpus, self.bm25_metadata):
+                    if meta.get("document_id") != document_id:
+                        new_corpus.append(text)
+                        new_metadata.append(meta)
+
+                self.bm25_corpus = new_corpus
+                self.bm25_metadata = new_metadata
+
+                if self.bm25_corpus:
+                    tokenized_corpus = [doc.lower().split() for doc in self.bm25_corpus]
+                    self.bm25_index = BM25Okapi(tokenized_corpus)
+                else:
+                    self.bm25_index = None
+
+                self._save_bm25_index()
+                logger.info(f"Deleted {count} chunks for document_id={document_id}")
+
+            return count
+
+        except Exception as e:
+            logger.error(f"Error deleting document {document_id}: {str(e)}")
             raise
 
     def get_collection_size(self) -> int:

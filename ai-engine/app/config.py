@@ -106,3 +106,4 @@ ALLOWED_EXTENSIONS = {"pdf", "xlsx", "xls", "csv"}
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
+SHARED_UPLOADS_DIR = Path(os.getenv("SHARED_UPLOADS_DIR", "/app/uploads"))

@@ -37,6 +37,7 @@ async def _call_core_ai(prompt: str) -> dict:
     Update this function when the /api/chat contract is extended with sources.
     """
     full_response_parts: list[str] = []
+    raw_sources: list[dict] = []
     ai_url = f"{settings.CORE_AI_URL.rstrip('/')}/api/chat"
 
     try:
@@ -74,7 +75,12 @@ async def _call_core_ai(prompt: str) -> dict:
                     if isinstance(payload, dict):
                         event_type = payload.get("type")
 
-                        if event_type == "token":
+                        if event_type == "sources":
+                            content = payload.get("content", [])
+                            if isinstance(content, list):
+                                raw_sources = content
+
+                        elif event_type == "token":
                             token = str(payload.get("content", ""))
                             if token:
                                 full_response_parts.append(token)
@@ -99,7 +105,7 @@ async def _call_core_ai(prompt: str) -> dict:
 
     return {
         "answer": "".join(full_response_parts).strip(),
-        "sources": [],  # NOTE: extend when AI engine contract includes sources
+        "sources": raw_sources,
     }
 
 
@@ -192,6 +198,7 @@ async def chat_stream(
                 "document_version": s.get("document_version"),
                 "chunk_index": s.get("chunk_index"),
                 "snippet": s.get("snippet", ""),
+                "similarity_score": s.get("similarity_score", 0.0),
             }
             for s in raw_sources
         ]
@@ -263,6 +270,17 @@ async def get_chat_session_messages(
             "sender": m.sender,
             "content": m.content,
             "created_at": m.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "sources": [
+                {
+                    "document_id": s.document_id,
+                    "document_name": s.document_name,
+                    "document_version": s.document_version,
+                    "chunk_index": s.chunk_index,
+                    "snippet": s.snippet,
+                    "similarity_score": s.similarity_score,
+                }
+                for s in m.sources
+            ] if m.sources else [],
         }
         for m in messages
     ]

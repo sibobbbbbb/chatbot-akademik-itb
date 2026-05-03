@@ -87,7 +87,11 @@ class HybridRetriever:
             return []
 
         try:
-            results = self.collection.query(query_texts=[query], n_results=top_k)
+            results = self.collection.query(
+                query_texts=[query],
+                n_results=top_k,
+                include=["documents", "metadatas", "distances"],
+            )
             documents = []
             if results["documents"] and results["documents"][0]:
                 for i, doc_text in enumerate(results["documents"][0]):
@@ -98,8 +102,13 @@ class HybridRetriever:
                     documents.append({
                         "text": doc_text,
                         "score": similarity,
+                        "similarity_score": similarity,
                         "metadata": metadata,
                         "source": "vector",
+                        "document_id": metadata.get("document_id", ""),
+                        "document_version": metadata.get("document_version", ""),
+                        "chunk_index": metadata.get("chunk_index", 0),
+                        "document_name": metadata.get("source", ""),
                     })
             logger.info(f"Vector search retrieved {len(documents)} documents")
             return documents
@@ -131,11 +140,17 @@ class HybridRetriever:
             documents = []
             for idx in top_indices:
                 if scores[idx] > 0:
+                    meta = self.bm25_metadata[idx]
                     documents.append({
                         "text": self.bm25_corpus[idx],
-                        "score": scores[idx],
-                        "metadata": self.bm25_metadata[idx],
+                        "score": float(scores[idx]),
+                        "similarity_score": float(scores[idx]),
+                        "metadata": meta,
                         "source": "lexical",
+                        "document_id": meta.get("document_id", ""),
+                        "document_version": meta.get("document_version", ""),
+                        "chunk_index": meta.get("chunk_index", 0),
+                        "document_name": meta.get("source", ""),
                     })
 
             logger.info(f"Lexical search retrieved {len(documents)} documents")
@@ -181,6 +196,7 @@ class HybridRetriever:
         for key, rrf_score in sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True):
             result = document_map[key].copy()
             result["rrf_score"] = rrf_score
+            result["similarity_score"] = rrf_score
             fused.append(result)
 
         return fused

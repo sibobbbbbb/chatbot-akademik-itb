@@ -38,9 +38,10 @@ class DocumentService:
         return documents[0].id if documents else None
 
     async def _save_temp_file(self, upload_file: UploadFile, doc_id: str) -> str:
-        """Persist upload to /tmp and return the path."""
-        os.makedirs("/tmp/chatbot_docs", exist_ok=True)
-        path = f"/tmp/chatbot_docs/{doc_id}_{upload_file.filename}"
+        """Persist upload to shared volume and return the path."""
+        upload_dir = os.environ.get("SHARED_UPLOADS_DIR", "/app/uploads")
+        os.makedirs(upload_dir, exist_ok=True)
+        path = os.path.join(upload_dir, f"{doc_id}_{upload_file.filename}")
         async with aiofiles.open(path, "wb") as f:
             while chunk := await upload_file.read(1024 * 1024):
                 await f.write(chunk)
@@ -61,28 +62,29 @@ class DocumentService:
         TL-A2 / TL-B2 — POST /index to Core AI Service (synchronous).
         Updates IndexingJob status through to DONE before returning.
         Raises RuntimeError on failure so the caller can compensate.
-
-        NOTE: Replace the MOCK block with the REAL block when AI service is ready.
         """
-        # --- MOCK ---
-        print(f"[MOCK AI] Starting indexing for document {doc.id}...")
         try:
+            # 1. Update job status to EXTRACTING
             now = datetime.now(timezone.utc)
             await crud.indexing.update(
                 db, db_obj=job,
-                obj_in={"status": JobStatus.EXTRACTING, "progress_pct": 25.0, "started_at": now},
+                obj_in={"status": JobStatus.EXTRACTING, "progress_pct": 10.0, "started_at": now},
             )
-            await asyncio.sleep(1)
-            await crud.indexing.update(
-                db, db_obj=job,
-                obj_in={"status": JobStatus.CHUNKING, "progress_pct": 50.0},
-            )
-            await asyncio.sleep(1)
-            await crud.indexing.update(
-                db, db_obj=job,
-                obj_in={"status": JobStatus.EMBEDDING, "progress_pct": 80.0},
-            )
-            await asyncio.sleep(1)
+
+            # 2. Call AI Engine with proper JSON payload
+            payload = {
+                "document_id": doc.id,
+                "file_path": file_path,
+                "document_name": doc.name,
+                "document_version": doc.version or "v1",
+                "year": doc.year,
+                "category": doc.category
+            }
+            
+            response = await self.http_client.post("/api/documents/index", json=payload)
+            response.raise_for_status()
+            
+            # 3. Update job status to DONE
             await crud.indexing.update(
                 db, db_obj=job,
                 obj_in={
@@ -91,46 +93,31 @@ class DocumentService:
                     "finished_at": datetime.now(timezone.utc),
                 },
             )
-            print(f"[MOCK AI] Indexing complete for document {doc.id}")
+        except httpx.HTTPStatusError as e:
+            try:
+                detail = e.response.json().get("detail", str(e))
+            except Exception:
+                detail = str(e)
+            raise RuntimeError(f"AI indexing HTTP error: {detail}") from e
         except Exception as e:
-            raise RuntimeError(f"Mock AI indexing failed: {e}") from e
-
-        # --- REAL (uncomment when AI service is ready, remove MOCK block above) ---
-        # try:
-        #     with open(file_path, "rb") as f:
-        #         files = {"file": (os.path.basename(file_path), f, "application/pdf")}
-        #         data = {
-        #             "metadata": str({
-        #                 "document_id": doc.id,
-        #                 "filename": doc.filename,
-        #                 "version": doc.version,
-        #                 "access_level": doc.access_level.value,
-        #                 "category": doc.category,
-        #             })
-        #         }
-        #         response = await self.http_client.post("/api/documents/index", files=files, data=data)
-        #         response.raise_for_status()
-        # except Exception as e:
-        #     raise RuntimeError(f"AI indexing failed: {e}") from e
+            raise RuntimeError(f"AI indexing failed: {e}") from e
 
     async def _call_ai_delete(self, document_id: str) -> None:
         """
-        TL-B4 — DELETE /documents/{id} embeddings from ChromaDB via Core AI.
+        TL-B4 — DELETE /api/documents/{id} embeddings from ChromaDB via Core AI.
         Raises RuntimeError on failure so the caller can compensate.
-
-        NOTE: Replace the MOCK block with the REAL block when AI service is ready.
         """
-        # --- MOCK ---
-        print(f"[MOCK AI] Deleting embeddings for document {document_id}...")
-        await asyncio.sleep(0.5)
-        print(f"[MOCK AI] Embeddings deleted for document {document_id}")
-
-        # --- REAL ---
-        # try:
-        #     response = await self.http_client.delete(f"/documents/{document_id}")
-        #     response.raise_for_status()
-        # except Exception as e:
-        #     raise RuntimeError(f"AI delete embeddings failed: {e}") from e
+        try:
+            response = await self.http_client.delete(f"/api/documents/{document_id}")
+            response.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            try:
+                detail = e.response.json().get("detail", str(e))
+            except Exception:
+                detail = str(e)
+            raise RuntimeError(f"AI delete HTTP error: {detail}") from e
+        except Exception as e:
+            raise RuntimeError(f"AI delete embeddings failed: {e}") from e
 
     # ----------------------------------------------------------------
     # Saga A — upload_document (new document, no supersession)
