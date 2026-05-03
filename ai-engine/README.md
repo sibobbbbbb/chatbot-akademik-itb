@@ -357,6 +357,9 @@ MIT
 - ✅ Comprehensive logging
 - ✅ Health & info endpoints
 - ✅ Modular architecture
+- ✅ **Structure-Aware Chunking:** Smart chunking preserving Bab/Pasal/Ayat metadata accurately.
+- ✅ **Logical Page Extraction:** Parses printed page numbers from footers/headers instead of physical PDF indices.
+- ✅ **Citation Deduplication:** Automatically deduplicates references when multiple chunks share the same structural origin.
 
 ## 🚀 Next Steps
 

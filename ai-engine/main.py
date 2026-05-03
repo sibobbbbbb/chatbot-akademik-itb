@@ -73,7 +73,7 @@ class DummyIndexer:
         return 0
 
 try:
-    from app.services.data_ingestion import DataIndexer, ingest_document, DocumentParser, SemanticChunker
+    from app.services.data_ingestion import DataIndexer, ingest_document, DocumentParser, StructureAwareChunker
     DATA_INGESTION_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Data ingestion module not available: {e}")
@@ -528,24 +528,36 @@ async def chat_stream(request: ChatRequest):
             )
             
             # Prepare context from top documents
-            # CHUNK_SIZE is 500 tokens. With TOP_K_RERANKED=3, total is ~1500 tokens.
-            # This easily fits within a 4096 context window without character truncation.
+            def clean_filename(fname):
+                if fname.lower().endswith('.pdf'): fname = fname[:-4]
+                return fname.replace('_', ' ')
+
             context = "\n---\n".join([
-                f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text']}"
+                f"[{clean_filename(doc['metadata'].get('source', 'Unknown'))}]\n{doc['text']}"
                 for doc in reranked_docs
             ])
             
-            # Build rich sources payload for contextual provenance
-            sources_payload: List[Dict] = []
+            # Send context to client
+            sources = []
+            seen_sources = set()
             for doc in reranked_docs:
-                sources_payload.append({
-                    "document_id":      doc.get("document_id", ""),
-                    "document_name":    doc.get("document_name") or doc.get("metadata", {}).get("source", ""),
-                    "document_version": doc.get("document_version") or None,
-                    "chunk_index":      doc.get("chunk_index", None),
-                    "snippet":          doc.get("text", "")[:500],
-                    "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
-                })
+                meta = doc.get('metadata', {})
+                src = meta.get('source', 'Unknown')
+                # Clean filename for cleaner citations
+                if src.lower().endswith('.pdf'): src = src[:-4]
+                src = src.replace('_', ' ')
+                structs = []
+                if 'bab' in meta: structs.append(meta['bab'])
+                if 'pasal' in meta: structs.append(meta['pasal'])
+                if 'ayat' in meta: structs.append(meta['ayat'])
+                if 'page' in meta: structs.append(meta['page'])
+                if structs:
+                    src = f"{src} ({', '.join(structs)})"
+                
+                if src not in seen_sources:
+                    sources.append(src)
+                    seen_sources.add(src)
+                    
             yield "data: " + json.dumps({
                 "type": "sources",
                 "content": sources_payload
@@ -670,10 +682,12 @@ This test server is ready for frontend integration testing!
         )
         
         # Prepare context
-        # CHUNK_SIZE is 500 tokens. With TOP_K_RERANKED=3, total is ~1500 tokens.
-        # This easily fits within a 4096 context window without character truncation.
+        def clean_filename(fname):
+            if fname.lower().endswith('.pdf'): fname = fname[:-4]
+            return fname.replace('_', ' ')
+
         context = "\n---\n".join([
-            f"[{doc['metadata'].get('source', 'Unknown')}]\n{doc['text']}"
+            f"[{clean_filename(doc['metadata'].get('source', 'Unknown'))}]\n{doc['text']}"
             for doc in reranked_docs
         ])
         
@@ -696,16 +710,21 @@ This test server is ready for frontend integration testing!
         except Exception as trace_err:
             logger.error(f"Error saving trace: {str(trace_err)}")
         
-        sources_payload: List[Dict] = []
+        sources = []
         for doc in reranked_docs:
-            sources_payload.append({
-                "document_id":      doc.get("document_id", ""),
-                "document_name":    doc.get("document_name") or doc.get("metadata", {}).get("source", ""),
-                "document_version": doc.get("document_version") or None,
-                "chunk_index":      doc.get("chunk_index", None),
-                "snippet":          doc.get("text", "")[:500],
-                "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
-            })
+            meta = doc.get('metadata', {})
+            src = meta.get('source', 'Unknown')
+            # Clean filename for cleaner citations
+            if src.lower().endswith('.pdf'): src = src[:-4]
+            src = src.replace('_', ' ')
+            structs = []
+            if 'bab' in meta: structs.append(meta['bab'])
+            if 'pasal' in meta: structs.append(meta['pasal'])
+            if 'ayat' in meta: structs.append(meta['ayat'])
+            if 'page' in meta: structs.append(meta['page'])
+            if structs:
+                src = f"{src} ({', '.join(structs)})"
+            sources.append(src)
         contexts = [doc['text'] for doc in reranked_docs]
 
         return ChatResponse(

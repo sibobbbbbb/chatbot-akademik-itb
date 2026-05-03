@@ -56,9 +56,12 @@ def clean_text(text: str) -> str:
     Returns:
         Cleaned text
     """
-    text = " ".join(text.split())
     lines = text.split("\n")
-    cleaned_lines = [line for line in lines if line.strip() and len(line.strip()) > 3]
+    cleaned_lines = []
+    for line in lines:
+        cleaned_line = " ".join(line.split())
+        if cleaned_line and len(cleaned_line) > 3:
+            cleaned_lines.append(cleaned_line)
     return "\n".join(cleaned_lines)
 
 
