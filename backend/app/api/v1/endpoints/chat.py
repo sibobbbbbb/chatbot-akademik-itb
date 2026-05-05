@@ -198,6 +198,8 @@ async def chat_stream(
                 "document_version": s.get("document_version"),
                 "chunk_index": s.get("chunk_index"),
                 "snippet": s.get("snippet", ""),
+                "previous_snippet": s.get("previous_snippet"),
+                "next_snippet": s.get("next_snippet"),
                 "similarity_score": s.get("similarity_score", 0.0),
             }
             for s in raw_sources
@@ -277,6 +279,8 @@ async def get_chat_session_messages(
                     "document_version": s.document_version,
                     "chunk_index": s.chunk_index,
                     "snippet": s.snippet,
+                    "previous_snippet": s.previous_snippet,
+                    "next_snippet": s.next_snippet,
                     "similarity_score": s.similarity_score,
                 }
                 for s in m.sources

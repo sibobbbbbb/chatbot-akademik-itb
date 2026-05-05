@@ -68,6 +68,8 @@ class CRUDChat:
                 document_version=source.get("document_version"),
                 chunk_index=source.get("chunk_index"),
                 snippet=source.get("snippet", ""),
+                previous_snippet=source.get("previous_snippet"),
+                next_snippet=source.get("next_snippet"),
                 page_number=source.get("page_number"),
                 similarity_score=source.get("similarity_score", 0.0),
                 retrieved_at=retrieved_at,

@@ -17,6 +17,8 @@ class ChatMessageSource(SQLModel, table=True):
     document_version: Optional[str] = None
     chunk_index: Optional[int] = None
     snippet: str = Field(nullable=False)
+    previous_snippet: Optional[str] = None
+    next_snippet: Optional[str] = None
     page_number: Optional[int] = None
     similarity_score: float = Field(nullable=False)
     retrieved_at: datetime = Field(

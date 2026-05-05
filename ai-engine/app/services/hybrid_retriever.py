@@ -3,7 +3,7 @@ Hybrid Retriever: Combine Vector Search (ChromaDB) and Lexical Search (BM25)
 using Reciprocal Rank Fusion (RRF).
 """
 import pickle
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import chromadb
 from chromadb.utils import embedding_functions
@@ -240,3 +240,31 @@ class HybridRetriever:
             doc for doc in documents
             if all(doc.get("metadata", {}).get(k) == v for k, v in metadata_filter.items())
         ]
+
+    def get_surrounding_context(self, source_name: str, chunk_index: int) -> Tuple[str, str]:
+        """
+        Fetch the previous and next chunk text for a given chunk index.
+        In data_ingestion.py, chunk IDs are formatted as f"{source_file}_{idx}".
+        """
+        if not self.collection:
+            return "", ""
+
+        prev_id = f"{source_name}_{chunk_index - 1}"
+        next_id = f"{source_name}_{chunk_index + 1}"
+        
+        try:
+            results = self.collection.get(ids=[prev_id, next_id])
+            prev_text = ""
+            next_text = ""
+            
+            if results and results["ids"]:
+                for i, doc_id in enumerate(results["ids"]):
+                    if doc_id == prev_id and results["documents"]:
+                        prev_text = results["documents"][i]
+                    elif doc_id == next_id and results["documents"]:
+                        next_text = results["documents"][i]
+            
+            return prev_text, next_text
+        except Exception as e:
+            logger.warning(f"Error fetching surrounding context: {e}")
+            return "", ""

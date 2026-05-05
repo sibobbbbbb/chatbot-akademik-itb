@@ -7,6 +7,8 @@ export interface Source {
   document_version: string | null;
   chunk_index: number | null;
   snippet: string;
+  previous_snippet?: string | null;
+  next_snippet?: string | null;
   page_number: number | null;
   similarity_score: number;
 }

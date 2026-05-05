@@ -555,14 +555,31 @@ async def chat_stream(request: ChatRequest):
                 if structs:
                     src = f"{src} ({', '.join(structs)})"
                 
+                # Get surrounding context
+                prev_snippet, next_snippet = "", ""
+                chunk_index = doc.get("chunk_index")
+                original_source = meta.get('source', '')
+                if chunk_index is not None and original_source:
+                    prev_snippet, next_snippet = retriever.get_surrounding_context(original_source, chunk_index)
+
+                import math
+                rerank_score = doc.get("rerank_score")
+                if rerank_score is not None:
+                    # Rerank score is a logit from CrossEncoder, apply sigmoid to convert to probability
+                    sim_score = 1 / (1 + math.exp(-rerank_score))
+                else:
+                    sim_score = float(doc.get("rrf_score", 0.0))
+
                 # Masukkan nama yang sudah rapi ke dalam payload integrasi
                 sources_payload.append({
                     "document_id":      doc.get("document_id", ""),
                     "document_name":    src,
                     "document_version": doc.get("document_version") or None,
-                    "chunk_index":      doc.get("chunk_index", None),
-                    "snippet":          doc.get("text", "")[:500],
-                    "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
+                    "chunk_index":      chunk_index,
+                    "snippet":          doc.get("text", ""),
+                    "previous_snippet": prev_snippet if prev_snippet else None,
+                    "next_snippet":     next_snippet if next_snippet else None,
+                    "similarity_score": sim_score,
                 })
                     
             yield "data: " + json.dumps({
@@ -733,14 +750,30 @@ This test server is ready for frontend integration testing!
             if 'page' in meta: structs.append(meta['page'])
             if structs:
                 src = f"{src} ({', '.join(structs)})"
-                
+
+            # Get surrounding context for provenance UI
+            prev_snippet, next_snippet = "", ""
+            chunk_index = doc.get("chunk_index")
+            original_source = meta.get('source', '')
+            if chunk_index is not None and original_source:
+                prev_snippet, next_snippet = retriever.get_surrounding_context(original_source, chunk_index)
+
+            import math
+            rerank_score = doc.get("rerank_score")
+            if rerank_score is not None:
+                sim_score = 1 / (1 + math.exp(-rerank_score))
+            else:
+                sim_score = float(doc.get("rrf_score", 0.0))
+
             sources_payload.append({
                 "document_id":      doc.get("document_id", ""),
                 "document_name":    src,
                 "document_version": doc.get("document_version") or None,
-                "chunk_index":      doc.get("chunk_index", None),
-                "snippet":          doc.get("text", "")[:500],
-                "similarity_score": float(doc.get("rerank_score", doc.get("rrf_score", 0.0))),
+                "chunk_index":      chunk_index,
+                "snippet":          doc.get("text", ""),
+                "previous_snippet": prev_snippet if prev_snippet else None,
+                "next_snippet":     next_snippet if next_snippet else None,
+                "similarity_score": sim_score,
             })
             
         contexts = [doc['text'] for doc in reranked_docs]
