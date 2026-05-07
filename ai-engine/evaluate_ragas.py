@@ -8,13 +8,16 @@ from dotenv import load_dotenv
 
 from ragas import evaluate, RunConfig
 
-# Import Ragas metrics — versi baru RAGAS mengharuskan kelas diinstansiasi dengan ()
-from ragas.metrics import (
-    Faithfulness,
-    AnswerRelevancy,
-    ContextPrecision,
-    ContextRecall,
-)
+# Import Ragas metrics — tetap gunakan ragas.metrics agar evaluate() bisa inject LLM
+import warnings
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", DeprecationWarning)
+    from ragas.metrics import (
+        Faithfulness,
+        AnswerRelevancy,
+        ContextPrecision,
+        ContextRecall,
+    )
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 
@@ -86,7 +89,7 @@ def main():
 
             answers.append(data.get("response", ""))
 
-            # Contexts harus berupa list of strings
+            # Kirim semua konteks ke RAGAS (jawaban di-generate dari konteks yang sama)
             ctxs = data.get("contexts", [])
             if not isinstance(ctxs, list):
                 ctxs = [str(ctxs)]
@@ -142,16 +145,18 @@ def main():
         return
 
     # 6. Jalankan Evaluasi Ragas
+    # AnswerRelevancy: embeddings di-inject langsung, strictness=1 agar tidak request n>1
+    # (Abacus AI hanya support n=1 per request; default strictness=3 memicu error 400)
     metrics = [
         Faithfulness(),
-        AnswerRelevancy(),
+        AnswerRelevancy(embeddings=evaluator_embeddings, strictness=1),
         ContextPrecision(),
         ContextRecall(),
     ]
 
-    # max_workers=10: 10 request berjalan paralel (aman untuk akun berbayar)
-    # timeout=120: beri waktu cukup untuk model besar seperti GPT-5.4
-    run_config = RunConfig(max_workers=10, timeout=120)
+    # max_workers=4: lebih sedikit request paralel agar tidak ada race condition timeout
+    # timeout=180: beri waktu lebih untuk konteks panjang dan structured output parsing
+    run_config = RunConfig(max_workers=4, timeout=180)
 
     logger.info("Memulai Evaluasi Ragas...")
     result = evaluate(
