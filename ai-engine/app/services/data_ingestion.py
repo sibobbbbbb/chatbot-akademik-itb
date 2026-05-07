@@ -229,6 +229,7 @@ class StructureAwareChunker:
 
             # Track structure updates
             force_ayat_split = False
+            force_bab_split = False
             if self.page_pattern.match(line):
                 page_match = self.page_pattern.match(line)
                 current_page = f"Halaman {page_match.group(1)}"
@@ -236,7 +237,12 @@ class StructureAwareChunker:
                 if self.bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
                     _bab_line = re.sub(r"(?i)^(Bab)([IVXLCDM])", r"\1 \2", line)
                     _num_m = re.match(r'^([\d.]+)', _bab_line) if re.match(r'^\d+\.', _bab_line) else None
-                    current_bab = ("Bagian " + _num_m.group(1).rstrip('.')) if _num_m else _bab_line
+                    new_bab = ("Bagian " + _num_m.group(1).rstrip('.')) if _num_m else _bab_line
+                    # Split at section boundary so each section gets its own chunk
+                    # with the correct bab metadata (only when a previous bab exists).
+                    if new_bab != current_bab and current_bab and current_chunk_data:
+                        force_bab_split = True
+                    current_bab = new_bab
                     current_pasal = None
                     current_ayat = None
                 elif self.pasal_pattern.match(line):
@@ -252,13 +258,13 @@ class StructureAwareChunker:
                         new_ayat = line
                     # Force a clean split at each numbered ayat boundary so the
                     # new chunk starts exactly at this ayat (prevents metadata mismatch).
-                    if new_ayat != current_ayat and current_tokens > 30 and current_chunk_data:
+                    if new_ayat != current_ayat and current_chunk_data:
                         force_ayat_split = True
                     current_ayat = new_ayat
 
             line_tokens = count_tokens(line)
 
-            if (current_tokens + line_tokens > self.chunk_size or force_ayat_split) and current_chunk_data:
+            if (current_tokens + line_tokens > self.chunk_size or force_ayat_split or force_bab_split) and current_chunk_data:
                 # Build the chunk text
                 chunk_text = "\n".join(d[0] for d in current_chunk_data)
                 
@@ -291,8 +297,8 @@ class StructureAwareChunker:
                     "metadata": chunk_meta,
                 })
 
-                # Natural ayat boundary: start fresh; token overflow: keep overlap.
-                if force_ayat_split:
+                # Section/ayat boundary: start fresh; token overflow: keep overlap.
+                if force_ayat_split or force_bab_split:
                     current_chunk_data = []
                 else:
                     overlap_count = self.overlap // 20
