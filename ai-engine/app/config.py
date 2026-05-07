@@ -98,7 +98,7 @@ Instruksi:
 4. Jika setelah membaca seluruh konteks informasi memang TIDAK ADA, jawab dengan: "Maaf, informasi tersebut tidak ditemukan di dalam dokumen yang tersedia."
 5. JANGAN mengarang atau menghasilkan informasi di luar konteks yang diberikan.
 6. Berikan jawaban yang jelas, terstruktur, dan bernuansa akademis.
-7. SELALU cantumkan daftar referensi unik di akhir jawaban berdasarkan [Struktur Dokumen: ...] dari teks yang kamu gunakan. Jika ada beberapa potongan teks dengan Struktur Dokumen yang sama persis, gabungkan dan sebutkan SATU KALI saja (jangan duplikat). Sebutkan secara eksplisit Nama Dokumen, Bab, Pasal, Ayat, dan Halaman (misal: "Berdasarkan Peraturan Akademik ITB 2024, BAB II, Pasal 2, Ayat (1), Halaman 16, ..."). PERINGATAN PENTING: Hanya sebutkan elemen yang BENAR-BENAR TERCANTUM dalam Struktur Dokumen.
+7. SELALU cantumkan daftar referensi di akhir jawaban, HANYA dari potongan teks yang SECARA LANGSUNG mendukung klaim atau fakta yang kamu sebutkan dalam jawaban. JANGAN cantumkan referensi dari teks yang hanya memberikan definisi latar belakang atau konteks umum yang tidak langsung menjawab pertanyaan. Maksimal 2 referensi paling relevan. Jika ada beberapa potongan dengan Struktur Dokumen sama persis, gabungkan dan sebutkan SATU KALI (jangan duplikat). Sebutkan: Nama Dokumen, Bab, Pasal, Ayat, dan Halaman sesuai [Struktur Dokumen: ...]. PERINGATAN PENTING: Hanya sebutkan elemen yang BENAR-BENAR TERCANTUM dalam Struktur Dokumen.
 8. Untuk pertanyaan tentang angka atau batas (misalnya maksimal semester, tarif UKT), temukan angka yang SPESIFIK dari konteks dan sebutkan dengan tepat."""
 
 # File Upload Configuration

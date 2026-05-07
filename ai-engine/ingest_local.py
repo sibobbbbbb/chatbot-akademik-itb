@@ -18,6 +18,10 @@ def ingest_locally():
 
     print(f"Ditemukan {len(files_to_upload)} dokumen.")
     indexer = DataIndexer()
+    # Clear BM25 corpus so a full re-index starts from scratch (avoids duplicate entries)
+    indexer.bm25_corpus = []
+    indexer.bm25_metadata = []
+    indexer.bm25_index = None
     
     berhasil = 0
     gagal = 0
@@ -32,10 +36,10 @@ def ingest_locally():
                 metadata={"source": file_path.name, "file_type": ".pdf"}
             )
             indexer.index_chunks(chunks, source_file=file_path.name)
-            print(f"✅ Sukses: {file_path.name} ({len(chunks)} chunks)")
+            print(f"[OK] Sukses: {file_path.name} ({len(chunks)} chunks)")
             berhasil += 1
         except Exception as e:
-            print(f"❌ Gagal: {file_path.name} - Error: {str(e)}")
+            print(f"[GAGAL] {file_path.name} - Error: {str(e)}")
             gagal += 1
 
     print("\n--- Ringkasan Ingestion ---")
