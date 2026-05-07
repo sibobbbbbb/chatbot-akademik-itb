@@ -6,3 +6,5 @@ openpyxl>=3.1.2
 tqdm>=4.66.2
 langchain-community>=0.0.20
 sentence-transformers>=3.0.0
+langchain-google-genai>=1.0.0  
+ 
