@@ -18,6 +18,16 @@ from app import crud
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+_NOT_FOUND_PHRASES = [
+    "tidak ditemukan di dalam dokumen",
+    "informasi tersebut tidak ditemukan",
+    "maaf, informasi",
+]
+
+def _is_not_found_answer(answer: str) -> bool:
+    lower = answer.lower()
+    return any(phrase in lower for phrase in _NOT_FOUND_PHRASES)
+
 
 # ----------------------------------------------------------------
 # Core AI integration
@@ -183,8 +193,9 @@ async def chat_stream(
         )
 
     # Step 4 — persist source snapshots + build SSE payload
+    # Skip sources when AI answer indicates information was not found in documents
     sources_payload: list[dict] = []
-    if bot_msg and raw_sources:
+    if bot_msg and raw_sources and not _is_not_found_answer(answer):
         await crud.chat.create_message_sources(
             session=db,
             message_id=bot_msg.id,
