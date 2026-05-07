@@ -537,9 +537,9 @@ async def chat_stream(request: ChatRequest):
                 for doc in reranked_docs
             ])
             
-            # Build rich sources payload & clean citation names
+            # Build rich sources payload — only top-1 chunk to keep DB writes minimal
             sources_payload: List[Dict] = []
-            for doc in reranked_docs:
+            for doc in reranked_docs[:1]:
                 meta = doc.get('metadata', {})
                 src = doc.get("document_name") or meta.get('source', 'Unknown')
                 
@@ -734,8 +734,9 @@ This test server is ready for frontend integration testing!
         except Exception as trace_err:
             logger.error(f"Error saving trace: {str(trace_err)}")
         
+        # Only top-1 chunk to keep DB writes minimal
         sources_payload: List[Dict] = []
-        for doc in reranked_docs:
+        for doc in reranked_docs[:1]:
             meta = doc.get('metadata', {})
             src = doc.get("document_name") or meta.get('source', 'Unknown')
             

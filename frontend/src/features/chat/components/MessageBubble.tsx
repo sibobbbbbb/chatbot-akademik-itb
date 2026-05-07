@@ -73,7 +73,7 @@ export const MessageBubble = ({ message, isStreaming }: MessageBubbleProps) => {
 
             {sourcesExpanded && (
               <div className="mt-2 space-y-2">
-                {message.sources!.slice(0, 1).map((source, idx) => (
+                {message.sources!.map((source, idx) => (
                   <SourceItem key={idx} source={source} />
                 ))}
               </div>
