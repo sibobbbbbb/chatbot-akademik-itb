@@ -17,7 +17,7 @@ A high-performance local AI engine for querying academic documents using **Hybri
            │
            ├─→ [Data Ingestion Pipeline]
            │   ├─ PDF/Excel Parser
-           │   ├─ Semantic Chunker (500 tokens, 100 overlap)
+           │   ├─ Semantic Chunker (250 tokens, 50 overlap)
            │   ├─ ChromaDB (Vector DB)
            │   └─ BM25 Index (Lexical Search)
            │
@@ -27,11 +27,12 @@ A high-performance local AI engine for querying academic documents using **Hybri
            │   └─ Reciprocal Rank Fusion (RRF)
            │
            ├─→ [Re-Ranking Module]
-           │   └─ Cross-Encoder (ms-marco-MiniLM-L-6-v2)
+           │   └─ Cross-Encoder (mmarco-mMiniLMv2-L12-H384-v1)
            │
            └─→ [LLM Generation Engine]
-               ├─ Local Model (4-bit quantized)
-               └─ Token Streaming (SSE)
+               ├─ Local Model (Transformers / GGUF)
+               ├─ OpenRouter (Cloud)
+               └─ Google Gemini (Cloud)
 ```
 
 ## 📋 Requirements
@@ -55,19 +56,27 @@ pip install -r requirements.txt
 
 ### 2. Configure the LLM Provider
 
-If you want to use Qwen through OpenRouter, create a local `.env` file in `ai-engine/` and set:
+Create a `.env` file in `ai-engine/` (copy from `.env.example`).
 
+#### Using OpenRouter (Qwen/Mistral/etc)
 ```env
 LLM_PROVIDER=openrouter
 OPENROUTER_API_KEY=sk-or-your-key-here
 OPENROUTER_MODEL=qwen/qwen-2.5-7b-instruct
-OPENROUTER_SITE_URL=http://localhost:5173
-OPENROUTER_APP_NAME=chatbot-akademik-itb
 ```
 
-You can copy the template from `.env.example`.
+#### Using Google Gemini (Recommended for speed)
+```env
+LLM_PROVIDER=gemini
+GOOGLE_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-1.5-flash
+```
 
-If you want to keep the current fully local mode, leave `LLM_PROVIDER=local` and place a model in `ai-engine/model/`.
+#### Using Local Model
+```env
+LLM_PROVIDER=local
+```
+Place your model directory or `.gguf` file in `ai-engine/model/`.
 
 ### 3. Download & Place Local Model
 
@@ -220,18 +229,19 @@ MODEL_PATH = "ai-engine/model"
 MODEL_NAME = "local-model"
 
 # Retrieval
-CHUNK_SIZE = 500  # tokens per chunk
-TOP_K_VECTOR = 10
-TOP_K_LEXICAL = 10
-TOP_K_RERANKED = 3  # Final context docs
+CHUNK_SIZE = 250  # tokens per chunk
+TOP_K_VECTOR = 100
+TOP_K_LEXICAL = 100
+TOP_K_RERANKED = 15  # Final context docs
 
 # Generation
-MAX_NEW_TOKENS = 512
+MAX_NEW_TOKENS = 2048
 TEMPERATURE = 0.7
 
 # LLM provider
-LLM_PROVIDER = "local"  # or "openrouter"
+LLM_PROVIDER = "local"  # or "openrouter" or "gemini"
 OPENROUTER_MODEL = "qwen/qwen-2.5-7b-instruct"
+GEMINI_MODEL = "gemini-1.5-flash"
 
 # Server
 API_PORT = 8001
@@ -244,8 +254,9 @@ When `LLM_PROVIDER=openrouter`, the query and retrieved context are sent to Open
 
 ### Memory Optimization
 - Use 4-bit quantization: `LOAD_IN_4BIT = True`
+- Use GGUF format: Place a `.gguf` file in `model/` to use `ctransformers` backend.
 - Reduce `CHUNK_SIZE` if memory-constrained
-- Use smaller embedding model: `sentence-transformers/all-MiniLM-L6-v2`
+- Use efficient embedding: `paraphrase-multilingual-MiniLM-L12-v2`
 
 ### Speed Optimization
 - Increase `MAX_NEW_TOKENS` for longer responses
@@ -254,7 +265,7 @@ When `LLM_PROVIDER=openrouter`, the query and retrieved context are sent to Open
 
 ### Accuracy Optimization
 - Better embedding model (larger, but slower)
-- Keep `TOP_K_RERANKED = 3` for high precision
+- Keep `TOP_K_RERANKED = 15` for high precision
 - Fine-tune system prompt in `SYSTEM_PROMPT`
 
 ## 🔐 Security & Privacy
@@ -282,17 +293,33 @@ EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"  # Smaller
 # In config.py
 MAX_NEW_TOKENS = 256  # Reduce tokens
 TEMPERATURE = 0.0  # Use greedy decoding
-TOP_K = 10  # Smaller search space
+TOP_K = 50  # Smaller search space
 ```
 
 ### Models Not Loading
 - Verify model files in `ai-engine/model/`
-- Check HuggingFace format (safetensors recommended)
-- Ensure sufficient disk space
+- For GGUF: Ensure file ends in `.gguf`
+- For Transformers: Ensure `config.json` and weights are present.
 
-## 📈 Monitoring
+### API Connection Error
+- Check `OPENROUTER_API_KEY` or `GOOGLE_API_KEY` in `.env`
+- Ensure internet connection for cloud providers.
 
-View logs:
+## 📈 Monitoring & Tracing
+
+### Debugging with Traces
+The engine saves detailed execution traces for every query in:
+`ai-engine/traces/trace_[timestamp]_[query].json`
+
+Each trace contains:
+- The raw query
+- All documents retrieved before re-ranking
+- Final documents after re-ranking (with scores)
+- The full prompt sent to the LLM
+- The final response generated
+
+### System Logs
+View real-time logs:
 ```bash
 tail -f logs/rag_engine.log
 ```
@@ -349,17 +376,15 @@ MIT
 ## ✨ Features Implemented
 
 - ✅ Hybrid search (vector + lexical)
-- ✅ Re-ranking with cross-encoders
-- ✅ Local LLM inference (4-bit quantization)
+- ✅ Re-ranking with **Multilingual Cross-Encoders**
+- ✅ Local LLM inference (**Transformers & GGUF** support)
+- ✅ Cloud LLM support (**OpenRouter & Google Gemini**)
 - ✅ Token streaming (SSE)
 - ✅ Document upload & parsing
-- ✅ CORS enabled for web integration
-- ✅ Comprehensive logging
-- ✅ Health & info endpoints
-- ✅ Modular architecture
+- ✅ **Execution Tracing:** Automatic JSON logging of retrieval and generation.
 - ✅ **Structure-Aware Chunking:** Smart chunking preserving Bab/Pasal/Ayat metadata accurately.
-- ✅ **Logical Page Extraction:** Parses printed page numbers from footers/headers instead of physical PDF indices.
-- ✅ **Citation Deduplication:** Automatically deduplicates references when multiple chunks share the same structural origin.
+- ✅ **Logical Page Extraction:** Parses printed page numbers from footers/headers.
+- ✅ **Citation Deduplication:** Automatically deduplicates references from same structural origin.
 
 ## 🚀 Next Steps
 
