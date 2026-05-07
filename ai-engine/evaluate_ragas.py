@@ -1,52 +1,58 @@
 import os
-import json
+import time
 import logging
-import pandas as pd
 import requests
+import pandas as pd
 from datasets import Dataset
 from dotenv import load_dotenv
 
-from langchain_openai import ChatOpenAI
-from langchain_openai import OpenAIEmbeddings
-
-# Import Ragas metrics
-from ragas import evaluate
-from ragas.metrics import (
+# Import Ragas metrics (menggunakan path baru yang tidak deprecated)
+from ragas import evaluate, RunConfig
+from ragas.metrics.collections import (
     faithfulness,
     answer_relevancy,
     context_precision,
     context_recall,
 )
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_openai import ChatOpenAI
 
 # Setup logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
+
 def main():
-    # Load .env (we need OPENROUTER_API_KEY)
+    # Load .env
     load_dotenv()
-    
+
+    LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local").lower()
     OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
     OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
-    
-    if not OPENROUTER_API_KEY:
-        logger.error("OPENROUTER_API_KEY tidak ditemukan di file .env")
+    OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL")
+    GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+
+    if LLM_PROVIDER == "gemini" and not GOOGLE_API_KEY:
+        logger.error("GOOGLE_API_KEY tidak ditemukan di file .env padahal LLM_PROVIDER=gemini")
+        return
+    elif LLM_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
+        logger.error("OPENROUTER_API_KEY tidak ditemukan di file .env padahal LLM_PROVIDER=openrouter")
         return
 
     # 1. Load Ground Truth
     csv_path = "ground_truth.csv"
     if not os.path.exists(csv_path):
-        logger.error(f"File {csv_path} tidak ditemukan! Silakan unduh Spreadsheet sebagai CSV dan simpan di folder ai-engine.")
+        logger.error(f"File {csv_path} tidak ditemukan! Simpan file CSV ground truth di folder ai-engine.")
         return
 
     df = pd.read_csv(csv_path)
-    
-    # Menyesuaikan nama kolom dengan format Google Sheet Anda
+
+    # Deteksi nama kolom (mendukung header Bahasa Indonesia dan Inggris)
     col_question = "Pertanyaan (Kueri Uji)"
     col_ground_truth = "Kunci Jawaban (Ground Truth)"
-    
+
     if col_question not in df.columns or col_ground_truth not in df.columns:
-        # Fallback jika user mengubah nama header menjadi bahasa inggris
         if "question" in df.columns and "ground_truth" in df.columns:
             col_question = "question"
             col_ground_truth = "ground_truth"
@@ -63,85 +69,96 @@ def main():
     # 2. Ambil Jawaban dan Konteks dari RAG Engine
     answers = []
     contexts = []
-
     API_URL = "http://localhost:8001/api/chat-sync"
-    
+
     logger.info("Mengumpulkan jawaban dari RAG Engine (ini mungkin memakan waktu)...")
     for i, q in enumerate(questions):
         logger.info(f"[{i+1}/{len(questions)}] Memproses pertanyaan: {q}")
         try:
             resp = requests.post(
-                API_URL, 
-                json={"query": q, "top_k": 3, "temperature": 0.0},
+                API_URL,
+                json={"query": q, "top_k": 15, "temperature": 0.0},
                 timeout=120
             )
             resp.raise_for_status()
             data = resp.json()
-            
-            # API mengembalikan 'response' dan 'contexts'
+
             answers.append(data.get("response", ""))
-            
+
             # Contexts harus berupa list of strings
             ctxs = data.get("contexts", [])
             if not isinstance(ctxs, list):
                 ctxs = [str(ctxs)]
             contexts.append(ctxs)
-            
+
         except Exception as e:
             logger.error(f"Error memproses pertanyaan '{q}': {e}")
             answers.append("")
             contexts.append([])
 
     # 3. Siapkan HuggingFace Dataset
-    dataset_dict = {
+    dataset = Dataset.from_dict({
         "question": questions,
         "answer": answers,
         "contexts": contexts,
-        "ground_truth": ground_truths
-    }
-    
-    dataset = Dataset.from_dict(dataset_dict)
+        "ground_truth": ground_truths,
+    })
 
-    # 4. Inisialisasi Evaluator menggunakan OpenRouter
-    # Ragas butuh LLM (sebagai Juri) dan Embedding Model (untuk metrik kemiripan)
-    logger.info("Menyiapkan Juri LLM (OpenRouter)...")
-    
-    evaluator_llm = ChatOpenAI(
-        openai_api_key=OPENROUTER_API_KEY,
-        openai_api_base=OPENROUTER_BASE_URL,
-        model_name="qwen/qwen-2.5-7b-instruct", # atau model openrouter lain
-        temperature=0.0,
-    )
-    
-    # Embedding model standar (langchain menggunakan text-embedding-ada-002 secara default)
-    # Tapi kita bisa menggunakan embedding lokal HuggingFace. 
-    # Karena ragas mendukung embedding kustom, kita gunakan embedding gratis:
+    # 4. Inisialisasi Evaluator (Juri LLM)
+    logger.info(f"Menyiapkan Juri LLM (Provider: {LLM_PROVIDER}, Model: {OPENROUTER_MODEL or GEMINI_MODEL})...")
+
+    if LLM_PROVIDER == "gemini":
+        evaluator_llm = ChatGoogleGenerativeAI(
+            model=GEMINI_MODEL,
+            google_api_key=GOOGLE_API_KEY,
+            temperature=0.0,
+        )
+    else:
+        # Gunakan Abacus AI / OpenRouter (format API kompatibel OpenAI)
+        # model_kwargs n=1 memastikan hanya 1 response yang diminta per request
+        # (menghindari error "n > 1 not supported" dari Abacus AI)
+        evaluator_llm = ChatOpenAI(
+            openai_api_key=OPENROUTER_API_KEY,
+            openai_api_base=OPENROUTER_BASE_URL,
+            model_name=OPENROUTER_MODEL,
+            temperature=0.0,
+            model_kwargs={"n": 1},
+        )
+
+    # 5. Inisialisasi Embedding Model untuk metrik Answer Relevancy
+    # Menggunakan model multilingual yang sama dengan sistem RAG utama
     try:
-        from langchain_community.embeddings import HuggingFaceEmbeddings
+        from langchain_huggingface import HuggingFaceEmbeddings
         evaluator_embeddings = HuggingFaceEmbeddings(
             model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
         )
+        logger.info("Embedding model berhasil dimuat.")
     except ImportError:
-        logger.warning("HuggingFaceEmbeddings gagal dimuat, memastikan langchain_community terinstal...")
+        logger.error("Package 'langchain-huggingface' tidak ditemukan. Jalankan: pip install -U langchain-huggingface")
         return
 
-    # 5. Jalankan Evaluasi Ragas
+    # 6. Jalankan Evaluasi Ragas
     metrics = [
         faithfulness,
         answer_relevancy,
         context_precision,
         context_recall,
     ]
-    
+
+    # max_workers=10: 10 request berjalan paralel (aman untuk akun berbayar)
+    # timeout=120: beri waktu cukup untuk model besar seperti GPT-5.4
+    run_config = RunConfig(max_workers=10, timeout=120)
+
     logger.info("Memulai Evaluasi Ragas...")
     result = evaluate(
         dataset,
         metrics=metrics,
         llm=evaluator_llm,
         embeddings=evaluator_embeddings,
+        run_config=run_config,
     )
 
-    # 6. Simpan Hasil
+    # 7. Tampilkan dan Simpan Hasil
     logger.info("Evaluasi selesai!")
     print("\n--- Rata-Rata Skor RAGAS ---")
     print(result)
@@ -149,7 +166,8 @@ def main():
     result_df = result.to_pandas()
     result_path = "evaluation_results_final.csv"
     result_df.to_csv(result_path, index=False)
-    logger.info(f"Hasil detail disimpan di {result_path}")
+    logger.info(f"Hasil detail per pertanyaan disimpan di {result_path}")
+
 
 if __name__ == "__main__":
     main()
