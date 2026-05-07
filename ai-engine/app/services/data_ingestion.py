@@ -154,6 +154,18 @@ class StructureAwareChunker:
             r"|^\d+\.\d+\s+[A-Z].*"   # "2.2 Perencanaan..." (numbered subsections)
             r"|^\d+\.\s+[A-Z].*"       # "1. SEMESTER I..." (numbered main sections)
         )
+        # force_bab_pattern: subset of bab_pattern used to trigger forced chunk splits.
+        # Intentionally excludes `^\d+\.\s+[A-Z].*` (single-level numbered items like
+        # "3. Lulus dengan Pujian...") because those are plain list items in many docs
+        # (e.g. P3M), not real section boundaries. Only multi-level numbers (2.2, V.4)
+        # and explicit Bab/Bagian/Lampiran keywords are strong enough to force a split.
+        self.force_bab_pattern = re.compile(
+            r"^(?i:Bab\s*[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Lampiran\s+[IVXLCDM\d]+"
+            r"|Ringkasan\s+.*|Prakata)"
+            r"|^[IVXLCDM]{2,}\.\s+[A-Z].*"
+            r"|^[IVXLCDM]+\.\d+\s+[A-Z].*"
+            r"|^\d+\.\d+\s+[A-Z].*"
+        )
         self.pasal_pattern = re.compile(r"(?i)^(Pasal\s+\d+)")
         self.ayat_pattern = re.compile(r"(?i)^(Ayat\s+\d+|\(\d+\))")
         self.page_pattern = re.compile(r"(?i)^---\s*Page\s+(\d+)\s*---")
@@ -163,10 +175,19 @@ class StructureAwareChunker:
         text = clean_text(text)
         lines = text.split("\n")
 
+        # Build a clean document name from the source filename so it appears in
+        # every chunk header — this lets BM25 match document-level terms (e.g.
+        # "Program Magister") even when they don't appear in the chunk body.
+        raw_source = metadata.get("source", "")
+        source_name = Path(raw_source).stem if raw_source else ""
+        source_name = source_name.replace("_", " ").strip()
+        # Remove trailing copy-number suffix like " (2)"
+        source_name = re.sub(r"\s*\(\d+\)\s*$", "", source_name).strip()
+
         chunks: List[Dict] = []
         current_chunk_lines: List[str] = []
         current_tokens = 0
-        
+
         current_bab = ""
         current_pasal = ""
         current_ayat = ""
@@ -184,7 +205,7 @@ class StructureAwareChunker:
             page_match = self.page_pattern.match(line)
             if page_match:
                 current_page = f"Halaman {page_match.group(1)}"
-            elif not is_toc and self.bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
+            elif not is_toc and self.force_bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
                 _bab_line = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
                 _bab_line = re.sub(r"(?i)^(Bab)([IVXLCDM])", r"\1 \2", _bab_line)
                 _num_m = re.match(r'^(\d+)\.(\d+)\s+', _bab_line) or re.match(r'^(\d+)\.\s+', _bab_line)
@@ -234,7 +255,7 @@ class StructureAwareChunker:
                 page_match = self.page_pattern.match(line)
                 current_page = f"Halaman {page_match.group(1)}"
             else:
-                if self.bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
+                if self.force_bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
                     _bab_line = re.sub(r"(?i)^(Bab)([IVXLCDM])", r"\1 \2", line)
                     _num_m = re.match(r'^([\d.]+)', _bab_line) if re.match(r'^\d+\.', _bab_line) else None
                     new_bab = ("Bagian " + _num_m.group(1).rstrip('.')) if _num_m else _bab_line
@@ -274,6 +295,7 @@ class StructureAwareChunker:
                 
                 # Prepend structural context so LLM reads it
                 structural_header = []
+                if source_name: structural_header.append(source_name)
                 if chunk_bab: structural_header.append(chunk_bab)
                 if chunk_pasal: structural_header.append(chunk_pasal)
                 if chunk_ayat: structural_header.append(chunk_ayat)
@@ -312,11 +334,12 @@ class StructureAwareChunker:
 
         if current_chunk_data:
             chunk_text = "\n".join(d[0] for d in current_chunk_data)
-            
+
             start_state = current_chunk_data[0]
             chunk_bab, chunk_pasal, chunk_ayat, chunk_page = start_state[1:5]
-            
+
             structural_header = []
+            if source_name: structural_header.append(source_name)
             if chunk_bab: structural_header.append(chunk_bab)
             if chunk_pasal: structural_header.append(chunk_pasal)
             if chunk_ayat: structural_header.append(chunk_ayat)

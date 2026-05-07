@@ -18,6 +18,19 @@ def ingest_locally():
 
     print(f"Ditemukan {len(files_to_upload)} dokumen.")
     indexer = DataIndexer()
+    # Wipe ChromaDB collection entirely so stale chunks from prior runs are removed.
+    # This prevents old chunks (with wrong metadata) from persisting when chunk
+    # count changes between ingestion runs.
+    try:
+        import chromadb
+        from app.config import CHROMA_PERSIST_DIR, CHROMA_COLLECTION_NAME
+        client = chromadb.PersistentClient(path=CHROMA_PERSIST_DIR)
+        client.delete_collection(CHROMA_COLLECTION_NAME)
+        print(f"ChromaDB collection '{CHROMA_COLLECTION_NAME}' dihapus untuk re-index bersih.")
+    except Exception as e:
+        print(f"Catatan: gagal menghapus koleksi ChromaDB ({e}) — lanjut dengan upsert.")
+    # Reinitialize so a fresh collection is created
+    indexer._init_chromadb()
     # Clear BM25 corpus so a full re-index starts from scratch (avoids duplicate entries)
     indexer.bm25_corpus = []
     indexer.bm25_metadata = []
