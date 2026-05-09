@@ -45,18 +45,6 @@ export const useDeleteDocument = () => {
   });
 };
 
-// Hook for Activate/Deactivate Document
-export const useToggleDocument = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, activate }: { id: string; activate: boolean }) =>
-      adminApi.toggleDocument(id, activate),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.documents });
-    },
-  });
-};
-
 /*  --- Indexing Job Hooks --- */
 
 // Hook for polling indexing job status

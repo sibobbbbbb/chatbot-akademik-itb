@@ -5,23 +5,15 @@ import type { DocumentData } from "../../types";
 import type { DocumentActionButtonsProps } from "./DocumentActionButtons";
 import { DocumentActionButtons } from "./DocumentActionButtons";
 import { StatusBadge } from "./StatusBadge";
-import { AccessBadge } from "./AccessBadge";
 
-type MutationProps = Omit<
-  DocumentActionButtonsProps,
-  "doc" | "onToggle" | "onDelete"
->;
+type MutationProps = Omit<DocumentActionButtonsProps, "doc" | "onDelete">;
 
 interface UseDocumentColumnsProps extends MutationProps {
-  onToggle: (id: string, activate: boolean) => void;
   onDelete: (id: string, name: string) => void;
 }
 
 export const useDocumentColumns = ({
-  onToggle,
   onDelete,
-  toggleIsPending,
-  toggleVariables,
   deleteIsPending,
   deleteVariables,
 }: UseDocumentColumnsProps): ColumnDef<DocumentData>[] =>
@@ -53,17 +45,22 @@ export const useDocumentColumns = ({
         accessorFn: (row) => row.version,
         header: "Version",
         cell: ({ row }) => (
-          <div className="flex items-center gap-2">
-            <span className="inline-flex px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
-              {row.original.version}
-            </span>
-            {row.original.year !== 0 ? (
-              <span className="text-xs text-gray-400">{row.original.year}</span>
-            ) : (
-              <span className="text-gray-300 text-xs">-</span>
-            )}
-          </div>
+          <span className="inline-flex px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
+            {row.original.version}
+          </span>
         ),
+        enableSorting: true,
+      },
+      {
+        id: "year",
+        accessorFn: (row) => row.year ?? 0,
+        header: "Year",
+        cell: ({ row }) =>
+          row.original.year ? (
+            <span className="text-sm text-gray-600">{row.original.year}</span>
+          ) : (
+            <span className="text-gray-300 text-sm">—</span>
+          ),
         enableSorting: true,
       },
       {
@@ -81,17 +78,10 @@ export const useDocumentColumns = ({
         enableSorting: true,
       },
       {
-        id: "access_level",
-        accessorFn: (row) => row.access_level,
-        header: "Access",
-        cell: ({ row }) => <AccessBadge level={row.original.access_level} />,
-        enableSorting: true,
-      },
-      {
-        id: "is_active",
-        accessorFn: (row) => (row.is_active ? "active" : "replaced"),
+        id: "status",
+        accessorFn: (row) => row.status,
         header: "Status",
-        cell: ({ row }) => <StatusBadge isActive={row.original.is_active} />,
+        cell: ({ row }) => <StatusBadge status={row.original.status} />,
         enableSorting: true,
       },
       {
@@ -102,10 +92,7 @@ export const useDocumentColumns = ({
           <div className="flex justify-end">
             <DocumentActionButtons
               doc={row.original}
-              onToggle={onToggle}
               onDelete={onDelete}
-              toggleIsPending={toggleIsPending}
-              toggleVariables={toggleVariables}
               deleteIsPending={deleteIsPending}
               deleteVariables={deleteVariables}
             />
@@ -114,7 +101,7 @@ export const useDocumentColumns = ({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [toggleIsPending, toggleVariables, deleteIsPending, deleteVariables],
+    [deleteIsPending, deleteVariables],
   );
 
 export { flexRender };

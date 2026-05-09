@@ -25,17 +25,6 @@ class DocumentService:
     # Private helpers
     # ----------------------------------------------------------------
 
-    async def _auto_detect_replaces_id(
-        self, db: AsyncSession, name: str, year: Optional[int]
-    ) -> Optional[str]:
-        """Return the ID of the current ACTIVE document with the same name/year, if any."""
-        filters = [Document.name == name, Document.status == DocumentStatus.ACTIVE]
-        if year:
-            filters.append(Document.year == year)
-        else:
-            filters.append(Document.year.is_(None))
-        documents = await crud.document.get_multi_by_filters(db, *filters)
-        return documents[0].id if documents else None
 
     async def _save_temp_file(self, upload_file: UploadFile, doc_id: str) -> str:
         """Persist upload to shared volume and return the path."""
@@ -98,9 +87,13 @@ class DocumentService:
                 detail = e.response.json().get("detail", str(e))
             except Exception:
                 detail = str(e)
-            raise RuntimeError(f"AI indexing HTTP error: {detail}") from e
+            raise RuntimeError(f"Indexing service returned an error: {detail}") from e
         except Exception as e:
-            raise RuntimeError(f"AI indexing failed: {e}") from e
+            if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout)):
+                raise RuntimeError(
+                    "Unable to reach the indexing service. Please ensure the AI engine is running."
+                ) from e
+            raise RuntimeError(f"Indexing failed: {e}") from e
 
     async def _call_ai_delete(self, document_id: str) -> None:
         """
@@ -115,9 +108,13 @@ class DocumentService:
                 detail = e.response.json().get("detail", str(e))
             except Exception:
                 detail = str(e)
-            raise RuntimeError(f"AI delete HTTP error: {detail}") from e
+            raise RuntimeError(f"Index cleanup service returned an error: {detail}") from e
         except Exception as e:
-            raise RuntimeError(f"AI delete embeddings failed: {e}") from e
+            if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout)):
+                raise RuntimeError(
+                    "Unable to reach the indexing service. Please ensure the AI engine is running."
+                ) from e
+            raise RuntimeError(f"Failed to remove document from index: {e}") from e
 
     # ----------------------------------------------------------------
     # Saga A — upload_document (new document, no supersession)
@@ -179,7 +176,7 @@ class DocumentService:
             self._cleanup_file(temp_path)
             raise HTTPException(
                 status_code=502,
-                detail=f"TL-A2 failed — AI indexing error, document marked FAILED: {error}",
+                detail=f"Document indexing failed. {error} The document has been marked as FAILED — delete it and re-upload to retry.",
             )
 
         # ── TL-A3 ────────────────────────────────────────────────────
@@ -297,7 +294,7 @@ class DocumentService:
             self._cleanup_file(temp_path)
             raise HTTPException(
                 status_code=502,
-                detail=f"TL-B2 failed — AI indexing error: {error}",
+                detail=f"Document indexing failed. {error} The supersession was cancelled — the original document remains active.",
             )
 
         # ── TL-B3 ────────────────────────────────────────────────────
@@ -317,7 +314,7 @@ class DocumentService:
             self._cleanup_file(temp_path)
             raise HTTPException(
                 status_code=502,
-                detail=f"TL-B4 failed — ChromaDB delete error: {error}",
+                detail=f"Failed to remove old document from the index. {error} The supersession was cancelled — the original document remains active.",
             )
 
         # ── TL-B5 ────────────────────────────────────────────────────
@@ -353,15 +350,18 @@ class DocumentService:
         uploaded_by: int,
     ) -> Tuple[Document, IndexingJob]:
         """
-        Detect whether this is a new upload (Saga A) or a supersession (Saga B).
-        Auto-detects replaces_id if not explicitly provided.
+        Route to Saga A (new document) or Saga B (supersession) based on replaces_id.
+        replaces_id must be explicitly provided by the caller — no auto-detection.
         """
-        if doc_in.replaces_id is None:
-            doc_in.replaces_id = await self._auto_detect_replaces_id(
-                db, doc_in.name, doc_in.year
-            )
-
         if doc_in.replaces_id:
+            old_doc = await crud.document.get_by_id(db, id=doc_in.replaces_id)
+            if not old_doc:
+                raise HTTPException(status_code=404, detail="Document to replace not found.")
+            if old_doc.status != DocumentStatus.ACTIVE:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Cannot supersede document with status '{old_doc.status}'. Only ACTIVE documents can be superseded.",
+                )
             return await self.supersede_document(
                 db=db,
                 upload_file=upload_file,
@@ -382,14 +382,25 @@ class DocumentService:
     # ----------------------------------------------------------------
 
     async def delete_document(self, db: AsyncSession, document_id: str) -> dict:
-        """Delete document embeddings from ChromaDB then remove PostgreSQL record."""
+        """Delete document from PostgreSQL; skip ChromaDB for FAILED docs."""
         doc = await crud.document.get_by_id(db, document_id)
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
 
-        await self._call_ai_delete(document_id)
-        await crud.document.delete(db, id=document_id)
+        if doc.status in (
+            DocumentStatus.INDEXING,
+            DocumentStatus.PENDING_SUPERSESSION,
+            DocumentStatus.SUPERSEDED,
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot delete document with status '{doc.status}'.",
+            )
 
+        if doc.status == DocumentStatus.ACTIVE:
+            await self._call_ai_delete(document_id)
+
+        await crud.document.delete(db, id=document_id)
         return {"id": document_id, "message": "Document successfully deleted"}
 
     async def update_metadata(

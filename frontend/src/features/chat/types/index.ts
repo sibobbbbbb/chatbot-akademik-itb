@@ -9,7 +9,7 @@ export interface Source {
   snippet: string;
   previous_snippet?: string | null;
   next_snippet?: string | null;
-  page_number: number | null;
+  page_number?: number | null;
   similarity_score: number;
 }
 

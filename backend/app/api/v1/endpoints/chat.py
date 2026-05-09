@@ -292,6 +292,7 @@ async def get_chat_session_messages(
                     "snippet": s.snippet,
                     "previous_snippet": s.previous_snippet,
                     "next_snippet": s.next_snippet,
+                    "page_number": s.page_number,
                     "similarity_score": s.similarity_score,
                 }
                 for s in m.sources

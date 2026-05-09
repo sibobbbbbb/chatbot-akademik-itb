@@ -12,34 +12,36 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   useDocuments,
   useDeleteDocument,
-  useToggleDocument,
 } from "../../api/useAdminQueries";
 import { UploadDocumentModal } from "./UploadDocumentModal";
 import { APP_COLORS } from "@/utils/constants";
 import { useDocumentColumns } from "./useDocumentColumns";
 import { DocumentActionButtons } from "./DocumentActionButtons";
-import { AccessBadge } from "./AccessBadge";
 import { StatusBadge } from "./StatusBadge";
 import { TableToolbar } from "../shared/TableToolbar";
 import { GenericDesktopTable } from "../shared/GenericDesktopTable";
 import { GenericMobileCardList } from "../shared/GenericMobileCardList";
+import type { DocumentStatus } from "../../types";
 
-type StatusFilter = "all" | "active" | "replaced";
+type StatusFilter = "all" | DocumentStatus;
 
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "replaced", label: "Replaced" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "INDEXING", label: "Indexing" },
+  { value: "PENDING_SUPERSESSION", label: "Pending" },
+  { value: "SUPERSEDED", label: "Superseded" },
+  { value: "FAILED", label: "Failed" },
 ];
 
 const DOCUMENT_COLGROUP = (
   <colgroup>
-    <col style={{ width: "35%" }} />
-    <col style={{ width: "12%" }} />
+    <col style={{ width: "34%" }} />
+    <col style={{ width: "10%" }} />
+    <col style={{ width: "8%" }} />
+    <col style={{ width: "18%" }} />
+    <col style={{ width: "14%" }} />
     <col style={{ width: "16%" }} />
-    <col style={{ width: "12%" }} />
-    <col style={{ width: "13%" }} />
-    <col style={{ width: "12%" }} />
   </colgroup>
 );
 
@@ -50,20 +52,18 @@ export const DocumentManagementView = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(
     null,
   );
 
   const { data: response, isLoading, isError } = useDocuments(0, 100);
   const deleteMutation = useDeleteDocument();
-  const toggleMutation = useToggleDocument();
 
   const tableData = useMemo(() => {
     const docs = response?.data ?? [];
-    if (statusFilter === "active") return docs.filter((d) => d.is_active);
-    if (statusFilter === "replaced") return docs.filter((d) => !d.is_active);
-    return docs;
+    if (statusFilter === "all") return docs;
+    return docs.filter((d) => d.status === statusFilter);
   }, [response?.data, statusFilter]);
 
   const handleDelete = (id: string, name: string) => {
@@ -76,15 +76,8 @@ export const DocumentManagementView = () => {
     setDeleteConfirm(null);
   };
 
-  const handleToggle = (id: string, activate: boolean) => {
-    toggleMutation.mutate({ id, activate });
-  };
-
   const columns = useDocumentColumns({
-    onToggle: handleToggle,
     onDelete: handleDelete,
-    toggleIsPending: toggleMutation.isPending,
-    toggleVariables: toggleMutation.variables,
     deleteIsPending: deleteMutation.isPending,
     deleteVariables: deleteMutation.variables,
   });
@@ -173,10 +166,7 @@ export const DocumentManagementView = () => {
                   <div className="shrink-0">
                     <DocumentActionButtons
                       doc={doc}
-                      onToggle={handleToggle}
                       onDelete={handleDelete}
-                      toggleIsPending={toggleMutation.isPending}
-                      toggleVariables={toggleMutation.variables}
                       deleteIsPending={deleteMutation.isPending}
                       deleteVariables={deleteMutation.variables}
                     />
@@ -187,15 +177,16 @@ export const DocumentManagementView = () => {
                     {doc.version}
                   </span>
                   {doc.year && (
-                    <span className="text-xs text-gray-400">{doc.year}</span>
+                    <span className="inline-flex px-2 py-1 rounded-md bg-gray-50 text-gray-500 text-xs font-medium border border-gray-200">
+                      {doc.year}
+                    </span>
                   )}
                   {doc.category && (
                     <span className="text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2 py-1 rounded-md">
                       {doc.category}
                     </span>
                   )}
-                  <AccessBadge level={doc.access_level} />
-                  <StatusBadge isActive={doc.is_active} />
+                  <StatusBadge status={doc.status} />
                 </div>
               </div>
             );

@@ -15,7 +15,7 @@ from app.api import deps
 from app.core.route_handler import AuditLogRoute
 from app.core.security import is_super_admin
 from app.models.user import User
-from app.models.document import Document, AccessLevel, DocumentStatus
+from app.models.document import Document, AccessLevel
 from app.schemas.document import DocumentUpdate
 
 router = APIRouter(route_class=AuditLogRoute)
@@ -239,40 +239,6 @@ async def delete_document(
         db=db, document_id=document_id
     )
     return result
-
-
-@router.post("/documents/{document_id}/activate")
-async def activate_document(
-    document_id: str,
-    db: AsyncSession = Depends(deps.get_session),
-    current_admin: User = Depends(deps.get_current_admin_user),
-):
-    """Activate a document for versioning purposes."""
-    updated_doc = await services.document_service.update_metadata(
-        db, document_id, {"status": DocumentStatus.ACTIVE}
-    )
-    return {
-        "id": updated_doc.id,
-        "status": updated_doc.status,
-        "chromadb_synced": True,
-    }
-
-
-@router.post("/documents/{document_id}/deactivate")
-async def deactivate_document(
-    document_id: str,
-    db: AsyncSession = Depends(deps.get_session),
-    current_admin: User = Depends(deps.get_current_admin_user),
-):
-    """Deactivate a document for versioning purposes."""
-    updated_doc = await services.document_service.update_metadata(
-        db, document_id, {"status": DocumentStatus.SUPERSEDED}
-    )
-    return {
-        "id": updated_doc.id,
-        "status": updated_doc.status,
-        "chromadb_synced": True,
-    }
 
 
 # --- INDEXING JOBS MANAGEMENT
