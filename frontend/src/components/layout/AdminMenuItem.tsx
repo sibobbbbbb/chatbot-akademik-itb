@@ -17,12 +17,12 @@ export const AdminMenuItem = ({
       className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-colors
                   ${
                     isActive
-                      ? "bg-blue-50 border border-blue-100 text-blue-700 font-medium"
-                      : "text-gray-700 hover:bg-gray-50 border border-transparent"
+                      ? "bg-[#1e3a5f]/25 border border-[#1e3a5f]/40 font-medium"
+                      : "text-[#a1a1aa] hover:bg-[#1a1a1a] border border-transparent"
                   }`}
     >
-      <div className={isActive ? "text-blue-600" : "text-gray-400"}>{icon}</div>
-      <p className="text-sm truncate">{label}</p>
+      <div className={isActive ? "text-[#06b6d4]" : "text-[#71717a]"}>{icon}</div>
+      <p className={`text-sm truncate ${isActive ? "text-[#06b6d4]" : ""}`}>{label}</p>
     </Link>
   );
 };

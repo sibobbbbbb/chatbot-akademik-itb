@@ -25,14 +25,14 @@ export const useDocumentColumns = ({
         header: "Document",
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
+            <div className="p-2 bg-blue-500/20 text-blue-300 rounded-lg shrink-0">
               <FileText size={15} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-gray-900 truncate">
+              <p className="font-medium text-white truncate">
                 {row.original.name}
               </p>
-              <p className="text-xs text-gray-400 truncate">
+              <p className="text-xs text-[#71717a] truncate">
                 {row.original.filename}
               </p>
             </div>
@@ -45,7 +45,7 @@ export const useDocumentColumns = ({
         accessorFn: (row) => row.version,
         header: "Version",
         cell: ({ row }) => (
-          <span className="inline-flex px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
+          <span className="inline-flex px-2 py-1 rounded-md bg-[#1a1a1a] border border-[#333333] text-[#a1a1aa] text-xs font-medium">
             {row.original.version}
           </span>
         ),
@@ -57,9 +57,9 @@ export const useDocumentColumns = ({
         header: "Year",
         cell: ({ row }) =>
           row.original.year ? (
-            <span className="text-sm text-gray-600">{row.original.year}</span>
+            <span className="text-sm text-[#a1a1aa]">{row.original.year}</span>
           ) : (
-            <span className="text-gray-300 text-sm">—</span>
+            <span className="text-[#444444] text-sm">—</span>
           ),
         enableSorting: true,
       },
@@ -69,11 +69,11 @@ export const useDocumentColumns = ({
         header: "Category",
         cell: ({ row }) =>
           row.original.category ? (
-            <span className="text-sm text-gray-600">
+            <span className="text-sm text-[#a1a1aa]">
               {row.original.category}
             </span>
           ) : (
-            <span className="text-gray-300 text-sm">—</span>
+            <span className="text-[#444444] text-sm">—</span>
           ),
         enableSorting: true,
       },

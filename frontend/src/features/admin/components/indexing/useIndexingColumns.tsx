@@ -12,7 +12,7 @@ export const useIndexingColumns = (): ColumnDef<IndexingJob>[] =>
         accessorFn: (row) => row.id,
         header: "Job ID",
         cell: ({ row }) => (
-          <span className="font-medium text-gray-900">#{row.original.id}</span>
+          <span className="font-medium text-white">#{row.original.id}</span>
         ),
         enableSorting: true,
       },
@@ -23,12 +23,12 @@ export const useIndexingColumns = (): ColumnDef<IndexingJob>[] =>
         cell: ({ row }) => (
           <div>
             <p
-              className="font-medium text-gray-900 truncate max-w-50"
+              className="font-medium text-white truncate max-w-50"
               title={row.original.document_name}
             >
               {row.original.document_name || "Unknown Document"}
             </p>
-            <p className="text-gray-400 text-[10px] mt-0.5 font-mono">
+            <p className="text-[#71717a] text-[10px] mt-0.5 font-mono">
               ID: {row.original.document_id.split("-")[0]}
             </p>
           </div>
@@ -60,7 +60,7 @@ export const useIndexingColumns = (): ColumnDef<IndexingJob>[] =>
         accessorFn: (row) => row.created_at,
         header: "Start Time",
         cell: ({ row }) => (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-[#71717a]">
             {row.original.created_at
               ? new Date(row.original.created_at).toLocaleString("en-US")
               : "—"}

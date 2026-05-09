@@ -12,7 +12,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         accessorFn: (row) => row.timestamp,
         header: "Timestamp (UTC)",
         cell: ({ row }) => (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-[#71717a]">
             {new Date(row.original.timestamp).toLocaleString("en-US", {
               year: "numeric",
               month: "short",
@@ -30,7 +30,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         accessorFn: (row) => row.user_identity,
         header: "User (NIM/Email)",
         cell: ({ row }) => (
-          <span className="font-medium text-gray-800 text-sm">
+          <span className="font-medium text-white text-sm">
             {row.original.user_identity}
           </span>
         ),
@@ -44,7 +44,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
           <div className="flex items-center gap-2">
             <MethodBadge method={row.original.action} />
             <span
-              className="text-gray-600 font-mono text-xs"
+              className="text-[#a1a1aa] font-mono text-xs"
               title={row.original.endpoint}
             >
               {row.original.endpoint.length > 35
@@ -69,13 +69,13 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         cell: ({ row }) =>
           row.original.details ? (
             <p
-              className="text-xs text-gray-500 truncate max-w-xs"
+              className="text-xs text-[#71717a] truncate max-w-xs"
               title={row.original.details}
             >
               {row.original.details}
             </p>
           ) : (
-            <span className="text-xs text-gray-300">—</span>
+            <span className="text-xs text-[#444444]">—</span>
           ),
         enableSorting: false,
       },

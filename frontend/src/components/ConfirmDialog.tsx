@@ -17,19 +17,19 @@ interface ConfirmDialogProps {
 
 const VARIANT_STYLES = {
   danger: {
-    bg: "bg-red-50",
-    icon: "text-red-500",
+    bg: "bg-red-500/10",
+    icon: "text-red-400",
     btn: "bg-red-500 hover:bg-red-600",
   },
   warning: {
-    bg: "bg-amber-50",
-    icon: "text-amber-500",
+    bg: "bg-amber-500/10",
+    icon: "text-amber-400",
     btn: "bg-amber-500 hover:bg-amber-600",
   },
   info: {
-    bg: "bg-blue-50",
-    icon: "text-blue-500",
-    btn: "bg-blue-500 hover:bg-blue-600",
+    bg: "bg-[#1e3a5f]/30",
+    icon: "text-[#06b6d4]",
+    btn: "bg-[#1e3a5f] hover:bg-[#1e3a5f]/80",
   },
 };
 
@@ -55,7 +55,7 @@ export const ConfirmDialog = ({
       onClick={onCancel}
     >
       <div
-        className="bg-white rounded-2xl w-full max-w-sm shadow-xl p-6 flex flex-col gap-4"
+        className="bg-[#111111] border border-[#333333] rounded-2xl w-full max-w-sm shadow-xl p-6 flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Icon */}
@@ -69,8 +69,8 @@ export const ConfirmDialog = ({
 
         {/* Text */}
         <div className="text-center">
-          <p className="font-semibold text-gray-900">{title}</p>
-          <div className="text-sm text-gray-500 mt-1">{description}</div>
+          <p className="font-semibold text-white">{title}</p>
+          <div className="text-sm text-[#a1a1aa] mt-1">{description}</div>
         </div>
 
         {/* Actions */}
@@ -78,7 +78,7 @@ export const ConfirmDialog = ({
           <button
             onClick={onCancel}
             disabled={isPending}
-            className="flex-1 px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm font-medium hover:bg-gray-200 transition-colors disabled:opacity-50"
+            className="flex-1 px-4 py-2 rounded-xl bg-[#1a1a1a] border border-[#333333] text-[#a1a1aa] text-sm font-medium hover:bg-[#222222] transition-colors disabled:opacity-50"
           >
             {cancelLabel}
           </button>

@@ -93,21 +93,18 @@ export const ChatView = () => {
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-gray-50">
+    <div className="flex-1 flex flex-col h-full bg-[#0a0a0a]">
       {/* Chat Header */}
-      <header className="px-6 py-4 border-b border-gray-200 bg-white shrink-0">
+      <header className="px-6 py-4 border-b border-[#222222] bg-[#111111] shrink-0">
         <div className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-            style={{ backgroundColor: `${APP_COLORS.ITB_NAVY}15` }}
-          >
-            <MessageSquare size={18} style={{ color: APP_COLORS.ITB_NAVY }} />
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#1e3a5f]/20">
+            <MessageSquare size={18} className="text-[#06b6d4]" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-gray-800 truncate">
+            <h2 className="text-lg font-semibold text-white truncate">
               {currentSessionTitle}
             </h2>
-            <p className="text-xs text-gray-400">{messages.length} messages</p>
+            <p className="text-xs text-[#71717a]">{messages.length} messages</p>
           </div>
         </div>
       </header>
@@ -118,20 +115,17 @@ export const ChatView = () => {
         {isHistoryLoading ? (
           /* Loading State */
           <div className="flex-1 flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#71717a]" />
           </div>
         ) : messages.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 h-full">
-            <div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-              style={{ backgroundColor: `${APP_COLORS.ITB_NAVY}15` }}
-            >
-              <Sparkles size={28} style={{ color: APP_COLORS.ITB_NAVY }} />
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-[#1e3a5f]/20">
+              <Sparkles size={28} className="text-[#06b6d4]" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-700 mb-2">
+            <h3 className="text-lg font-semibold text-white mb-2">
               Start a Conversation
             </h3>
-            <p className="text-sm text-gray-500 text-center max-w-sm">
+            <p className="text-sm text-[#71717a] text-center max-w-sm">
               Ask me anything about ITB academic information, courses,
               schedules, or campus services.
             </p>
@@ -157,7 +151,7 @@ export const ChatView = () => {
       </div>
 
       {/* Input Area */}
-      <div className="p-4 bg-white border-t border-gray-200 shrink-0">
+      <div className="p-4 bg-[#111111] border-t border-[#222222] shrink-0">
         <div className="max-w-3xl mx-auto">
           <ChatInput
             key={sessionId ?? "new"}
@@ -165,7 +159,7 @@ export const ChatView = () => {
             isLoading={isTyping}
             placeholder="Ask me about ITB academic information..."
           />
-          <p className="text-xs text-gray-400 text-center mt-3">
+          <p className="text-xs text-[#71717a] text-center mt-3">
             ITB Academic Chatbot may produce inaccurate information. Verify
             important details.
           </p>

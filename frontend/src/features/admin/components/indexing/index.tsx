@@ -73,8 +73,8 @@ export const IndexingMonitorView = () => {
     <div className="p-6 flex flex-col h-full overflow-hidden">
       {/* Page Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Indexing Monitor</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="text-2xl font-bold text-white">Indexing Monitor</h1>
+        <p className="text-sm text-[#71717a] mt-1">
           Monitor document chunking and embedding processes to Vector Database
           in real-time.
         </p>
@@ -101,7 +101,7 @@ export const IndexingMonitorView = () => {
         errorText="Failed to load indexing jobs."
         emptyText="No indexing history yet."
         emptyFilterText="No jobs match your search or filter."
-        EmptyIcon={<Database size={36} className="text-gray-200" />}
+        EmptyIcon={<Database size={36} className="text-[#333333]" />}
         renderCard={(row) => (
           <IndexingMobileCard key={row.original.id} row={row} />
         )}
@@ -119,7 +119,7 @@ export const IndexingMonitorView = () => {
         errorText="Failed to load indexing jobs. Please try again."
         emptyText="No indexing history yet."
         emptyFilterText="No jobs match your search or filter."
-        EmptyIcon={<Database size={36} className="text-gray-200" />}
+        EmptyIcon={<Database size={36} className="text-[#333333]" />}
         colgroup={
           <colgroup>
             <col style={{ width: "8%" }} />

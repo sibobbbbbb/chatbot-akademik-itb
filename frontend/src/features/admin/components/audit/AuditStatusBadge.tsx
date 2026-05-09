@@ -7,19 +7,19 @@ const STATUS_CONFIG: Record<
   { color: string; icon: ReactNode }
 > = {
   SUCCESS: {
-    color: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
     icon: <CheckCircle size={14} />,
   },
   ERROR: {
-    color: "bg-red-50 text-red-700 border-red-200",
+    color: "bg-red-500/20 text-red-300 border-red-500/40",
     icon: <XCircle size={14} />,
   },
   WARNING: {
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    color: "bg-amber-500/20 text-amber-300 border-amber-500/40",
     icon: <AlertTriangle size={14} />,
   },
   INFO: {
-    color: "bg-blue-50 text-blue-700 border-blue-200",
+    color: "bg-blue-500/20 text-blue-300 border-blue-500/40",
     icon: <Info size={14} />,
   },
 };

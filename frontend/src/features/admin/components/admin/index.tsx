@@ -94,8 +94,8 @@ export const AdminManagementView = () => {
       <div className="p-6 flex flex-col h-full overflow-hidden">
         {/* Page Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Admin Management</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-white">Admin Management</h1>
+          <p className="text-sm text-[#71717a] mt-1">
             Manage user permissions. Promote students to Admin, or demote Admins
             back to regular users.
           </p>
@@ -122,7 +122,7 @@ export const AdminManagementView = () => {
           errorText="Failed to load user data."
           emptyText="No registered users found."
           emptyFilterText="No users match your search or filter."
-          EmptyIcon={<Users size={36} className="text-gray-200" />}
+          EmptyIcon={<Users size={36} className="text-[#333333]" />}
           renderCard={(row) => (
             <AdminMobileCard
               key={row.original.id}
@@ -146,7 +146,7 @@ export const AdminManagementView = () => {
           errorText="Failed to load user data. Please try again."
           emptyText="No registered users found."
           emptyFilterText="No users match your search or filter."
-          EmptyIcon={<Users size={36} className="text-gray-200" />}
+          EmptyIcon={<Users size={36} className="text-[#333333]" />}
           colgroup={
             <colgroup>
               <col style={{ width: "40%" }} />
@@ -177,7 +177,7 @@ export const AdminManagementView = () => {
           confirmState?.currentIsAdmin ? (
             <>
               Remove admin privileges from{" "}
-              <span className="font-medium text-gray-700">
+              <span className="font-medium text-white">
                 {confirmState.userName}
               </span>
               ? They will become a regular user.
@@ -185,7 +185,7 @@ export const AdminManagementView = () => {
           ) : (
             <>
               Grant admin access to{" "}
-              <span className="font-medium text-gray-700">
+              <span className="font-medium text-[#a1a1aa]">
                 {confirmState?.userName}
               </span>
               ? They will be able to manage documents and users.

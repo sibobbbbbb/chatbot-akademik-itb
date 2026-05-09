@@ -27,28 +27,28 @@ export const TableToolbar = <T extends string = string>({
     <div className="relative flex-1">
       <Search
         size={15}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+        className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717a] pointer-events-none"
       />
       <input
         type="text"
         placeholder={searchPlaceholder}
         value={globalFilter}
         onChange={(e) => onGlobalFilterChange(e.target.value)}
-        className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-[#083785]/20 focus:border-[#083785] transition-all"
+        className="w-full pl-9 pr-4 py-2 text-sm border border-[#333333] rounded-xl bg-[#1a1a1a] text-[#e4e4e7] placeholder:text-[#71717a] outline-none focus:ring-2 focus:ring-[#06b6d4]/30 focus:border-[#06b6d4] transition-all"
       />
     </div>
 
     {/* Filter Pills */}
     {filterOptions && onFilterChange && filterValue !== undefined && (
-      <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl shrink-0">
+      <div className="flex items-center gap-1 bg-[#1a1a1a] border border-[#333333] p-1 rounded-xl shrink-0">
         {filterOptions.map(({ value, label }) => (
           <button
             key={value}
             onClick={() => onFilterChange(value)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
               filterValue === value
-                ? "bg-white text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
+                ? "bg-[#1e3a5f]/40 text-[#06b6d4] border border-[#1e3a5f]/50"
+                : "text-[#71717a] hover:text-[#a1a1aa]"
             }`}
           >
             {label}

@@ -51,12 +51,12 @@ export const Sidebar = ({
       {/* Sidebar */}
       <aside
         className={`fixed lg:static inset-y-0 left-0 z-50 w-72
-                    bg-white border-r border-gray-200 flex flex-col
+                    bg-[#111111] border-r border-[#222222] flex flex-col
                     transform transition-transform duration-300 ease-in-out
                     ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
         {/* Header */}
-        <div className="p-4 border-b border-gray-100">
+        <div className="p-4 border-b border-[#222222]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div
@@ -66,23 +66,20 @@ export const Sidebar = ({
                 <span className="text-white font-bold text-lg">ITB</span>
               </div>
               <div>
-                <h1
-                  className="font-bold text-gray-900"
-                  style={{ color: APP_COLORS.ITB_NAVY }}
-                >
+                <h1 className="font-bold text-white">
                   ITB Chatbot
                 </h1>
-                <p className="text-xs text-gray-500">RAG & Local LLM</p>
+                <p className="text-xs text-[#71717a]">RAG & Local LLM</p>
               </div>
             </div>
 
             {/* Mobile close button */}
             <button
               onClick={onClose}
-              className="lg:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
+              className="lg:hidden p-2 rounded-lg hover:bg-[#1a1a1a] transition-colors"
               aria-label="Close sidebar"
             >
-              <X size={20} className="text-gray-500" />
+              <X size={20} className="text-[#71717a]" />
             </button>
           </div>
         </div>
@@ -94,7 +91,7 @@ export const Sidebar = ({
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5
                        rounded-xl text-white font-medium
                        transition-all duration-200
-                       hover:shadow-md active:scale-[0.98]"
+                       hover:brightness-110 active:scale-[0.98]"
             style={{ backgroundColor: APP_COLORS.ITB_NAVY }}
           >
             <Plus size={18} />
@@ -111,14 +108,14 @@ export const Sidebar = ({
               <button
                 onClick={() => setAdminPanelOpen((prev) => !prev)}
                 className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg
-                           hover:bg-gray-50 transition-colors group"
+                           hover:bg-[#1a1a1a] transition-colors group"
               >
-                <p className="text-xs font-medium text-gray-400 uppercase tracking-wide">
+                <p className="text-xs font-medium text-[#71717a] uppercase tracking-wide">
                   Admin Panel
                 </p>
                 <ChevronDown
                   size={14}
-                  className={`text-gray-400 transition-transform duration-200 group-hover:text-gray-500
+                  className={`text-[#71717a] transition-transform duration-200 group-hover:text-[#a1a1aa]
                     ${adminPanelOpen ? "rotate-180" : "rotate-0"}`}
                 />
               </button>
@@ -174,16 +171,16 @@ export const Sidebar = ({
 
           {/* Chat Sessions List */}
           {sessions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center border-t border-gray-100 pt-8">
-              <MessageSquare size={32} className="text-gray-300 mb-2" />
-              <p className="text-sm text-gray-400">No conversations yet</p>
-              <p className="text-xs text-gray-300 mt-1">
+            <div className="flex flex-col items-center justify-center py-8 text-center border-t border-[#222222] pt-8">
+              <MessageSquare size={32} className="text-[#333333] mb-2" />
+              <p className="text-sm text-[#71717a]">No conversations yet</p>
+              <p className="text-xs text-[#444444] mt-1">
                 Start a new chat to begin
               </p>
             </div>
           ) : (
             <div className="space-y-1">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide px-2 mb-2">
+              <p className="text-xs font-medium text-[#71717a] uppercase tracking-wide px-2 mb-2">
                 Recent Chats
               </p>
               {sessions.map((session) => (

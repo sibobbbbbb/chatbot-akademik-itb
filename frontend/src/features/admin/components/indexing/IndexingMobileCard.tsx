@@ -6,17 +6,17 @@ import { IndexingProgressBar } from "./IndexingProgressBar";
 export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
   const job = row.original;
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 flex flex-col gap-3">
+    <div className="bg-[#111111] rounded-2xl border border-[#222222] p-4 flex flex-col gap-3">
       {/* Document name + status badge */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p
-            className="font-semibold text-gray-900 text-sm truncate"
+            className="font-semibold text-white text-sm truncate"
             title={job.document_name}
           >
             {job.document_name || "Unknown Document"}
           </p>
-          <p className="text-xs text-gray-400 font-mono mt-0.5">
+          <p className="text-xs text-[#71717a] font-mono mt-0.5">
             Job #{job.id} • ID: {job.document_id.split("-")[0]}
           </p>
         </div>
@@ -31,7 +31,7 @@ export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
       />
 
       {/* Timestamp */}
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-[#71717a]">
         {job.created_at
           ? new Date(job.created_at).toLocaleString("en-US")
           : "—"}

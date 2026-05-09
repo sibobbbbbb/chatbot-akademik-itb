@@ -76,10 +76,10 @@ export const ChatInput = ({
           placeholder={placeholder}
           disabled={isDisabled}
           rows={1}
-          className="w-full resize-none border border-gray-300 rounded-xl px-4 py-3 pr-12
-                     text-gray-800 placeholder:text-gray-400
-                     focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                     disabled:bg-gray-100 disabled:cursor-not-allowed
+          className="w-full resize-none border border-[#333333] rounded-xl px-4 py-3 pr-12
+                     bg-[#1a1a1a] text-[#e4e4e7] placeholder:text-[#71717a]
+                     focus:outline-none focus:ring-2 focus:ring-[#06b6d4]/40 focus:border-[#06b6d4]
+                     disabled:opacity-50 disabled:cursor-not-allowed
                      transition-all duration-150"
           style={{ minHeight: MIN_HEIGHT, maxHeight: MAX_HEIGHT }}
         />
@@ -89,11 +89,11 @@ export const ChatInput = ({
         type="button"
         onClick={handleSubmit}
         disabled={isDisabled || isInputEmpty}
-        className="shrink-0 w-12 h-12 rounded-xl bg-blue-600 text-white
+        className="shrink-0 w-12 h-12 rounded-xl bg-[#1e3a5f] text-white
                    flex items-center justify-center
-                   hover:bg-blue-700 active:bg-blue-800
-                   disabled:bg-gray-300 disabled:cursor-not-allowed
-                   transition-colors duration-150"
+                   hover:bg-[#1e3a5f]/80 active:scale-95
+                   disabled:opacity-40 disabled:cursor-not-allowed
+                   transition-all duration-150"
         aria-label="Send message"
       >
         <Send

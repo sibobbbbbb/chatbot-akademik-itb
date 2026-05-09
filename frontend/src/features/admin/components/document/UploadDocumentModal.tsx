@@ -83,34 +83,34 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
   // ── Confirmation view ───────────────────────────────────────────
   if (showConfirm && replacesDoc) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="bg-[#111111] border border-[#333333] rounded-2xl w-full max-w-md overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
           <div className="p-6 flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-100 rounded-xl shrink-0">
-                <AlertTriangle size={22} className="text-amber-600" />
+              <div className="p-2 bg-amber-500/20 rounded-xl shrink-0">
+                <AlertTriangle size={22} className="text-amber-300" />
               </div>
-              <h2 className="text-lg font-semibold text-gray-800">
+              <h2 className="text-lg font-semibold text-white">
                 Confirm Supersession
               </h2>
             </div>
 
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-[#a1a1aa]">
               You are about to supersede:{" "}
-              <span className="font-semibold text-gray-800">
+              <span className="font-semibold text-white">
                 {replacesDoc.name} ({replacesDoc.version ?? "-"})
               </span>
             </p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-[#71717a]">
               This document will be marked as{" "}
-              <span className="font-semibold">SUPERSEDED</span> and will no
+              <span className="font-semibold text-[#a1a1aa]">SUPERSEDED</span> and will no
               longer be retrievable by users.
             </p>
 
             {errorMsg && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
-                <AlertTriangle size={14} className="text-red-500 mt-0.5 shrink-0" />
-                <p className="text-sm text-red-700">{errorMsg}</p>
+              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-2">
+                <AlertTriangle size={14} className="text-red-300 mt-0.5 shrink-0" />
+                <p className="text-sm text-red-300">{errorMsg}</p>
               </div>
             )}
 
@@ -120,7 +120,7 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
                   type="button"
                   onClick={() => setShowConfirm(false)}
                   disabled={uploadMutation.isPending}
-                  className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 px-4 py-2 bg-[#1a1a1a] border border-[#333333] text-[#a1a1aa] rounded-xl hover:bg-[#222222] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Back
                 </button>
@@ -128,8 +128,7 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
                   type="button"
                   onClick={submitForm}
                   disabled={uploadMutation.isPending}
-                  className="flex-1 px-4 py-2 text-white rounded-xl font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
-                  style={{ backgroundColor: APP_COLORS.ITB_NAVY }}
+                  className="flex-1 px-4 py-2 bg-[#1e3a5f] hover:bg-[#1e3a5f]/80 text-white rounded-xl font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
                 >
                   {uploadMutation.isPending && (
                     <span className="loading loading-spinner loading-sm" />
@@ -138,7 +137,7 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
                 </button>
               </div>
               {uploadMutation.isPending && (
-                <p className="text-xs text-center text-gray-400">
+                <p className="text-xs text-center text-[#71717a]">
                   Please wait, indexing in progress...
                 </p>
               )}
@@ -151,16 +150,16 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
 
   // ── Main form view ──────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between p-4 border-b border-gray-100">
-          <h2 className="text-lg font-semibold text-gray-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="bg-[#111111] border border-[#333333] rounded-2xl w-full max-w-md overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between p-4 border-b border-[#222222]">
+          <h2 className="text-lg font-semibold text-white">
             Upload New Document
           </h2>
           <button
             onClick={handleClose}
             disabled={uploadMutation.isPending}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-1 text-[#71717a] hover:text-[#a1a1aa] rounded-lg hover:bg-[#1a1a1a] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <X size={20} />
           </button>
@@ -168,22 +167,22 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
 
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
           {errorMsg && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
-              <AlertTriangle size={14} className="text-red-500 mt-0.5 shrink-0" />
-              <p className="text-sm text-red-700">{errorMsg}</p>
+            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-2">
+              <AlertTriangle size={14} className="text-red-300 mt-0.5 shrink-0" />
+              <p className="text-sm text-red-300">{errorMsg}</p>
             </div>
           )}
 
           {/* File Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Document File (PDF/XLSX) <span className="text-red-700">*</span>
+            <label className="block text-sm font-medium text-zinc-200 mb-1">
+              Document File (PDF/XLSX) <span className="text-red-400">*</span>
             </label>
-            <label className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-xl hover:border-blue-500 bg-gray-50 cursor-pointer group">
+            <label className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-[#333333] border-dashed rounded-xl hover:border-[#06b6d4]/60 bg-[#1a1a1a] cursor-pointer group transition-colors">
               <div className="space-y-2 text-center">
-                <FileText className="mx-auto h-12 w-12 text-gray-400 group-hover:text-blue-500" />
-                <div className="text-sm text-gray-600">
-                  <span className="font-medium text-gray-600 group-hover:text-blue-500">
+                <FileText className="mx-auto h-12 w-12 text-[#71717a] group-hover:text-[#06b6d4] transition-colors" />
+                <div className="text-sm text-[#a1a1aa]">
+                  <span className="font-medium text-[#a1a1aa] group-hover:text-[#06b6d4] transition-colors">
                     Choose file
                   </span>
                   <input
@@ -197,9 +196,9 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
                     required
                   />
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-[#71717a]">
                   {file ? (
-                    <span className="font-semibold text-blue-600">{file.name}</span>
+                    <span className="font-semibold text-[#06b6d4]">{file.name}</span>
                   ) : (
                     "Max file size: 10MB. Supported formats: PDF, XLSX."
                   )}
@@ -210,28 +209,28 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Name / Title <span className="text-red-700">*</span>
+              <label className="block text-sm font-medium text-zinc-200 mb-1">
+                Name / Title <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => { setName(e.target.value); clearError(); }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                className="w-full px-3 py-2 bg-[#1a1a1a] border border-[#333333] text-[#e4e4e7] placeholder:text-[#71717a] rounded-lg focus:ring-2 focus:ring-[#06b6d4]/40 focus:border-[#06b6d4] outline-none transition-colors"
                 placeholder="e.g: Panduan Akademik"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Version <span className="text-red-700">*</span>
+              <label className="block text-sm font-medium text-zinc-200 mb-1">
+                Version <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={version}
                 onChange={(e) => { setVersion(e.target.value); clearError(); }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                className="w-full px-3 py-2 bg-[#1a1a1a] border border-[#333333] text-[#e4e4e7] placeholder:text-[#71717a] rounded-lg focus:ring-2 focus:ring-[#06b6d4]/40 focus:border-[#06b6d4] outline-none transition-colors"
                 placeholder="e.g: v1, v2"
               />
             </div>
@@ -239,51 +238,51 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-zinc-200 mb-1">
                 Year (Optional)
               </label>
               <input
                 type="number"
                 value={year}
                 onChange={(e) => { setYear(e.target.value); clearError(); }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none"
+                className="w-full px-3 py-2 bg-[#1a1a1a] border border-[#333333] text-[#e4e4e7] placeholder:text-[#71717a] rounded-lg outline-none focus:ring-2 focus:ring-[#06b6d4]/40 focus:border-[#06b6d4] transition-colors"
                 placeholder="e.g: 2024"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-zinc-200 mb-1">
                 Category (Optional)
               </label>
               <input
                 type="text"
                 value={category}
                 onChange={(e) => { setCategory(e.target.value); clearError(); }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none"
+                className="w-full px-3 py-2 bg-[#1a1a1a] border border-[#333333] text-[#e4e4e7] placeholder:text-[#71717a] rounded-lg outline-none focus:ring-2 focus:ring-[#06b6d4]/40 focus:border-[#06b6d4] transition-colors"
                 placeholder="e.g: Akademik"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-zinc-200 mb-1">
               Replaces Document (Optional)
             </label>
             <select
               value={replacesId ?? ""}
               onChange={(e) => { setReplacesId(e.target.value || null); clearError(); }}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none"
+              className="w-full px-3 py-2 bg-[#1a1a1a] border border-[#333333] text-[#e4e4e7] rounded-lg outline-none focus:ring-2 focus:ring-[#06b6d4]/40 focus:border-[#06b6d4] transition-colors"
             >
-              <option value="">New Document</option>
+              <option value="" className="bg-[#1a1a1a]">New Document</option>
               {activeDocs.map((doc) => (
-                <option key={doc.id} value={doc.id}>
+                <option key={doc.id} value={doc.id} className="bg-[#1a1a1a]">
                   {doc.name} ({doc.version ?? "-"}{doc.year ? `, ${doc.year}` : ""})
                 </option>
               ))}
             </select>
             {replacesDoc && (
-              <div className="mt-2 flex items-start gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg">
-                <AlertTriangle size={14} className="text-amber-500 mt-0.5 shrink-0" />
-                <p className="text-xs text-amber-700">
+              <div className="mt-2 flex items-start gap-2 p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+                <AlertTriangle size={14} className="text-amber-300 mt-0.5 shrink-0" />
+                <p className="text-xs text-amber-300">
                   This will supersede{" "}
                   <span className="font-semibold">{replacesDoc.name}</span>. It
                   will no longer be retrievable by users.
@@ -298,15 +297,14 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
                 type="button"
                 onClick={handleClose}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-4 py-2 bg-[#1a1a1a] border border-[#333333] text-[#a1a1aa] rounded-xl hover:bg-[#222222] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={uploadMutation.isPending || !file}
-                className="flex-1 px-4 py-2 text-white rounded-xl font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
-                style={{ backgroundColor: APP_COLORS.ITB_NAVY }}
+                className="flex-1 px-4 py-2 bg-[#1e3a5f] hover:bg-[#1e3a5f]/80 text-white rounded-xl font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <span className="loading loading-spinner loading-sm" />
@@ -317,7 +315,7 @@ export const UploadDocumentModal = ({ isOpen, onClose }: UploadModalProps) => {
               </button>
             </div>
             {uploadMutation.isPending && (
-              <p className="text-xs text-center text-gray-400">
+              <p className="text-xs text-center text-[#71717a]">
                 Please wait, indexing in progress...
               </p>
             )}

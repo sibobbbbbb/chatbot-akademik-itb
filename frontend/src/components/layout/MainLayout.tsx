@@ -34,7 +34,7 @@ export const MainLayout = () => {
   }, []);
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden">
+    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden">
       {/* Sidebar */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -48,18 +48,15 @@ export const MainLayout = () => {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Mobile Header with Hamburger */}
-        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
+        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-[#111111] border-b border-[#222222]">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+            className="p-2 rounded-lg hover:bg-[#1a1a1a] transition-colors"
             aria-label="Open menu"
           >
-            <Menu size={24} className="text-gray-600" />
+            <Menu size={24} className="text-[#a1a1aa]" />
           </button>
-          <h1
-            className="font-bold text-lg"
-            style={{ color: APP_COLORS.ITB_NAVY }}
-          >
+          <h1 className="font-bold text-lg text-white">
             ITB Chatbot
           </h1>
         </header>

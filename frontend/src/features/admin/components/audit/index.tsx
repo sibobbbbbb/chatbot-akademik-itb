@@ -64,10 +64,10 @@ export const AuditLogView = () => {
     <div className="p-6 flex flex-col h-full overflow-hidden">
       {/* Page Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">
+        <h1 className="text-2xl font-bold text-white">
           Audit Logs (Activity History)
         </h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="text-sm text-[#71717a] mt-1">
           Monitor all administrative actions, access to critical endpoints, and
           system errors.
         </p>
@@ -94,7 +94,7 @@ export const AuditLogView = () => {
         errorText="Failed to load audit logs."
         emptyText="No activity history recorded yet."
         emptyFilterText="No logs match your search or filter."
-        EmptyIcon={<Shield size={36} className="text-gray-200" />}
+        EmptyIcon={<Shield size={36} className="text-[#333333]" />}
         renderCard={(row) => (
           <AuditLogMobileCard key={row.original.id} row={row} />
         )}
@@ -112,7 +112,7 @@ export const AuditLogView = () => {
         errorText="Failed to load audit logs. Please try again."
         emptyText="No activity history recorded yet."
         emptyFilterText="No logs match your search or filter."
-        EmptyIcon={<Shield size={36} className="text-gray-200" />}
+        EmptyIcon={<Shield size={36} className="text-[#333333]" />}
         colgroup={
           <colgroup>
             <col style={{ width: "16%" }} />

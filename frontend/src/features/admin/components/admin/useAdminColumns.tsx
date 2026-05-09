@@ -30,16 +30,16 @@ export const useAdminColumns = ({
           <div className="flex items-center gap-3">
             <div
               className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 ${
-                row.original.is_admin ? "bg-blue-600" : "bg-gray-400"
+                row.original.is_admin ? "bg-[#1e3a5f]" : "bg-[#333333]"
               }`}
             >
               {row.original.full_name?.charAt(0) || "U"}
             </div>
             <div className="min-w-0">
-              <p className="font-medium text-gray-900 truncate">
+              <p className="font-medium text-white truncate">
                 {row.original.full_name}
               </p>
-              <p className="text-xs text-gray-500 truncate">
+              <p className="text-xs text-[#71717a] truncate">
                 {row.original.identity_number} • {row.original.email}
               </p>
             </div>
@@ -52,7 +52,7 @@ export const useAdminColumns = ({
         accessorFn: (row) => row.role,
         header: "System Role",
         cell: ({ row }) => (
-          <span className="text-sm text-gray-600 capitalize">
+          <span className="text-sm text-[#a1a1aa] capitalize">
             {row.original.role?.toLowerCase() || "student"}
           </span>
         ),
@@ -83,7 +83,7 @@ export const useAdminColumns = ({
           if (isSelf || user.is_super_admin) {
             return (
               <div className="flex justify-end">
-                <span className="text-xs text-gray-400 italic">
+                <span className="text-xs text-[#71717a] italic">
                   Cannot be modified
                 </span>
               </div>
@@ -102,8 +102,8 @@ export const useAdminColumns = ({
                 disabled={isMutating}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 ${
                   user.is_admin
-                    ? "bg-red-50 text-red-600 hover:bg-red-100"
-                    : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                    ? "bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                    : "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                 }`}
               >
                 {user.is_admin ? (

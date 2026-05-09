@@ -8,28 +8,28 @@ const STATUS_CONFIG: Record<
   ACTIVE: {
     label: "Active",
     icon: <CheckCircle2 size={12} />,
-    className: "bg-emerald-50 text-emerald-700",
+    className: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40",
   },
   INDEXING: {
     label: "Indexing",
     icon: <Loader2 size={12} className="animate-spin" />,
-    className: "bg-blue-50 text-blue-600",
+    className: "bg-blue-500/20 text-blue-300 border border-blue-500/40",
     pulse: true,
   },
   PENDING_SUPERSESSION: {
     label: "Pending",
     icon: <Clock size={12} />,
-    className: "bg-amber-50 text-amber-600",
+    className: "bg-amber-500/20 text-amber-300 border border-amber-500/40",
   },
   SUPERSEDED: {
     label: "Superseded",
     icon: <XCircle size={12} />,
-    className: "bg-gray-100 text-gray-400",
+    className: "bg-zinc-500/20 text-zinc-400 border border-zinc-500/40",
   },
   FAILED: {
     label: "Failed",
     icon: <AlertCircle size={12} />,
-    className: "bg-red-50 text-red-600",
+    className: "bg-red-500/20 text-red-300 border border-red-500/40",
   },
 };
 

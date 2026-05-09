@@ -103,10 +103,10 @@ export const DocumentManagementView = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-white">
               RAG Document Management
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-sm text-[#71717a] mt-1">
               Manage the knowledge base for ITB Chatbot.
             </p>
           </div>
@@ -141,24 +141,24 @@ export const DocumentManagementView = () => {
           errorText="Failed to load document data."
           emptyText="No documents uploaded yet."
           emptyFilterText="No documents match your search or filter."
-          EmptyIcon={<FileText size={36} className="text-gray-200" />}
+          EmptyIcon={<FileText size={36} className="text-[#333333]" />}
           renderCard={(row) => {
             const doc = row.original;
             return (
               <div
                 key={doc.id}
-                className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 flex flex-col gap-3"
+                className="bg-[#111111] rounded-2xl border border-[#222222] p-4 flex flex-col gap-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
+                    <div className="p-2 bg-[#1e3a5f]/20 text-[#06b6d4] rounded-lg shrink-0">
                       <FileText size={16} />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 truncate text-sm">
+                      <p className="font-semibold text-white truncate text-sm">
                         {doc.name}
                       </p>
-                      <p className="text-xs text-gray-400 truncate">
+                      <p className="text-xs text-[#71717a] truncate">
                         {doc.filename}
                       </p>
                     </div>
@@ -173,16 +173,16 @@ export const DocumentManagementView = () => {
                   </div>
                 </div>
                 <div className="flex items-center flex-wrap gap-2">
-                  <span className="inline-flex px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
+                  <span className="inline-flex px-2 py-1 rounded-md bg-[#1a1a1a] text-[#a1a1aa] text-xs font-medium border border-[#333333]">
                     {doc.version}
                   </span>
                   {doc.year && (
-                    <span className="inline-flex px-2 py-1 rounded-md bg-gray-50 text-gray-500 text-xs font-medium border border-gray-200">
+                    <span className="inline-flex px-2 py-1 rounded-md bg-[#1a1a1a] text-[#71717a] text-xs font-medium border border-[#333333]">
                       {doc.year}
                     </span>
                   )}
                   {doc.category && (
-                    <span className="text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2 py-1 rounded-md">
+                    <span className="text-xs text-[#71717a] bg-[#1a1a1a] border border-[#333333] px-2 py-1 rounded-md">
                       {doc.category}
                     </span>
                   )}
@@ -206,7 +206,7 @@ export const DocumentManagementView = () => {
           emptyText="No documents uploaded yet."
           emptyFilterText="No documents match your search or filter."
           emptyActionHint='Click "Upload Document" to add your first document.'
-          EmptyIcon={<FileText size={36} className="text-gray-200" />}
+          EmptyIcon={<FileText size={36} className="text-[#333333]" />}
           colgroup={DOCUMENT_COLGROUP}
         />
 
@@ -224,7 +224,7 @@ export const DocumentManagementView = () => {
         description={
           <>
             Permanently delete{" "}
-            <span className="font-medium text-gray-700">
+            <span className="font-medium text-white">
               {deleteConfirm?.name}
             </span>
             ? This will remove it from the AI knowledge base and cannot be

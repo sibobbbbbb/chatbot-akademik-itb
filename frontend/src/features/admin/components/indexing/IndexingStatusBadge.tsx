@@ -4,22 +4,22 @@ import type { JobStatus } from "../../types";
 
 const STATUS_CONFIG: Record<string, { color: string; icon: ReactNode }> = {
   done: {
-    color: "bg-emerald-100 text-emerald-700 border-emerald-200",
+    color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
     icon: <CheckCircle2 size={15} />,
   },
   failed: {
-    color: "bg-red-100 text-red-700 border-red-200",
+    color: "bg-red-500/20 text-red-300 border-red-500/40",
     icon: <XCircle size={15} />,
   },
   pending: {
-    color: "bg-gray-100 text-gray-700 border-gray-200",
+    color: "bg-zinc-500/20 text-zinc-400 border-zinc-500/40",
     icon: <Clock size={15} />,
   },
 };
 
 // extracting / chunking / embedding / storing → animated "in progress"
 const IN_PROGRESS_CONFIG = {
-  color: "bg-blue-100 text-blue-700 border-blue-200",
+  color: "bg-blue-500/20 text-blue-300 border-blue-500/40",
   icon: <Cpu size={15} className="animate-pulse" />,
 };
 
