@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,7 +7,7 @@ import {
   getSortedRowModel,
   type SortingState,
 } from "@tanstack/react-table";
-import { Database } from "lucide-react";
+import { Database, RefreshCw } from "lucide-react";
 import { useIndexingJobs } from "../../api/useAdminQueries";
 import { useIndexingColumns } from "./useIndexingColumns";
 import { IndexingMobileCard } from "./IndexingMobileCard";
@@ -18,10 +18,10 @@ import { GenericMobileCardList } from "../shared/GenericMobileCardList";
 type JobFilter = "all" | "running" | "done" | "failed";
 
 const JOB_FILTER_OPTIONS: { value: JobFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "running", label: "Running" },
-  { value: "done", label: "Done" },
-  { value: "failed", label: "Failed" },
+  { value: "all", label: "Semua" },
+  { value: "running", label: "Sedang Diproses" },
+  { value: "done", label: "Selesai" },
+  { value: "failed", label: "Gagal" },
 ];
 
 const RUNNING_STATUSES = new Set([
@@ -41,6 +41,16 @@ export const IndexingMonitorView = () => {
   const [jobFilter, setJobFilter] = useState<JobFilter>("all");
 
   const { data: response, isLoading, isError } = useIndexingJobs(0, 50);
+  const [secondsAgo, setSecondsAgo] = useState(0);
+
+  useEffect(() => {
+    setSecondsAgo(0);
+  }, [response]);
+
+  useEffect(() => {
+    const t = setInterval(() => setSecondsAgo((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const tableData = useMemo(() => {
     const jobs = response?.data ?? [];
@@ -72,19 +82,26 @@ export const IndexingMonitorView = () => {
   return (
     <div className="p-6 flex flex-col h-full overflow-hidden">
       {/* Page Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white">Indexing Monitor</h1>
-        <p className="text-sm text-[#71717a] mt-1">
-          Monitor document chunking and embedding processes to Vector Database
-          in real-time.
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Monitor Pengindeksan</h1>
+          <p className="text-sm text-[#5a7080] mt-1">
+            Pantau proses chunking dan embedding dokumen ke Vector Database secara real-time.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs text-[#5a7080] shrink-0 mt-1">
+          <RefreshCw size={12} className={isLoading ? "animate-spin" : ""} />
+          <span>
+            {isLoading ? "Memperbarui..." : `Diperbarui ${secondsAgo}d lalu`}
+          </span>
+        </div>
       </div>
 
       {/* Toolbar */}
       <TableToolbar
         globalFilter={globalFilter}
         onGlobalFilterChange={setGlobalFilter}
-        searchPlaceholder="Search by document name..."
+        searchPlaceholder="Cari berdasarkan nama dokumen..."
         filterValue={jobFilter}
         onFilterChange={setJobFilter}
         filterOptions={JOB_FILTER_OPTIONS}
@@ -97,11 +114,11 @@ export const IndexingMonitorView = () => {
         isError={isError}
         hasFilter={hasFilter}
         entityLabel="job"
-        loadingText="Loading indexing jobs..."
-        errorText="Failed to load indexing jobs."
-        emptyText="No indexing history yet."
-        emptyFilterText="No jobs match your search or filter."
-        EmptyIcon={<Database size={36} className="text-[#333333]" />}
+        loadingText="Memuat data pengindeksan..."
+        errorText="Gagal memuat data pengindeksan."
+        emptyText="Belum ada riwayat pengindeksan."
+        emptyFilterText="Tidak ada proses yang cocok dengan pencarian."
+        EmptyIcon={<Database size={36} className="text-[#2a3d50]" />}
         renderCard={(row) => (
           <IndexingMobileCard key={row.original.id} row={row} />
         )}
@@ -115,11 +132,11 @@ export const IndexingMonitorView = () => {
         isError={isError}
         hasFilter={hasFilter}
         entityLabel="job"
-        loadingText="Loading process data..."
-        errorText="Failed to load indexing jobs. Please try again."
-        emptyText="No indexing history yet."
-        emptyFilterText="No jobs match your search or filter."
-        EmptyIcon={<Database size={36} className="text-[#333333]" />}
+        loadingText="Memuat data proses..."
+        errorText="Gagal memuat data pengindeksan. Silakan coba lagi."
+        emptyText="Belum ada riwayat pengindeksan."
+        emptyFilterText="Tidak ada proses yang cocok dengan pencarian."
+        EmptyIcon={<Database size={36} className="text-[#2a3d50]" />}
         colgroup={
           <colgroup>
             <col style={{ width: "8%" }} />

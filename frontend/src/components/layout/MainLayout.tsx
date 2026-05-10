@@ -2,7 +2,6 @@ import { useState, useCallback } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
-import { APP_COLORS } from '@/utils/constants';
 import { useChatSessions } from '@/features/chat/api/sessions';
 
 /**
@@ -10,6 +9,7 @@ import { useChatSessions } from '@/features/chat/api/sessions';
  */
 export const MainLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { data: sessionData, isLoading } = useChatSessions();
@@ -43,26 +43,28 @@ export const MainLayout = () => {
         currentSessionId={currentSessionId}
         onNewChat={handleNewChat}
         onSelectSession={handleSelectSession}
+        isCollapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-        {/* Mobile Header with Hamburger */}
-        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-[#111111] border-b border-[#222222]">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg hover:bg-[#1a1a1a] transition-colors"
-            aria-label="Open menu"
-          >
-            <Menu size={24} className="text-[#a1a1aa]" />
-          </button>
-          <h1 className="font-bold text-lg text-white">
-            ITB Chatbot
-          </h1>
-        </header>
+        {/* Mobile Header — only for non-chat pages (admin, etc.) that have no own header */}
+        {!location.pathname.startsWith("/chat") && (
+          <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-[#111111] border-b border-[#222222]">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="p-2 rounded-lg hover:bg-[#1a1a1a] transition-colors"
+              aria-label="Open menu"
+            >
+              <Menu size={24} className="text-[#a1a1aa]" />
+            </button>
+            <h1 className="font-bold text-lg text-white">ITB Chatbot</h1>
+          </header>
+        )}
 
-        {/* Page Content */}
-        <Outlet />
+        {/* Page Content — openSidebar available via useOutletContext */}
+        <Outlet context={{ openSidebar: () => setSidebarOpen(true) }} />
       </main>
     </div>
   );

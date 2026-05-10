@@ -1,12 +1,19 @@
 import { useRef, useEffect, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { MessageSquare, Sparkles, Loader2 } from "lucide-react";
+import { useParams, useNavigate, useOutletContext } from "react-router-dom";
+import { MessageSquare, Sparkles, Loader2, ArrowRight, Menu } from "lucide-react";
+
+const PROMPT_SUGGESTIONS = [
+  "Tanya tentang peraturan akademik ITB",
+  "Cek syarat kelulusan sarjana",
+  "Jadwal dan prosedur KRS",
+  "Prosedur pengajuan cuti akademik",
+];
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
 import { useChatStream } from "../api/useChatStream";
 import { useChatMessages } from "../api/messages";
 import { useChatSessions, useCreateSession } from "../api/sessions";
-import { APP_COLORS } from "@/utils/constants";
+
 
 /**
  * Chat View component
@@ -14,6 +21,7 @@ import { APP_COLORS } from "@/utils/constants";
 export const ChatView = () => {
   const navigate = useNavigate();
   const { sessionId } = useParams();
+  const { openSidebar } = useOutletContext<{ openSidebar: () => void }>();
   const { messages, setMessages, isTyping, sendMessage } = useChatStream();
   const { mutateAsync: createSession } = useCreateSession();
 
@@ -93,18 +101,26 @@ export const ChatView = () => {
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#0a0a0a]">
+    <div className="flex-1 flex flex-col h-full bg-[#0f1419]">
       {/* Chat Header */}
-      <header className="px-6 py-4 border-b border-[#222222] bg-[#111111] shrink-0">
+      <header className="px-4 py-3 border-b border-[#192435] bg-[#111822] shrink-0">
         <div className="flex items-center gap-3">
+          {/* Hamburger — mobile/tablet only */}
+          <button
+            onClick={openSidebar}
+            className="lg:hidden p-2 rounded-lg hover:bg-[#162030] transition-colors shrink-0"
+            aria-label="Open menu"
+          >
+            <Menu size={20} className="text-[#8a9bb0]" />
+          </button>
           <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#1e3a5f]/20">
-            <MessageSquare size={18} className="text-[#06b6d4]" />
+            <MessageSquare size={18} className="text-[#2d9596]" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-white truncate">
+            <h2 className="text-base font-semibold text-white truncate">
               {currentSessionTitle}
             </h2>
-            <p className="text-xs text-[#71717a]">{messages.length} messages</p>
+            <p className="text-xs text-[#5a7080]">{messages.length} pesan</p>
           </div>
         </div>
       </header>
@@ -115,20 +131,31 @@ export const ChatView = () => {
         {isHistoryLoading ? (
           /* Loading State */
           <div className="flex-1 flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-[#71717a]" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#5a7080]" />
           </div>
         ) : messages.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 h-full">
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-[#1e3a5f]/20">
-              <Sparkles size={28} className="text-[#06b6d4]" />
+              <Sparkles size={28} className="text-[#2d9596]" />
             </div>
-            <h3 className="text-lg font-semibold text-white mb-2">
-              Start a Conversation
+            <h3 className="text-xl font-bold text-white mb-2">
+              Chatbot Akademik ITB
             </h3>
-            <p className="text-sm text-[#71717a] text-center max-w-sm">
-              Ask me anything about ITB academic information, courses,
-              schedules, or campus services.
+            <p className="text-sm text-[#5a7080] text-center max-w-sm mb-6">
+              Asisten akademik berbasis AI. Tanya apa saja seputar informasi akademik ITB.
             </p>
+            <div className="flex flex-wrap gap-2 justify-center max-w-md">
+              {PROMPT_SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  onClick={() => handleSendMessage(suggestion)}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#162030] border border-[#1e2d3d] text-sm text-[#8a9bb0] hover:border-[#2d9596]/40 hover:text-[#2d9596] hover:bg-[#1e3a5f]/10 transition-all duration-200 text-left"
+                >
+                  <ArrowRight size={13} className="shrink-0 opacity-60" />
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           /* Messages List */
@@ -151,17 +178,16 @@ export const ChatView = () => {
       </div>
 
       {/* Input Area */}
-      <div className="p-4 bg-[#111111] border-t border-[#222222] shrink-0">
+      <div className="p-4 bg-[#111822] border-t border-[#192435] shrink-0">
         <div className="max-w-3xl mx-auto">
           <ChatInput
             key={sessionId ?? "new"}
             onSend={handleSendMessage}
             isLoading={isTyping}
-            placeholder="Ask me about ITB academic information..."
+            placeholder="Tanyakan seputar informasi akademik ITB..."
           />
-          <p className="text-xs text-[#71717a] text-center mt-3">
-            ITB Academic Chatbot may produce inaccurate information. Verify
-            important details.
+          <p className="text-xs text-[#5a7080] text-center mt-3">
+            Chatbot Akademik ITB mungkin menghasilkan informasi yang tidak akurat. Verifikasi hal penting sebelum mengambil keputusan.
           </p>
         </div>
       </div>

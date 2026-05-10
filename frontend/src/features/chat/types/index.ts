@@ -64,4 +64,6 @@ export interface SidebarProps {
   currentSessionId?: string;
   onNewChat: () => void;
   onSelectSession: (sessionId: string) => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }

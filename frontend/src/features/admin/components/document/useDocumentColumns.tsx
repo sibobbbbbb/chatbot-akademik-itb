@@ -22,7 +22,7 @@ export const useDocumentColumns = ({
       {
         id: "document",
         accessorFn: (row) => `${row.name} ${row.filename}`,
-        header: "Document",
+        header: "Dokumen",
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-500/20 text-blue-300 rounded-lg shrink-0">
@@ -32,7 +32,7 @@ export const useDocumentColumns = ({
               <p className="font-medium text-white truncate">
                 {row.original.name}
               </p>
-              <p className="text-xs text-[#71717a] truncate">
+              <p className="text-xs text-[#5a7080] truncate">
                 {row.original.filename}
               </p>
             </div>
@@ -43,9 +43,9 @@ export const useDocumentColumns = ({
       {
         id: "version",
         accessorFn: (row) => row.version,
-        header: "Version",
+        header: "Versi",
         cell: ({ row }) => (
-          <span className="inline-flex px-2 py-1 rounded-md bg-[#1a1a1a] border border-[#333333] text-[#a1a1aa] text-xs font-medium">
+          <span className="inline-flex px-2 py-1 rounded-md bg-[#162030] border border-[#1e2d3d] text-[#8a9bb0] text-xs font-medium">
             {row.original.version}
           </span>
         ),
@@ -54,26 +54,26 @@ export const useDocumentColumns = ({
       {
         id: "year",
         accessorFn: (row) => row.year ?? 0,
-        header: "Year",
+        header: "Tahun",
         cell: ({ row }) =>
           row.original.year ? (
-            <span className="text-sm text-[#a1a1aa]">{row.original.year}</span>
+            <span className="text-sm text-[#8a9bb0]">{row.original.year}</span>
           ) : (
-            <span className="text-[#444444] text-sm">—</span>
+            <span className="text-[#3a4d5e] text-sm">—</span>
           ),
         enableSorting: true,
       },
       {
         id: "category",
         accessorFn: (row) => row.category ?? "",
-        header: "Category",
+        header: "Kategori",
         cell: ({ row }) =>
           row.original.category ? (
-            <span className="text-sm text-[#a1a1aa]">
+            <span className="text-sm text-[#8a9bb0]">
               {row.original.category}
             </span>
           ) : (
-            <span className="text-[#444444] text-sm">—</span>
+            <span className="text-[#3a4d5e] text-sm">—</span>
           ),
         enableSorting: true,
       },
@@ -86,7 +86,7 @@ export const useDocumentColumns = ({
       },
       {
         id: "actions",
-        header: () => <span className="block text-right">Actions</span>,
+        header: () => <span className="block text-right">Aksi</span>,
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex justify-end">

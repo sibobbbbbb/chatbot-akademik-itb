@@ -3,7 +3,7 @@
 
 /* ── Dark theme base ─────────────────────────────────────────── */
 html, body {
-  background-color: #0a0a0a;
+  background-color: #0f1419;
   color: #ffffff;
 }
 
@@ -38,7 +38,7 @@ html, body {
 
 /* Cyan focus ring */
 :focus-visible {
-  outline: 2px solid #06b6d4;
+  outline: 2px solid #2d9596;
   outline-offset: 2px;
 }
 
@@ -48,7 +48,7 @@ button, a, input, textarea {
 
 /* Cyan selection */
 ::selection {
-  background-color: rgba(6, 182, 212, 0.25);
+  background-color: rgba(45, 149, 150, 0.25);
 }
 
 /* Login page — animated gradient orbs (CSS only) */
@@ -66,3 +66,26 @@ button, a, input, textarea {
 .login-orb-1 { animation: orb-drift 9s  ease-in-out infinite; }
 .login-orb-2 { animation: orb-drift 12s ease-in-out infinite reverse 1s; }
 .login-orb-3 { animation: orb-drift 15s ease-in-out infinite 3s; }
+
+/* Login page — dot grid background (navy-tinted, institutional) */
+.bg-dot-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgba(168,200,216,0.06) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Login page — warm gold gradient headline (university tone) */
+.login-gradient-text {
+  background: linear-gradient(135deg, #c9a84c 0%, #e8d098 60%, #c9a84c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Login page — floating preview card animation */
+@keyframes float-card {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-14px); }
+}
+.login-float {
+  animation: float-card 6s ease-in-out infinite;
+}

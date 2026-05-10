@@ -7,8 +7,8 @@ export const SidebarFooter = () => {
   const { data: user } = useAuthUser();
 
   return (
-    <div className="p-3 border-t border-[#222222]">
-      <div className="flex items-center gap-3 p-2 rounded-xl bg-[#1a1a1a] border border-[#333333]">
+    <div className="p-3 border-t border-[#192435]">
+      <div className="flex items-center gap-3 p-2 rounded-xl bg-[#162030] border border-[#1e2d3d]">
         <div
           className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
           style={{ backgroundColor: `${APP_COLORS.ITB_GOLD}20` }}
@@ -17,9 +17,9 @@ export const SidebarFooter = () => {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-white truncate">
-            {user?.full_name || 'Loading...'}
+            {user?.full_name || 'Memuat...'}
           </p>
-          <p className="text-xs text-[#71717a] truncate">
+          <p className="text-xs text-[#5a7080] truncate">
             {user?.identity_number} •{' '}
             <span className="capitalize">{user?.role}</span>
           </p>

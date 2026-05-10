@@ -22,7 +22,7 @@ export const RoleBadge = ({ isAdmin, isSuperAdmin }: RoleBadgeProps) => {
   }
   return (
     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-500/20 text-zinc-400 border border-zinc-500/40 text-xs font-semibold">
-      Regular User
+      Pengguna Biasa
     </span>
   );
 };

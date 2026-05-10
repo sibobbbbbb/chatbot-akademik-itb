@@ -24,13 +24,13 @@ export const AdminMobileCard = ({
   const isSelf = currentUserIdentity === user.identity_number;
 
   return (
-    <div className="bg-[#111111] rounded-2xl border border-[#222222] p-4 flex flex-col gap-3">
+    <div className="bg-[#111822] rounded-2xl border border-[#192435] p-4 flex flex-col gap-3">
       {/* Header: avatar + name + role badge */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div
             className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 ${
-              user.is_admin ? "bg-[#1e3a5f]" : "bg-[#333333]"
+              user.is_admin ? "bg-[#1e3a5f]" : "bg-[#1e2d3d]"
             }`}
           >
             {user.full_name?.charAt(0) || "U"}
@@ -39,7 +39,7 @@ export const AdminMobileCard = ({
             <p className="font-semibold text-white truncate text-sm">
               {user.full_name}
             </p>
-            <p className="text-xs text-[#71717a] truncate">
+            <p className="text-xs text-[#5a7080] truncate">
               {user.identity_number} • {user.email}
             </p>
           </div>
@@ -49,12 +49,12 @@ export const AdminMobileCard = ({
 
       {/* Footer: system role + action */}
       <div className="flex items-center justify-between">
-        <span className="text-xs text-[#71717a] capitalize bg-[#1a1a1a] border border-[#333333] px-2 py-1 rounded-md">
+        <span className="text-xs text-[#5a7080] capitalize bg-[#162030] border border-[#1e2d3d] px-2 py-1 rounded-md">
           {user.role?.toLowerCase() || "student"}
         </span>
 
         {isSelf || user.is_super_admin ? (
-          <span className="text-xs text-[#71717a] italic">Protected</span>
+          <span className="text-xs text-[#5a7080] italic">Tidak dapat diubah</span>
         ) : (
           <button
             onClick={() =>
@@ -69,11 +69,11 @@ export const AdminMobileCard = ({
           >
             {user.is_admin ? (
               <>
-                <UserX size={13} /> Demote
+                <UserX size={13} /> Turunkan
               </>
             ) : (
               <>
-                <UserCheck size={13} /> Promote
+                <UserCheck size={13} /> Jadikan Admin
               </>
             )}
           </button>

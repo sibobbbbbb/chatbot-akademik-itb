@@ -18,11 +18,11 @@ export const AdminMenuItem = ({
                   ${
                     isActive
                       ? "bg-[#1e3a5f]/25 border border-[#1e3a5f]/40 font-medium"
-                      : "text-[#a1a1aa] hover:bg-[#1a1a1a] border border-transparent"
+                      : "text-[#8a9bb0] hover:bg-[#162030] border border-transparent"
                   }`}
     >
-      <div className={isActive ? "text-[#06b6d4]" : "text-[#71717a]"}>{icon}</div>
-      <p className={`text-sm truncate ${isActive ? "text-[#06b6d4]" : ""}`}>{label}</p>
+      <div className={isActive ? "text-[#2d9596]" : "text-[#5a7080]"}>{icon}</div>
+      <p className={`text-sm truncate ${isActive ? "text-[#2d9596]" : ""}`}>{label}</p>
     </Link>
   );
 };

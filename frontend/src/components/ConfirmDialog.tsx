@@ -28,7 +28,7 @@ const VARIANT_STYLES = {
   },
   info: {
     bg: "bg-[#1e3a5f]/30",
-    icon: "text-[#06b6d4]",
+    icon: "text-[#2d9596]",
     btn: "bg-[#1e3a5f] hover:bg-[#1e3a5f]/80",
   },
 };
@@ -37,8 +37,8 @@ export const ConfirmDialog = ({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = "Konfirmasi",
+  cancelLabel = "Batal",
   variant = "danger",
   icon,
   isPending = false,
@@ -55,7 +55,7 @@ export const ConfirmDialog = ({
       onClick={onCancel}
     >
       <div
-        className="bg-[#111111] border border-[#333333] rounded-2xl w-full max-w-sm shadow-xl p-6 flex flex-col gap-4"
+        className="bg-[#111822] border border-[#1e2d3d] rounded-2xl w-full max-w-sm shadow-xl p-6 flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Icon */}
@@ -70,7 +70,7 @@ export const ConfirmDialog = ({
         {/* Text */}
         <div className="text-center">
           <p className="font-semibold text-white">{title}</p>
-          <div className="text-sm text-[#a1a1aa] mt-1">{description}</div>
+          <div className="text-sm text-[#8a9bb0] mt-1">{description}</div>
         </div>
 
         {/* Actions */}
@@ -78,7 +78,7 @@ export const ConfirmDialog = ({
           <button
             onClick={onCancel}
             disabled={isPending}
-            className="flex-1 px-4 py-2 rounded-xl bg-[#1a1a1a] border border-[#333333] text-[#a1a1aa] text-sm font-medium hover:bg-[#222222] transition-colors disabled:opacity-50"
+            className="flex-1 px-4 py-2 rounded-xl bg-[#162030] border border-[#1e2d3d] text-[#8a9bb0] text-sm font-medium hover:bg-[#192435] transition-colors disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -88,7 +88,7 @@ export const ConfirmDialog = ({
             className={`flex-1 px-4 py-2 rounded-xl text-white text-sm font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${styles.btn}`}
           >
             {isPending && <Loader2 size={15} className="animate-spin" />}
-            {isPending ? "Please wait..." : confirmLabel}
+            {isPending ? "Mohon tunggu..." : confirmLabel}
           </button>
         </div>
       </div>

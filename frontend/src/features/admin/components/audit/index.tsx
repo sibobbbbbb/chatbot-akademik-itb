@@ -19,10 +19,10 @@ import { GenericMobileCardList } from "../shared/GenericMobileCardList";
 type StatusFilter = "all" | AuditLogStatus;
 
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "SUCCESS", label: "Success" },
+  { value: "all", label: "Semua" },
+  { value: "SUCCESS", label: "Berhasil" },
   { value: "ERROR", label: "Error" },
-  { value: "WARNING", label: "Warning" },
+  { value: "WARNING", label: "Peringatan" },
   { value: "INFO", label: "Info" },
 ];
 
@@ -65,11 +65,10 @@ export const AuditLogView = () => {
       {/* Page Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-white">
-          Audit Logs (Activity History)
+          Riwayat Aktivitas
         </h1>
-        <p className="text-sm text-[#71717a] mt-1">
-          Monitor all administrative actions, access to critical endpoints, and
-          system errors.
+        <p className="text-sm text-[#5a7080] mt-1">
+          Pantau semua aktivitas admin, akses ke endpoint penting, dan error sistem.
         </p>
       </div>
 
@@ -77,7 +76,7 @@ export const AuditLogView = () => {
       <TableToolbar
         globalFilter={globalFilter}
         onGlobalFilterChange={setGlobalFilter}
-        searchPlaceholder="Search by user, endpoint, or details..."
+        searchPlaceholder="Cari berdasarkan pengguna, endpoint, atau detail..."
         filterValue={statusFilter}
         onFilterChange={setStatusFilter}
         filterOptions={STATUS_FILTER_OPTIONS}
@@ -90,11 +89,11 @@ export const AuditLogView = () => {
         isError={isError}
         hasFilter={hasFilter}
         entityLabel="log"
-        loadingText="Loading activity history..."
-        errorText="Failed to load audit logs."
-        emptyText="No activity history recorded yet."
-        emptyFilterText="No logs match your search or filter."
-        EmptyIcon={<Shield size={36} className="text-[#333333]" />}
+        loadingText="Memuat riwayat aktivitas..."
+        errorText="Gagal memuat riwayat aktivitas."
+        emptyText="Belum ada riwayat aktivitas."
+        emptyFilterText="Tidak ada log yang cocok dengan pencarian."
+        EmptyIcon={<Shield size={36} className="text-[#2a3d50]" />}
         renderCard={(row) => (
           <AuditLogMobileCard key={row.original.id} row={row} />
         )}
@@ -108,11 +107,11 @@ export const AuditLogView = () => {
         isError={isError}
         hasFilter={hasFilter}
         entityLabel="log"
-        loadingText="Loading activity history..."
-        errorText="Failed to load audit logs. Please try again."
-        emptyText="No activity history recorded yet."
-        emptyFilterText="No logs match your search or filter."
-        EmptyIcon={<Shield size={36} className="text-[#333333]" />}
+        loadingText="Memuat riwayat aktivitas..."
+        errorText="Gagal memuat riwayat aktivitas. Silakan coba lagi."
+        emptyText="Belum ada riwayat aktivitas."
+        emptyFilterText="Tidak ada log yang cocok dengan pencarian."
+        EmptyIcon={<Shield size={36} className="text-[#2a3d50]" />}
         colgroup={
           <colgroup>
             <col style={{ width: "16%" }} />

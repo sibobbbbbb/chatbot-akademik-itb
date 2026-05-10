@@ -31,8 +31,8 @@ export const DocumentActionButtons = ({
       <button
         onClick={() => onDelete(doc.id, doc.name)}
         disabled={isDeleting}
-        title="Delete document"
-        className="p-2 text-[#71717a] hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
+        title="Hapus dokumen"
+        className="p-2 text-[#5a7080] hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
       >
         {isDeleting ? (
           <Loader2 size={16} className="animate-spin" />
@@ -41,8 +41,8 @@ export const DocumentActionButtons = ({
         )}
       </button>
       {status === "FAILED" && (
-        <p className="text-[10px] text-[#71717a] text-center leading-tight max-w-[90px]">
-          Indexing failed. Delete and re-upload to retry.
+        <p className="text-[10px] text-[#5a7080] text-center leading-tight max-w-[90px]">
+          Pengindeksan gagal. Hapus dan upload ulang untuk mencoba lagi.
         </p>
       )}
     </div>
