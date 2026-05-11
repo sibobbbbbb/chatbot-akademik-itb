@@ -22,6 +22,97 @@ from app.utils import setup_logging, log_execution_time, clean_text, count_token
 
 logger = setup_logging(__name__)
 
+_DOC_TITLES_CACHE: Optional[Dict[str, str]] = None
+
+# Words that signal the start of contact/address info — stop title extraction here
+_COVER_STOP_WORDS = {"jalan", "jl.", "telepon", "telp", "fax", "email", "www.", "http"}
+
+
+def _extract_pdf_title(file_path: str) -> str:
+    """
+    Auto-extract document title from a PDF file.
+    Priority: PDF metadata Title → cover page text heuristic.
+    Returns empty string if extraction fails or yields nothing useful.
+    """
+    try:
+        with pdfplumber.open(file_path) as pdf:
+            # 1. PDF metadata Title field
+            meta_title = (pdf.metadata or {}).get("Title", "").strip()
+            if meta_title and 5 < len(meta_title) < 200:
+                return meta_title
+
+            # 2. First page text — take first meaningful lines as title
+            if not pdf.pages:
+                return ""
+            text = (pdf.pages[0].extract_text() or "").strip()
+            if not text:
+                return ""
+
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            title_parts: list[str] = []
+            for line in lines[:10]:
+                # Stop at contact/address info
+                if any(sw in line.lower() for sw in _COVER_STOP_WORDS):
+                    break
+                # Skip single characters, page numbers, very long lines
+                if len(line) < 3 or len(line) > 120:
+                    continue
+                # Stop if we've gathered enough (4+ parts or 120+ chars total so far)
+                title_parts.append(line)
+                if len(title_parts) >= 4 or sum(len(p) for p in title_parts) >= 120:
+                    break
+
+            if title_parts:
+                return " ".join(title_parts)
+    except Exception as e:
+        logger.debug(f"PDF title extraction failed for {file_path}: {e}")
+    return ""
+
+
+def _resolve_document_title(source_file: str, file_path: Optional[str] = None) -> str:
+    """
+    Resolve the official document title using three-tier lookup:
+    1. Manual mapping in document_titles.json (highest priority)
+    2. Auto-extracted from PDF cover/metadata (when file_path provided)
+    3. Cleaned-up filename (fallback)
+    """
+    global _DOC_TITLES_CACHE
+    if _DOC_TITLES_CACHE is None:
+        titles_path = Path(__file__).parent.parent.parent / "document_titles.json"
+        _DOC_TITLES_CACHE = {}
+        if titles_path.exists():
+            try:
+                import json as _json
+                raw = _json.loads(titles_path.read_text(encoding="utf-8"))
+                for fname, title in raw.items():
+                    if fname.startswith("_"):
+                        continue
+                    stem = fname.lower()
+                    if stem.endswith(".pdf"):
+                        stem = stem[:-4]
+                    _DOC_TITLES_CACHE[stem] = title
+            except Exception as e:
+                logger.warning(f"Could not load document_titles.json: {e}")
+
+    stem = source_file.lower()
+    if stem.endswith(".pdf"):
+        stem = stem[:-4]
+
+    # 1. Manual mapping
+    manual = _DOC_TITLES_CACHE.get(stem) or _DOC_TITLES_CACHE.get(stem.replace("_", " "))
+    if manual:
+        return manual
+
+    # 2. Auto-extract from PDF
+    if file_path and str(file_path).lower().endswith(".pdf"):
+        auto = _extract_pdf_title(str(file_path))
+        if auto:
+            logger.info(f"Auto-extracted title for '{source_file}': {auto}")
+            return auto
+
+    # 3. Fallback: cleaned filename
+    return source_file
+
 
 class DocumentParser:
     """Parse documents from various formats (PDF, Excel, CSV)."""
@@ -438,6 +529,7 @@ class DataIndexer:
         document_version: str = "",
         year: int = 0,
         category: str = "",
+        file_path: Optional[str] = None,
     ) -> None:
         """
         Index chunks into both ChromaDB and BM25.
@@ -449,7 +541,10 @@ class DataIndexer:
             document_version: Document version string
             year: Document publication year
             category: Document category
+            file_path: Actual path to the file (used for PDF title auto-extraction)
         """
+        doc_title = _resolve_document_title(source_file, file_path=file_path)
+
         try:
             ids, texts, metadatas = [], [], []
 
@@ -460,6 +555,7 @@ class DataIndexer:
 
                 meta = chunk.get("metadata", {})
                 meta["source"] = source_file
+                meta["document_title"] = doc_title
                 meta["chunk_id"] = idx
                 meta["document_id"] = document_id
                 meta["document_version"] = document_version
@@ -565,7 +661,7 @@ def ingest_document(file_path: str, source_name: str, indexer: DataIndexer) -> D
             metadata={"source": source_name, "file_type": file_ext},
         )
 
-        indexer.index_chunks(chunks, source_file=source_name)
+        indexer.index_chunks(chunks, source_file=source_name, file_path=file_path)
 
         return {
             "status": "success",

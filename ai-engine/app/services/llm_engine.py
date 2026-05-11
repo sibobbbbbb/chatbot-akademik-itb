@@ -20,7 +20,7 @@ from transformers import (
 from app.config import (
     MODEL_PATH, DEVICE, LOAD_IN_4BIT, LOAD_IN_8BIT,
     MAX_NEW_TOKENS, TEMPERATURE, TOP_P, TOP_K, REPETITION_PENALTY,
-    SYSTEM_PROMPT, LLM_PROVIDER,
+    get_system_prompt, LLM_PROVIDER,
     OPENROUTER_API_KEY, OPENROUTER_MODEL, OPENROUTER_BASE_URL,
     OPENROUTER_SITE_URL, OPENROUTER_APP_NAME, OPENROUTER_TIMEOUT,
     GOOGLE_API_KEY, GEMINI_MODEL,
@@ -224,7 +224,7 @@ class LLMEngine:
     def _build_openrouter_messages(self, query: str, context: str) -> list:
         """Build OpenRouter chat messages list."""
         return [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": get_system_prompt()},
             {"role": "user", "content": f"Context:\n{context}\n\nUser Query: {query}"},
         ]
 
@@ -233,9 +233,10 @@ class LLMEngine:
         Construct a full prompt string for local or Gemini backends.
         Uses Mistral instruct format for ctransformers GGUF models.
         """
+        system_prompt = get_system_prompt()
         if self.backend == "ctransformers":
-            return f"<s>[INST] {SYSTEM_PROMPT}\n\nContext:\n{context}\n\nUser Query: {query} [/INST]"
-        return f"""{SYSTEM_PROMPT}
+            return f"<s>[INST] {system_prompt}\n\nContext:\n{context}\n\nUser Query: {query} [/INST]"
+        return f"""{system_prompt}
 
 Context:
 {context}

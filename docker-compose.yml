@@ -48,6 +48,9 @@ services:
     ports:
       - "8001:8001"
     volumes:
+      - ./ai-engine/app:/app/app
+      - ./ai-engine/main.py:/app/main.py
+      - ./ai-engine/document_titles.json:/app/document_titles.json
       - ./ai-engine/chroma_db:/app/chroma_db
       - ./ai-engine/indices:/app/indices
       - shared_uploads:/app/uploads
