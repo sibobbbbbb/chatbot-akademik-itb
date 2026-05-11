@@ -6,14 +6,18 @@ import pandas as pd
 from datasets import Dataset
 from dotenv import load_dotenv
 
-# Import Ragas metrics (menggunakan path baru yang tidak deprecated)
 from ragas import evaluate, RunConfig
-from ragas.metrics.collections import (
-    faithfulness,
-    answer_relevancy,
-    context_precision,
-    context_recall,
-)
+
+# Import Ragas metrics — tetap gunakan ragas.metrics agar evaluate() bisa inject LLM
+import warnings
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", DeprecationWarning)
+    from ragas.metrics import (
+        Faithfulness,
+        AnswerRelevancy,
+        ContextPrecision,
+        ContextRecall,
+    )
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 
@@ -85,7 +89,7 @@ def main():
 
             answers.append(data.get("response", ""))
 
-            # Contexts harus berupa list of strings
+            # Kirim semua konteks ke RAGAS (jawaban di-generate dari konteks yang sama)
             ctxs = data.get("contexts", [])
             if not isinstance(ctxs, list):
                 ctxs = [str(ctxs)]
@@ -97,11 +101,14 @@ def main():
             contexts.append([])
 
     # 3. Siapkan HuggingFace Dataset
+    # Catatan: RAGAS v0.2+ menggunakan 'reference' sebagai pengganti 'ground_truth'
+    # Kedua field disertakan untuk kompatibilitas dengan berbagai versi
     dataset = Dataset.from_dict({
         "question": questions,
         "answer": answers,
         "contexts": contexts,
         "ground_truth": ground_truths,
+        "reference": ground_truths,
     })
 
     # 4. Inisialisasi Evaluator (Juri LLM)
@@ -115,15 +122,15 @@ def main():
         )
     else:
         # Gunakan Abacus AI / OpenRouter (format API kompatibel OpenAI)
-        # model_kwargs n=1 memastikan hanya 1 response yang diminta per request
-        # (menghindari error "n > 1 not supported" dari Abacus AI)
         evaluator_llm = ChatOpenAI(
             openai_api_key=OPENROUTER_API_KEY,
             openai_api_base=OPENROUTER_BASE_URL,
             model_name=OPENROUTER_MODEL,
             temperature=0.0,
-            model_kwargs={"n": 1},
         )
+        # Patch: paksa n=1 agar tidak error 'n > 1 not supported' di Abacus AI
+        # RAGAS secara internal meminta n=3, tapi Abacus AI hanya mendukung n=1
+        evaluator_llm.n = 1
 
     # 5. Inisialisasi Embedding Model untuk metrik Answer Relevancy
     # Menggunakan model multilingual yang sama dengan sistem RAG utama
@@ -138,16 +145,18 @@ def main():
         return
 
     # 6. Jalankan Evaluasi Ragas
+    # AnswerRelevancy: embeddings di-inject langsung, strictness=1 agar tidak request n>1
+    # (Abacus AI hanya support n=1 per request; default strictness=3 memicu error 400)
     metrics = [
-        faithfulness,
-        answer_relevancy,
-        context_precision,
-        context_recall,
+        Faithfulness(),
+        AnswerRelevancy(embeddings=evaluator_embeddings, strictness=1),
+        ContextPrecision(),
+        ContextRecall(),
     ]
 
-    # max_workers=10: 10 request berjalan paralel (aman untuk akun berbayar)
-    # timeout=120: beri waktu cukup untuk model besar seperti GPT-5.4
-    run_config = RunConfig(max_workers=10, timeout=120)
+    # max_workers=4: lebih sedikit request paralel agar tidak ada race condition timeout
+    # timeout=180: beri waktu lebih untuk konteks panjang dan structured output parsing
+    run_config = RunConfig(max_workers=4, timeout=180)
 
     logger.info("Memulai Evaluasi Ragas...")
     result = evaluate(

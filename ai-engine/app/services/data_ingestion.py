@@ -32,20 +32,36 @@ class DocumentParser:
         words = page.extract_words()
         if not words:
             return str(physical_num)
-        
+
         words.sort(key=lambda w: w['bottom'], reverse=True)
         bottom_y = words[0]['bottom']
         bottom_words = [w for w in words if abs(bottom_y - w['bottom']) < 5]
         bottom_words.sort(key=lambda w: w['x0'])
-        
+
         if bottom_words:
             last_word = bottom_words[-1]['text']
             match = re.search(r'\b(\d+)\b', last_word)
             if match:
-                return match.group(1)
+                num = int(match.group(1))
+                # Reject years (2000+), NIPs (very long), or zero — only accept real page nums
+                if 1 <= num <= 999:
+                    return match.group(1)
         return str(physical_num)
 
     @staticmethod
+    @staticmethod
+    def _normalize_ocr_numbers(text: str) -> str:
+        """Fix OCR misreads in parenthesized article numbers, e.g. (lO) → (10)."""
+        def fix_num(m):
+            inner = m.group(1)
+            fixed = inner.replace('l', '1').replace('I', '1').replace('O', '0')
+            try:
+                int(fixed)
+                return f'({fixed})'
+            except ValueError:
+                return m.group(0)
+        return re.sub(r'\(([lI\d][lIO\d]+)\)', fix_num, text)
+
     def parse_pdf(file_path: str) -> str:
         """
         Extract text from PDF files using pdfplumber (preserves table structure).
@@ -64,7 +80,7 @@ class DocumentParser:
                     text += f"\n--- Page {logical_page} ---\n"
                     page_text = page.extract_text()
                     if page_text:
-                        text += page_text + "\n"
+                        text += DocumentParser._normalize_ocr_numbers(page_text) + "\n"
             logger.info(f"Successfully parsed PDF: {file_path}")
             return text
         except Exception as e:
@@ -127,7 +143,29 @@ class StructureAwareChunker:
         self.chunk_size = chunk_size
         self.overlap = overlap
         # Regex patterns for Indonesian legal/academic documents
-        self.bab_pattern = re.compile(r"^(?i:Bab\s+[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Ringkasan\s+.*|Prakata)|^[IVXLCDM]+\.\s+[A-Z].*|^[IVXLCDM]+\.\d+\s+[A-Z].*")
+        # bab_pattern: match explicit keywords OR multi-char Roman-numeral section heads.
+        # Requires {2,} for Roman-numeral-only headers to avoid matching single OCR letters
+        # like "D.", "C.", "L." that appear in bullet lists.
+        self.bab_pattern = re.compile(
+            r"^(?i:Bab\s*[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Lampiran\s+[IVXLCDM\d]+"
+            r"|Ringkasan\s+.*|Prakata)"
+            r"|^[IVXLCDM]{2,}\.\s+[A-Z].*"
+            r"|^[IVXLCDM]+\.\d+\s+[A-Z].*"
+            r"|^\d+\.\d+\s+[A-Z].*"   # "2.2 Perencanaan..." (numbered subsections)
+            r"|^\d+\.\s+[A-Z].*"       # "1. SEMESTER I..." (numbered main sections)
+        )
+        # force_bab_pattern: subset of bab_pattern used to trigger forced chunk splits.
+        # Intentionally excludes `^\d+\.\s+[A-Z].*` (single-level numbered items like
+        # "3. Lulus dengan Pujian...") because those are plain list items in many docs
+        # (e.g. P3M), not real section boundaries. Only multi-level numbers (2.2, V.4)
+        # and explicit Bab/Bagian/Lampiran keywords are strong enough to force a split.
+        self.force_bab_pattern = re.compile(
+            r"^(?i:Bab\s*[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Lampiran\s+[IVXLCDM\d]+"
+            r"|Ringkasan\s+.*|Prakata)"
+            r"|^[IVXLCDM]{2,}\.\s+[A-Z].*"
+            r"|^[IVXLCDM]+\.\d+\s+[A-Z].*"
+            r"|^\d+\.\d+\s+[A-Z].*"
+        )
         self.pasal_pattern = re.compile(r"(?i)^(Pasal\s+\d+)")
         self.ayat_pattern = re.compile(r"(?i)^(Ayat\s+\d+|\(\d+\))")
         self.page_pattern = re.compile(r"(?i)^---\s*Page\s+(\d+)\s*---")
@@ -137,10 +175,19 @@ class StructureAwareChunker:
         text = clean_text(text)
         lines = text.split("\n")
 
+        # Build a clean document name from the source filename so it appears in
+        # every chunk header — this lets BM25 match document-level terms (e.g.
+        # "Program Magister") even when they don't appear in the chunk body.
+        raw_source = metadata.get("source", "")
+        source_name = Path(raw_source).stem if raw_source else ""
+        source_name = source_name.replace("_", " ").strip()
+        # Remove trailing copy-number suffix like " (2)"
+        source_name = re.sub(r"\s*\(\d+\)\s*$", "", source_name).strip()
+
         chunks: List[Dict] = []
         current_chunk_lines: List[str] = []
         current_tokens = 0
-        
+
         current_bab = ""
         current_pasal = ""
         current_ayat = ""
@@ -158,25 +205,39 @@ class StructureAwareChunker:
             page_match = self.page_pattern.match(line)
             if page_match:
                 current_page = f"Halaman {page_match.group(1)}"
-            elif not is_toc and self.bab_pattern.match(line):
-                current_bab = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
+            elif not is_toc and self.force_bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
+                _bab_line = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
+                _bab_line = re.sub(r"(?i)^(Bab)([IVXLCDM])", r"\1 \2", _bab_line)
+                _num_m = re.match(r'^(\d+)\.(\d+)\s+', _bab_line) or re.match(r'^(\d+)\.\s+', _bab_line)
+                current_bab = f"Bagian {_num_m.group(0).strip().rstrip()}" if _num_m else _bab_line
+                if _num_m:
+                    current_bab = "Bagian " + re.match(r'^([\d.]+)', _bab_line).group(1).rstrip('.')
                 current_pasal = ""
                 current_ayat = ""
             elif not is_toc and self.pasal_pattern.match(line):
                 current_pasal = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
                 current_ayat = ""
             elif not is_toc and self.ayat_pattern.match(line):
-                # Format (1) as Ayat (1)
-                clean_ayat = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
-                if clean_ayat.startswith("(") and clean_ayat.endswith(")"):
-                    current_ayat = f"Ayat {clean_ayat}"
+                # Extract only the ayat number, not the full sentence.
+                # PDF text may have "(6)Teks" (no space) so regex is more reliable than split.
+                m = re.match(r'^(\(\d+\))', line)
+                if m:
+                    current_ayat = f"Ayat {m.group(1)}"
+                elif re.match(r'^Ayat\s+\d+', line, re.IGNORECASE):
+                    current_ayat = " ".join(line.split()[:2])
                 else:
-                    current_ayat = clean_ayat
+                    current_ayat = line
 
             line_tokens = count_tokens(line)
 
         current_chunk_data = []
         current_tokens = 0
+        # Reset structural state so the first loop's end-of-document state does not
+        # contaminate the start of the second (chunking) pass.
+        current_bab = ""
+        current_pasal = ""
+        current_ayat = ""
+        current_page = ""
 
         for line in lines:
             line = line.strip()
@@ -188,27 +249,43 @@ class StructureAwareChunker:
                 continue
 
             # Track structure updates
+            force_ayat_split = False
+            force_bab_split = False
             if self.page_pattern.match(line):
                 page_match = self.page_pattern.match(line)
                 current_page = f"Halaman {page_match.group(1)}"
             else:
-                if self.bab_pattern.match(line):
-                    current_bab = line
+                if self.force_bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
+                    _bab_line = re.sub(r"(?i)^(Bab)([IVXLCDM])", r"\1 \2", line)
+                    _num_m = re.match(r'^([\d.]+)', _bab_line) if re.match(r'^\d+\.', _bab_line) else None
+                    new_bab = ("Bagian " + _num_m.group(1).rstrip('.')) if _num_m else _bab_line
+                    # Split at section boundary so each section gets its own chunk
+                    # with the correct bab metadata (only when a previous bab exists).
+                    if new_bab != current_bab and current_bab and current_chunk_data:
+                        force_bab_split = True
+                    current_bab = new_bab
                     current_pasal = None
                     current_ayat = None
                 elif self.pasal_pattern.match(line):
                     current_pasal = line
                     current_ayat = None
                 elif self.ayat_pattern.match(line):
-                    clean_ayat = line.split(" ")[0] if line.startswith("(") else line
-                    if clean_ayat.startswith("(") and clean_ayat.endswith(")"):
-                        current_ayat = f"Ayat {clean_ayat}"
+                    m = re.match(r'^(\(\d+\))', line)
+                    if m:
+                        new_ayat = f"Ayat {m.group(1)}"
+                    elif re.match(r'^Ayat\s+\d+', line, re.IGNORECASE):
+                        new_ayat = " ".join(line.split()[:2])
                     else:
-                        current_ayat = clean_ayat
+                        new_ayat = line
+                    # Force a clean split at each numbered ayat boundary so the
+                    # new chunk starts exactly at this ayat (prevents metadata mismatch).
+                    if new_ayat != current_ayat and current_chunk_data:
+                        force_ayat_split = True
+                    current_ayat = new_ayat
 
             line_tokens = count_tokens(line)
 
-            if current_tokens + line_tokens > self.chunk_size and current_chunk_data:
+            if (current_tokens + line_tokens > self.chunk_size or force_ayat_split or force_bab_split) and current_chunk_data:
                 # Build the chunk text
                 chunk_text = "\n".join(d[0] for d in current_chunk_data)
                 
@@ -218,6 +295,7 @@ class StructureAwareChunker:
                 
                 # Prepend structural context so LLM reads it
                 structural_header = []
+                if source_name: structural_header.append(source_name)
                 if chunk_bab: structural_header.append(chunk_bab)
                 if chunk_pasal: structural_header.append(chunk_pasal)
                 if chunk_ayat: structural_header.append(chunk_ayat)
@@ -227,12 +305,13 @@ class StructureAwareChunker:
                     header_str = " - ".join(structural_header)
                     chunk_text = f"[Struktur Dokumen: {header_str}]\n{chunk_text}"
 
-                # Update metadata
+                # Update metadata — always set ALL structural fields so upsert
+                # fully overwrites any stale values from a previous indexing run.
                 chunk_meta = metadata.copy()
-                if chunk_bab: chunk_meta["bab"] = chunk_bab
-                if chunk_pasal: chunk_meta["pasal"] = chunk_pasal
-                if chunk_ayat: chunk_meta["ayat"] = chunk_ayat
-                if chunk_page: chunk_meta["page"] = chunk_page
+                chunk_meta["bab"] = chunk_bab or ""
+                chunk_meta["pasal"] = chunk_pasal or ""
+                chunk_meta["ayat"] = chunk_ayat or ""
+                chunk_meta["page"] = chunk_page or ""
 
                 chunks.append({
                     "text": chunk_text,
@@ -240,13 +319,13 @@ class StructureAwareChunker:
                     "metadata": chunk_meta,
                 })
 
-                # Overlap: keep the last few lines
-                overlap_count = self.overlap // 20
-                if len(current_chunk_data) > 1:
-                    current_chunk_data = current_chunk_data[-overlap_count:] if overlap_count > 0 else []
-                else:
+                # Section/ayat boundary: start fresh; token overflow: keep overlap.
+                if force_ayat_split or force_bab_split:
                     current_chunk_data = []
-                
+                else:
+                    overlap_count = self.overlap // 20
+                    current_chunk_data = current_chunk_data[-overlap_count:] if overlap_count > 0 and len(current_chunk_data) > 1 else []
+
                 current_chunk_data.append((line, current_bab, current_pasal, current_ayat, current_page, line_tokens))
                 current_tokens = sum(d[5] for d in current_chunk_data)
             else:
@@ -255,11 +334,12 @@ class StructureAwareChunker:
 
         if current_chunk_data:
             chunk_text = "\n".join(d[0] for d in current_chunk_data)
-            
+
             start_state = current_chunk_data[0]
             chunk_bab, chunk_pasal, chunk_ayat, chunk_page = start_state[1:5]
-            
+
             structural_header = []
+            if source_name: structural_header.append(source_name)
             if chunk_bab: structural_header.append(chunk_bab)
             if chunk_pasal: structural_header.append(chunk_pasal)
             if chunk_ayat: structural_header.append(chunk_ayat)
@@ -270,10 +350,10 @@ class StructureAwareChunker:
                 chunk_text = f"[Struktur Dokumen: {header_str}]\n{chunk_text}"
 
             chunk_meta = metadata.copy()
-            if chunk_bab: chunk_meta["bab"] = chunk_bab
-            if chunk_pasal: chunk_meta["pasal"] = chunk_pasal
-            if chunk_ayat: chunk_meta["ayat"] = chunk_ayat
-            if chunk_page: chunk_meta["page"] = chunk_page
+            chunk_meta["bab"] = chunk_bab or ""
+            chunk_meta["pasal"] = chunk_pasal or ""
+            chunk_meta["ayat"] = chunk_ayat or ""
+            chunk_meta["page"] = chunk_page or ""
 
             chunks.append({
                 "text": chunk_text,
@@ -391,7 +471,7 @@ class DataIndexer:
                 self.bm25_corpus.append(chunk["text"])
                 self.bm25_metadata.append(meta)
 
-            self.collection.add(ids=ids, documents=texts, metadatas=metadatas)
+            self.collection.upsert(ids=ids, documents=texts, metadatas=metadatas)
 
             if self.bm25_corpus:
                 tokenized_corpus = [doc.lower().split() for doc in self.bm25_corpus]

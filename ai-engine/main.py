@@ -14,6 +14,8 @@ warnings.filterwarnings("ignore", category=UserWarning, module="huggingface_hub"
 import logging
 import asyncio
 import json
+import math
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
@@ -126,6 +128,148 @@ retriever: Any = None
 reranker: Any = None
 llm_engine: Any = None
 
+
+# ── Citation helpers ─────────────────────────────────────────────────────────
+
+_STRUCT_HEADER_RE = re.compile(r'\[Struktur Dokumen: ([^\]]+)\]')
+_PASAL_RE = re.compile(r'^Pasal\s+\d+$', re.IGNORECASE)
+_HALAMAN_RE = re.compile(r'^Halaman\s+(\d+)$', re.IGNORECASE)
+_AYAT_NUM_RE = re.compile(r'^\((\d+)\)')
+_BAB_KEYWORD_RE = re.compile(r'^(BAB|LAMPIRAN|BAGIAN|Bab|Lampiran|Bagian)\s+', re.IGNORECASE)
+_TEXT_AYAT_RE = re.compile(r'\((\d+)\)')
+
+
+def _find_last_ayat_in_text(text: str) -> str:
+    """Return the last (N) ayat marker that appears at LINE START in the chunk body."""
+    body = _STRUCT_HEADER_RE.sub('', text, count=1)
+    last_num = None
+    for line in body.splitlines():
+        line = line.strip()
+        m = re.match(r'^\((\d+)\)', line)
+        if m:
+            last_num = m.group(1)
+    return f"Ayat ({last_num})" if last_num else ''
+
+
+def _parse_struct_from_text(text: str) -> dict:
+    """
+    Parse the [Struktur Dokumen: ...] prefix embedded in a chunk to recover
+    structural labels even when ChromaDB metadata values are garbage.
+    """
+    result: dict = {}
+    m = _STRUCT_HEADER_RE.search(text)
+    if not m:
+        return result
+    for part in (p.strip() for p in m.group(1).split(' - ')):
+        if not part:
+            continue
+        # Page: "Halaman N" where N is a valid page number
+        hm = _HALAMAN_RE.match(part)
+        if hm and int(hm.group(1)) <= 999:
+            result.setdefault('page', part)
+            continue
+        # Pasal: "Pasal N"
+        if _PASAL_RE.match(part):
+            result.setdefault('pasal', part)
+            continue
+        # Ayat: starts with (N) — extract only the number, not the full sentence
+        am = _AYAT_NUM_RE.match(part)
+        if am:
+            result.setdefault('ayat', f"Ayat ({am.group(1)})")
+            continue
+        # Bab: short header that starts with a known keyword
+        if len(part) <= 60 and _BAB_KEYWORD_RE.match(part):
+            result.setdefault('bab', part)
+    return result
+
+
+def _build_citation_name(doc: dict) -> str:
+    """
+    Build a clean source citation display name from document metadata,
+    with validation and fallback parsing from the embedded [Struktur Dokumen: ...] text.
+    """
+    meta = doc.get('metadata', {})
+    src = doc.get("document_name") or meta.get('source', 'Unknown')
+    if src.lower().endswith('.pdf'):
+        src = src[:-4]
+    src = src.replace('_', ' ')
+
+    fallback = _parse_struct_from_text(doc.get('text', ''))
+
+    def _pick(field: str, raw_value: str) -> str:
+        """Return raw_value if valid for field, else fallback, else empty string."""
+        if field == 'bab':
+            ok = bool(raw_value and len(raw_value) <= 60 and _BAB_KEYWORD_RE.match(raw_value))
+            return raw_value if ok else fallback.get('bab', '')
+        if field == 'pasal':
+            ok = bool(raw_value and _PASAL_RE.match(raw_value))
+            return raw_value if ok else fallback.get('pasal', '')
+        if field == 'ayat':
+            # Find the last (N) marker in the chunk text body — may be higher than the
+            # chunk-start ayat stored in metadata (chunk can span multiple ayats).
+            text_last = _find_last_ayat_in_text(doc.get('text', ''))
+            if text_last:
+                meta_num = int(re.search(r'\d+', raw_value).group()) if raw_value and re.search(r'\d+', raw_value) else 0
+                text_num = int(re.search(r'\d+', text_last).group())
+                if text_num > meta_num:
+                    return text_last
+            ok = bool(raw_value and len(raw_value) <= 15)
+            return raw_value if ok else fallback.get('ayat', '')
+        if field == 'page':
+            if raw_value:
+                nm = re.search(r'\d+', raw_value)
+                ok = bool(nm and int(nm.group()) <= 999)
+                return raw_value if ok else fallback.get('page', '')
+            return fallback.get('page', '')
+        return ''
+
+    structs = []
+    for field in ('bab', 'pasal', 'ayat', 'page'):
+        val = _pick(field, meta.get(field, ''))
+        if val:
+            structs.append(val)
+
+    if structs:
+        src = f"{src} ({', '.join(structs)})"
+    return src
+
+
+def _build_sources_payload(
+    reranked_docs: list,
+    retriever: Any,
+) -> list:
+    """Build the sources payload (top-1 chunk) for both streaming and sync endpoints."""
+    sources_payload = []
+    for doc in reranked_docs[:1]:
+        meta = doc.get('metadata', {})
+        citation = _build_citation_name(doc)
+
+        prev_snippet, next_snippet = "", ""
+        chunk_index = doc.get("chunk_index")
+        original_source = meta.get('source', '')
+        if chunk_index is not None and original_source:
+            prev_snippet, next_snippet = retriever.get_surrounding_context(original_source, chunk_index)
+
+        rerank_score = doc.get("rerank_score")
+        if rerank_score is not None:
+            sim_score = 1 / (1 + math.exp(-rerank_score))
+        else:
+            sim_score = float(doc.get("rrf_score", 0.0))
+
+        sources_payload.append({
+            "document_id":      doc.get("document_id", ""),
+            "document_name":    citation,
+            "document_version": doc.get("document_version") or None,
+            "chunk_index":      chunk_index,
+            "snippet":          doc.get("text", ""),
+            "previous_snippet": prev_snippet if prev_snippet else None,
+            "next_snippet":     next_snippet if next_snippet else None,
+            "similarity_score": sim_score,
+        })
+    return sources_payload
+
+
+# ── Pydantic models ───────────────────────────────────────────────────────────
 
 # Pydantic models
 class ChatRequest(BaseModel):
@@ -536,51 +680,8 @@ async def chat_stream(request: ChatRequest):
                 f"[{clean_filename(doc['metadata'].get('source', 'Unknown'))}]\n{doc['text']}"
                 for doc in reranked_docs
             ])
-            
-            # Build rich sources payload — only top-1 chunk to keep DB writes minimal
-            sources_payload: List[Dict] = []
-            for doc in reranked_docs[:1]:
-                meta = doc.get('metadata', {})
-                src = doc.get("document_name") or meta.get('source', 'Unknown')
-                
-                # Clean filename for cleaner citations
-                if src.lower().endswith('.pdf'): src = src[:-4]
-                src = src.replace('_', ' ')
-                
-                structs = []
-                if 'bab' in meta: structs.append(meta['bab'])
-                if 'pasal' in meta: structs.append(meta['pasal'])
-                if 'ayat' in meta: structs.append(meta['ayat'])
-                if 'page' in meta: structs.append(meta['page'])
-                if structs:
-                    src = f"{src} ({', '.join(structs)})"
-                
-                # Get surrounding context
-                prev_snippet, next_snippet = "", ""
-                chunk_index = doc.get("chunk_index")
-                original_source = meta.get('source', '')
-                if chunk_index is not None and original_source:
-                    prev_snippet, next_snippet = retriever.get_surrounding_context(original_source, chunk_index)
 
-                import math
-                rerank_score = doc.get("rerank_score")
-                if rerank_score is not None:
-                    # Rerank score is a logit from CrossEncoder, apply sigmoid to convert to probability
-                    sim_score = 1 / (1 + math.exp(-rerank_score))
-                else:
-                    sim_score = float(doc.get("rrf_score", 0.0))
-
-                # Masukkan nama yang sudah rapi ke dalam payload integrasi
-                sources_payload.append({
-                    "document_id":      doc.get("document_id", ""),
-                    "document_name":    src,
-                    "document_version": doc.get("document_version") or None,
-                    "chunk_index":      chunk_index,
-                    "snippet":          doc.get("text", ""),
-                    "previous_snippet": prev_snippet if prev_snippet else None,
-                    "next_snippet":     next_snippet if next_snippet else None,
-                    "similarity_score": sim_score,
-                })
+            sources_payload = _build_sources_payload(reranked_docs, retriever)
                     
             yield "data: " + json.dumps({
                 "type": "sources",
@@ -733,50 +834,8 @@ This test server is ready for frontend integration testing!
             )
         except Exception as trace_err:
             logger.error(f"Error saving trace: {str(trace_err)}")
-        
-        # Only top-1 chunk to keep DB writes minimal
-        sources_payload: List[Dict] = []
-        for doc in reranked_docs[:1]:
-            meta = doc.get('metadata', {})
-            src = doc.get("document_name") or meta.get('source', 'Unknown')
-            
-            # Clean filename for cleaner citations
-            if src.lower().endswith('.pdf'): src = src[:-4]
-            src = src.replace('_', ' ')
-            
-            structs = []
-            if 'bab' in meta: structs.append(meta['bab'])
-            if 'pasal' in meta: structs.append(meta['pasal'])
-            if 'ayat' in meta: structs.append(meta['ayat'])
-            if 'page' in meta: structs.append(meta['page'])
-            if structs:
-                src = f"{src} ({', '.join(structs)})"
 
-            # Get surrounding context for provenance UI
-            prev_snippet, next_snippet = "", ""
-            chunk_index = doc.get("chunk_index")
-            original_source = meta.get('source', '')
-            if chunk_index is not None and original_source:
-                prev_snippet, next_snippet = retriever.get_surrounding_context(original_source, chunk_index)
-
-            import math
-            rerank_score = doc.get("rerank_score")
-            if rerank_score is not None:
-                sim_score = 1 / (1 + math.exp(-rerank_score))
-            else:
-                sim_score = float(doc.get("rrf_score", 0.0))
-
-            sources_payload.append({
-                "document_id":      doc.get("document_id", ""),
-                "document_name":    src,
-                "document_version": doc.get("document_version") or None,
-                "chunk_index":      chunk_index,
-                "snippet":          doc.get("text", ""),
-                "previous_snippet": prev_snippet if prev_snippet else None,
-                "next_snippet":     next_snippet if next_snippet else None,
-                "similarity_score": sim_score,
-            })
-            
+        sources_payload = _build_sources_payload(reranked_docs, retriever)
         contexts = [doc['text'] for doc in reranked_docs]
 
         return ChatResponse(

@@ -52,6 +52,7 @@ services:
       - ./ai-engine/indices:/app/indices
       - shared_uploads:/app/uploads
       - ./ai-engine/documents:/app/documents:ro
+      - ./ai-engine/traces:/app/traces
       - ai_engine_hf_cache:/app/.cache/huggingface
 
     env_file:
