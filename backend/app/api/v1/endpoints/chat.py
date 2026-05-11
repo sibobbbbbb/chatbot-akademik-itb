@@ -1,16 +1,17 @@
-import asyncio
 import json
 import logging
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api import deps
 from app.core.config import settings
+from app.core.db import engine
 from app.models.user import User
 from app.schemas.chat import ChatRequest, CreateSessionRequest
 from app import crud
@@ -30,48 +31,51 @@ def _is_not_found_answer(answer: str) -> bool:
 
 
 # ----------------------------------------------------------------
-# Core AI integration
+# Real-passthrough SSE proxy
 # ----------------------------------------------------------------
 
-async def _call_core_ai(prompt: str) -> dict:
+async def _proxy_ai_stream(
+    message: str,
+    state: dict,
+) -> AsyncGenerator[str, None]:
     """
-    Call the AI engine at CORE_AI_URL/api/chat, collect the full streamed
-    response, and return {"answer": str, "sources": list[dict]}.
+    Stream tokens directly from the AI engine to the client.
 
-    The AI engine streams SSE events in this format:
-      data: {"type": "token",  "content": "..."}
+    Collects tokens and sources into *state* so the background task
+    can persist them after the stream is exhausted.
+
+    AI engine SSE format (plain `data:` lines):
+      data: {"type": "sources", "content": [...]}
+      data: {"type": "token",   "content": "..."}
       data: {"type": "done"}
-      data: {"type": "error",  "content": "..."}
+      data: {"type": "error",   "content": "..."}
 
-    NOTE: sources are not yet returned by the AI engine.
-    Update this function when the /api/chat contract is extended with sources.
+    Client SSE format (named events):
+      event: sources  data: [...]
+      event: token    data: "..."
+      event: done     data: {}
     """
-    full_response_parts: list[str] = []
-    raw_sources: list[dict] = []
     ai_url = f"{settings.CORE_AI_URL.rstrip('/')}/api/chat"
-
     try:
         timeout = httpx.Timeout(connect=15.0, read=600.0, write=30.0, pool=30.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
             async with client.stream(
                 "POST",
                 ai_url,
-                json={"query": prompt},
+                json={"query": message},
                 headers={"Accept": "text/event-stream"},
             ) as response:
                 if response.status_code >= 400:
                     detail = await response.aread()
                     msg = detail.decode("utf-8", errors="ignore")
                     logger.error("AI engine error %s: %s", response.status_code, msg)
-                    return {
-                        "answer": "Gagal memproses pertanyaan di AI engine.",
-                        "sources": [],
-                    }
+                    yield f"event: error\ndata: {json.dumps('Gagal memproses pertanyaan di AI engine.')}\n\n"
+                    yield "event: done\ndata: {}\n\n"
+                    return
 
                 async for line in response.aiter_lines():
                     if not line or not line.startswith("data:"):
                         continue
-
                     raw_data = line[len("data:"):].strip()
                     if not raw_data:
                         continue
@@ -79,71 +83,39 @@ async def _call_core_ai(prompt: str) -> dict:
                     try:
                         payload = json.loads(raw_data)
                     except json.JSONDecodeError:
-                        full_response_parts.append(raw_data)
                         continue
 
-                    if isinstance(payload, dict):
-                        event_type = payload.get("type")
+                    if not isinstance(payload, dict):
+                        continue
 
-                        if event_type == "sources":
-                            content = payload.get("content", [])
-                            if isinstance(content, list):
-                                raw_sources = content
+                    event_type = payload.get("type")
 
-                        elif event_type == "token":
-                            token = str(payload.get("content", ""))
-                            if token:
-                                full_response_parts.append(token)
+                    if event_type == "sources":
+                        content = payload.get("content", [])
+                        if isinstance(content, list):
+                            state["raw_sources"] = content
+                        yield f"event: sources\ndata: {json.dumps(content, ensure_ascii=False)}\n\n"
 
-                        elif event_type == "error":
-                            err_msg = str(
-                                payload.get("content", "Terjadi kesalahan di AI engine.")
-                            )
-                            return {"answer": err_msg, "sources": []}
+                    elif event_type == "token":
+                        token = str(payload.get("content", ""))
+                        if token:
+                            state["answer_parts"].append(token)
+                            yield f"event: token\ndata: {json.dumps(token, ensure_ascii=False)}\n\n"
 
-                        elif event_type == "done":
-                            break
-                    else:
-                        full_response_parts.append(str(payload))
+                    elif event_type == "error":
+                        err_msg = str(payload.get("content", "Terjadi kesalahan di AI engine."))
+                        yield f"event: error\ndata: {json.dumps(err_msg)}\n\n"
+                        yield "event: done\ndata: {}\n\n"
+                        return
+
+                    elif event_type == "done":
+                        break
 
     except Exception:
-        logger.exception("Error while calling AI engine")
-        return {
-            "answer": "Terjadi error saat menghubungkan ke AI engine.",
-            "sources": [],
-        }
+        logger.exception("Error while proxying AI engine stream")
+        yield f"event: error\ndata: {json.dumps('Terjadi error saat menghubungkan ke AI engine.')}\n\n"
+        return
 
-    return {
-        "answer": "".join(full_response_parts).strip(),
-        "sources": raw_sources,
-    }
-
-
-# ----------------------------------------------------------------
-# SSE stream generator
-# ----------------------------------------------------------------
-
-async def _sse_stream(
-    answer: str,
-    sources_payload: list[dict],
-) -> AsyncGenerator[str, None]:
-    """
-    Yield SSE events in guaranteed order:
-      1. event: sources  — always first, even when list is empty
-      2. event: token    — one per word, with a small delay to simulate streaming
-      3. event: done     — signals end of stream to the client
-    """
-    # 1. Sources — always the first event
-    yield f"event: sources\ndata: {json.dumps(sources_payload)}\n\n"
-
-    # 2. Tokens
-    words = answer.split(" ")
-    for i, word in enumerate(words):
-        token = word + (" " if i < len(words) - 1 else "")
-        yield f"event: token\ndata: {json.dumps(token)}\n\n"
-        await asyncio.sleep(0.01)
-
-    # 3. Done
     yield "event: done\ndata: {}\n\n"
 
 
@@ -154,20 +126,18 @@ async def _sse_stream(
 @router.post("/stream")
 async def chat_stream(
     request: ChatRequest,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(deps.get_session),
     current_user: User = Depends(deps.get_current_user),
 ):
     """
-    Receive a user message and return a streaming SSE response.
+    Receive a user message and return a real-time SSE stream.
 
-    All DB writes complete BEFORE streaming begins:
-    1. Save user ChatMessage to DB
-    2. Call Core AI (collects full answer synchronously)
-    3. Save bot ChatMessage to DB
-    4. Save ChatMessageSource records to DB
-    5. Stream: event:sources → event:token (per word) → event:done
+    1. Save user ChatMessage synchronously (needed for session context).
+    2. Proxy the AI engine stream token-by-token to the client.
+    3. Save bot ChatMessage + sources via BackgroundTask after stream ends.
     """
-    # Step 1 — persist user message
+    # Step 1 — persist user message (sync — needed for session context)
     if request.session_id:
         await crud.chat.create_message(
             session=db,
@@ -176,50 +146,43 @@ async def chat_stream(
             content=request.message,
         )
 
-    # Step 2 — call Core AI; capture timestamp before the call
-    retrieved_at = datetime.now(timezone.utc)
-    ai_response = await _call_core_ai(request.message)
-    answer: str = ai_response.get("answer", "")
-    raw_sources: list[dict] = ai_response.get("sources", [])
+    state: dict = {
+        "answer_parts": [],
+        "raw_sources": [],
+        "retrieved_at": datetime.now(timezone.utc),
+    }
 
-    # Step 3 — persist bot message
-    bot_msg = None
-    if request.session_id and answer:
-        bot_msg = await crud.chat.create_message(
-            session=db,
-            session_id=request.session_id,
-            sender="bot",
-            content=answer,
-        )
+    async def _save_bot_msg() -> None:
+        """Persist bot message + source snapshots after the stream completes."""
+        answer = "".join(state["answer_parts"])
+        if not (request.session_id and answer):
+            return
+        async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with async_session() as new_db:
+            try:
+                bot_msg = await crud.chat.create_message(
+                    session=new_db,
+                    session_id=request.session_id,
+                    sender="bot",
+                    content=answer,
+                )
+                raw_sources = state["raw_sources"]
+                if bot_msg and raw_sources and not _is_not_found_answer(answer):
+                    await crud.chat.create_message_sources(
+                        session=new_db,
+                        message_id=bot_msg.id,
+                        sources=raw_sources,
+                        retrieved_at=state["retrieved_at"],
+                    )
+            except Exception:
+                logger.exception("BackgroundTask: failed to save bot message")
 
-    # Step 4 — persist source snapshots + build SSE payload
-    # Skip sources when AI answer indicates information was not found in documents
-    sources_payload: list[dict] = []
-    if bot_msg and raw_sources and not _is_not_found_answer(answer):
-        await crud.chat.create_message_sources(
-            session=db,
-            message_id=bot_msg.id,
-            sources=raw_sources,
-            retrieved_at=retrieved_at,
-        )
-        sources_payload = [
-            {
-                "document_id": s.get("document_id"),
-                "document_name": s.get("document_name", ""),
-                "document_version": s.get("document_version"),
-                "chunk_index": s.get("chunk_index"),
-                "snippet": s.get("snippet", ""),
-                "previous_snippet": s.get("previous_snippet"),
-                "next_snippet": s.get("next_snippet"),
-                "similarity_score": s.get("similarity_score", 0.0),
-            }
-            for s in raw_sources
-        ]
+    background_tasks.add_task(_save_bot_msg)
 
-    # Step 5 — stream
     return StreamingResponse(
-        _sse_stream(answer, sources_payload),
+        _proxy_ai_stream(request.message, state),
         media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 

@@ -48,10 +48,14 @@ class DocumentService:
         job: IndexingJob,
     ) -> None:
         """
-        TL-A2 / TL-B2 — POST /index to Core AI Service (synchronous).
-        Updates IndexingJob status through to DONE before returning.
-        Raises RuntimeError on failure so the caller can compensate.
+        TL-A2 / TL-B2 — POST /index to Core AI Service (non-blocking).
+        AI engine starts indexing as a background task and returns 202 immediately.
+        Polls GET /api/documents/status/{id} every 3s (max 20 retries = 60s).
+        Raises RuntimeError on failure or timeout so the caller can compensate.
         """
+        _MAX_RETRIES = 20
+        _POLL_INTERVAL = 3.0
+
         try:
             # 1. Update job status to EXTRACTING
             now = datetime.now(timezone.utc)
@@ -60,34 +64,62 @@ class DocumentService:
                 obj_in={"status": JobStatus.EXTRACTING, "progress_pct": 10.0, "started_at": now},
             )
 
-            # 2. Call AI Engine with proper JSON payload
+            # 2. POST to AI engine — expects 202 Accepted
             payload = {
                 "document_id": doc.id,
                 "file_path": file_path,
                 "document_name": doc.name,
                 "document_version": doc.version or "v1",
                 "year": doc.year,
-                "category": doc.category
+                "category": doc.category,
             }
-            
             response = await self.http_client.post("/api/documents/index", json=payload)
-            response.raise_for_status()
-            
-            # 3. Update job status to DONE
-            await crud.indexing.update(
-                db, db_obj=job,
-                obj_in={
-                    "status": JobStatus.DONE,
-                    "progress_pct": 100.0,
-                    "finished_at": datetime.now(timezone.utc),
-                },
+            if response.status_code not in (200, 202):
+                response.raise_for_status()
+
+            # 3. Poll until done / failed / timeout
+            for attempt in range(_MAX_RETRIES):
+                await asyncio.sleep(_POLL_INTERVAL)
+
+                # Update progress hint so the frontend monitor looks alive
+                pct = min(10.0 + (attempt + 1) * (85.0 / _MAX_RETRIES), 95.0)
+                await crud.indexing.update(db, db_obj=job, obj_in={"progress_pct": round(pct, 1)})
+
+                status_resp = await self.http_client.get(f"/api/documents/status/{doc.id}")
+                status_resp.raise_for_status()
+                data = status_resp.json()
+                ai_status = data.get("status")
+
+                if ai_status == "done":
+                    await crud.indexing.update(
+                        db, db_obj=job,
+                        obj_in={
+                            "status": JobStatus.DONE,
+                            "progress_pct": 100.0,
+                            "finished_at": datetime.now(timezone.utc),
+                        },
+                    )
+                    return
+
+                if ai_status == "failed":
+                    raise RuntimeError(
+                        f"AI engine indexing failed: {data.get('error', 'Unknown error')}"
+                    )
+                # "processing" — keep polling
+
+            raise RuntimeError(
+                f"Indexing timed out after {int(_MAX_RETRIES * _POLL_INTERVAL)}s. "
+                "The document has been marked as FAILED — delete it and re-upload to retry."
             )
+
         except httpx.HTTPStatusError as e:
             try:
                 detail = e.response.json().get("detail", str(e))
             except Exception:
                 detail = str(e)
             raise RuntimeError(f"Indexing service returned an error: {detail}") from e
+        except RuntimeError:
+            raise
         except Exception as e:
             if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout)):
                 raise RuntimeError(

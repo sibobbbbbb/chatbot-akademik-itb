@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
@@ -18,6 +18,12 @@ export const MainLayout = () => {
   // Get current session ID from URL
   const pathParts = location.pathname.split('/');
   const currentSessionId = pathParts.length > 2 && pathParts[1] === 'chat' ? pathParts[2] : undefined;
+
+  useEffect(() => {
+    const handleUnauthorized = () => navigate('/login', { replace: true });
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, [navigate]);
 
   const handleNewChat = useCallback(() => {
     setSidebarOpen(false);

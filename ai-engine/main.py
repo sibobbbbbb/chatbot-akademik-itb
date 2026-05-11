@@ -128,6 +128,9 @@ retriever: Any = None
 reranker: Any = None
 llm_engine: Any = None
 
+# In-memory registry for background indexing jobs {document_id: {"status": str, "error": str|None}}
+_index_jobs: Dict[str, Dict] = {}
+
 
 # ── Citation helpers ─────────────────────────────────────────────────────────
 
@@ -497,11 +500,12 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# index endpoint
-@app.post("/api/documents/index")
-async def index_document(req: IndexRequest):
+# index endpoint — non-blocking: starts a background task and returns 202 immediately
+@app.post("/api/documents/index", status_code=202)
+async def index_document(req: IndexRequest, background_tasks: BackgroundTasks):
     """
-    Index a document from a shared volume path into ChromaDB + BM25.
+    Start indexing a document from a shared volume path into ChromaDB + BM25.
+    Returns 202 immediately; poll GET /api/documents/status/{document_id} for result.
     """
     global indexer
 
@@ -525,52 +529,66 @@ async def index_document(req: IndexRequest):
             detail=f"Unsupported file type: .{file_ext}. Allowed: {ALLOWED_EXTENSIONS}"
         )
 
-    try:
-        source_name = req.document_name or file_path.name
+    _index_jobs[req.document_id] = {"status": "processing", "error": None}
 
-        # Step 1: Parse document
-        if file_ext == "pdf":
-            text = DocumentParser.parse_pdf(str(file_path))
-        elif file_ext in ("xlsx", "xls"):
-            text = DocumentParser.parse_excel(str(file_path))
-        elif file_ext == "csv":
-            text = DocumentParser.parse_csv(str(file_path))
-        else:
-            raise ValueError(f"Unsupported file type: .{file_ext}")
+    def _do_index():
+        global indexer, retriever
+        try:
+            source_name = req.document_name or file_path.name
 
-        # Step 2: Chunk text
-        chunker = StructureAwareChunker()
-        chunks = chunker.chunk_text(
-            text=text,
-            metadata={"source": source_name, "file_type": file_ext},
+            if file_ext == "pdf":
+                text = DocumentParser.parse_pdf(str(file_path))
+            elif file_ext in ("xlsx", "xls"):
+                text = DocumentParser.parse_excel(str(file_path))
+            elif file_ext == "csv":
+                text = DocumentParser.parse_csv(str(file_path))
+            else:
+                raise ValueError(f"Unsupported file type: .{file_ext}")
+
+            chunker = StructureAwareChunker()
+            chunks = chunker.chunk_text(
+                text=text,
+                metadata={"source": source_name, "file_type": file_ext},
+            )
+
+            indexer.index_chunks(
+                chunks=chunks,
+                source_file=source_name,
+                document_id=req.document_id,
+                document_version=req.document_version or "",
+                year=req.year or 0,
+                category=req.category or "",
+            )
+
+            if retriever is not None:
+                retriever._load_bm25_index(str(BM25_INDEX_PATH), str(BM25_METADATA_PATH))
+                logger.info("BM25 index reloaded after background indexing")
+
+            _index_jobs[req.document_id] = {"status": "done", "error": None}
+            logger.info(f"Background indexing completed for document {req.document_id}")
+
+        except Exception as e:
+            logger.error(f"Background indexing failed for {req.document_id}: {str(e)}")
+            _index_jobs[req.document_id] = {"status": "failed", "error": str(e)}
+
+    background_tasks.add_task(_do_index)
+
+    return {"status": "accepted", "document_id": req.document_id}
+
+
+@app.get("/api/documents/status/{document_id}")
+async def get_document_index_status(document_id: str):
+    """
+    Poll the status of a background indexing job started via POST /api/documents/index.
+    Returns: {"document_id": str, "status": "processing"|"done"|"failed", "error": str|None}
+    """
+    job = _index_jobs.get(document_id)
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No indexing job found for document_id: {document_id}"
         )
-
-        # Step 3: Index WITH full Saga metadata so DELETE can find by document_id
-        indexer.index_chunks(
-            chunks=chunks,
-            source_file=source_name,
-            document_id=req.document_id,
-            document_version=req.document_version or "",
-            year=req.year or 0,
-            category=req.category or "",
-        )
-
-        # Reload BM25 in retriever so new document is immediately searchable
-        if retriever is not None:
-            retriever._load_bm25_index(str(BM25_INDEX_PATH), str(BM25_METADATA_PATH))
-            logger.info("BM25 index reloaded after /api/documents/index")
-
-        return {
-            "status": "success",
-            "document_id": req.document_id,
-            "chunks_created": len(chunks),
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Indexing error for document {req.document_id}: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+    return {"document_id": document_id, **job}
 
 
 # delete endpoint
