@@ -6,7 +6,7 @@ from app.core.config import settings
 if settings.POSTGRES_URL and settings.POSTGRES_URL.startswith("postgresql://"):
     settings.POSTGRES_URL = settings.POSTGRES_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
 
-engine = create_async_engine(settings.POSTGRES_URL, echo=True, future=True)
+engine = create_async_engine(settings.POSTGRES_URL, echo=False, future=True)
 
 async def get_session() -> AsyncSession:
     async_session = sessionmaker(

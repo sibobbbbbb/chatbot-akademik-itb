@@ -1,17 +1,21 @@
+import logging
 import os
 import asyncio
+import time
 import aiofiles
 import httpx
 from datetime import datetime, timezone
 from typing import Optional, Tuple
 
-from fastapi import UploadFile, HTTPException
+from fastapi import UploadFile, HTTPException, BackgroundTasks
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud
 from app.core.config import settings
 from app.models.document import Document, DocumentStatus
 from app.models.indexing import IndexingJob, JobStatus
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentService:
@@ -53,7 +57,7 @@ class DocumentService:
         Polls GET /api/documents/status/{id} every 3s (max 20 retries = 60s).
         Raises RuntimeError on failure or timeout so the caller can compensate.
         """
-        _MAX_RETRIES = 20
+        _MAX_RETRIES = 100  # 100 * 3s = 300s (5 minutes) timeout
         _POLL_INTERVAL = 3.0
 
         try:
@@ -73,7 +77,11 @@ class DocumentService:
                 "year": doc.year,
                 "category": doc.category,
             }
+            ai_url = f"{settings.CORE_AI_URL.rstrip('/')}/api/documents/index"
+            logger.info("AI POST %s doc_id=%s", ai_url, doc.id)
+            t0 = time.monotonic()
             response = await self.http_client.post("/api/documents/index", json=payload)
+            logger.info("AI POST /index → %d (%.2fs) doc_id=%s", response.status_code, time.monotonic() - t0, doc.id)
             if response.status_code not in (200, 202):
                 response.raise_for_status()
 
@@ -90,6 +98,8 @@ class DocumentService:
                 data = status_resp.json()
                 ai_status = data.get("status")
 
+                logger.debug("poll %d/%d doc_id=%s status=%s", attempt + 1, _MAX_RETRIES, doc.id, ai_status)
+
                 if ai_status == "done":
                     await crud.indexing.update(
                         db, db_obj=job,
@@ -99,14 +109,17 @@ class DocumentService:
                             "finished_at": datetime.now(timezone.utc),
                         },
                     )
+                    logger.info("indexing done doc_id=%s (poll %d)", doc.id, attempt + 1)
                     return
 
                 if ai_status == "failed":
+                    logger.error("AI engine reported failure doc_id=%s error=%s", doc.id, data.get("error"))
                     raise RuntimeError(
                         f"AI engine indexing failed: {data.get('error', 'Unknown error')}"
                     )
                 # "processing" — keep polling
 
+            logger.error("indexing timeout doc_id=%s after %ds", doc.id, int(_MAX_RETRIES * _POLL_INTERVAL))
             raise RuntimeError(
                 f"Indexing timed out after {int(_MAX_RETRIES * _POLL_INTERVAL)}s. "
                 "The document has been marked as FAILED — delete it and re-upload to retry."
@@ -133,7 +146,10 @@ class DocumentService:
         Raises RuntimeError on failure so the caller can compensate.
         """
         try:
+            logger.info("AI DELETE /api/documents/%s", document_id)
+            t0 = time.monotonic()
             response = await self.http_client.delete(f"/api/documents/{document_id}")
+            logger.info("AI DELETE → %d (%.2fs) doc_id=%s", response.status_code, time.monotonic() - t0, document_id)
             response.raise_for_status()
         except httpx.HTTPStatusError as e:
             try:
@@ -158,18 +174,18 @@ class DocumentService:
         upload_file: UploadFile,
         doc_in: Document,
         uploaded_by: int,
+        background_tasks: BackgroundTasks,
     ) -> Tuple[Document, IndexingJob]:
         """
         Saga A — Upload a brand-new document.
 
         TL-A1: Save file + create Document(INDEXING) + create IndexingJob(PENDING) [atomic]
-        TL-A2: POST /index to Core AI (synchronous — blocks until DONE)
-        TL-A3: Document status INDEXING → ACTIVE
-        Compensation (TL-A2 or TL-A3 fails): Document → FAILED, job.error_msg set
+        TL-A2/TL-A3: Runs in BackgroundTask to prevent blocking the HTTP response.
         """
         temp_path: Optional[str] = None
 
         # ── TL-A1 ────────────────────────────────────────────────────
+        logger.info("TL-A1 start doc_id=%s name=%r", doc_in.id, doc_in.name)
         try:
             temp_path = await self._save_temp_file(upload_file, doc_in.id)
         except Exception as e:
@@ -186,56 +202,55 @@ class DocumentService:
             await db.commit()
             await db.refresh(doc_in)
             await db.refresh(job)
+            logger.info("TL-A1 committed doc_id=%s job_id=%s", doc_in.id, job.id)
         except Exception as e:
             self._cleanup_file(temp_path)
             raise HTTPException(status_code=500, detail=f"TL-A1 failed: {e}")
 
-        # ── TL-A2 ────────────────────────────────────────────────────
-        try:
-            await self._call_ai_index(db, doc_in, temp_path, job)
-        except Exception as e:
-            error = str(e)
-            try:
-                doc_in.status = DocumentStatus.FAILED
-                db.add(doc_in)
-                job.status = JobStatus.FAILED
-                job.error_msg = error
-                job.finished_at = datetime.now(timezone.utc)
-                db.add(job)
-                await db.commit()
-            except Exception as comp_err:
-                print(f"[SAGA A] Compensation failed: {comp_err}")
-            self._cleanup_file(temp_path)
-            raise HTTPException(
-                status_code=502,
-                detail=f"Document indexing failed. {error} The document has been marked as FAILED — delete it and re-upload to retry.",
-            )
+        # ── BACKGROUND TASK FOR TL-A2 & TL-A3 ────────────────────────
+        async def _run_saga_a_background(doc_id: str, job_id: int, file_path: str):
+            from app.core.db import engine
+            from sqlalchemy.orm import sessionmaker
+            async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+            
+            async with async_session() as bg_db:
+                bg_doc = await crud.document.get_by_id(bg_db, id=doc_id)
+                bg_job = await crud.indexing.get_by_id(bg_db, id=job_id)
+                
+                if not bg_doc or not bg_job:
+                    self._cleanup_file(file_path)
+                    return
 
-        # ── TL-A3 ────────────────────────────────────────────────────
-        try:
-            doc_in.status = DocumentStatus.ACTIVE
-            db.add(doc_in)
-            await db.commit()
-            await db.refresh(doc_in)
-        except Exception as e:
-            error = str(e)
-            try:
-                doc_in.status = DocumentStatus.FAILED
-                db.add(doc_in)
-                job.status = JobStatus.FAILED
-                job.error_msg = f"TL-A3 failed: {error}"
-                job.finished_at = datetime.now(timezone.utc)
-                db.add(job)
-                await db.commit()
-            except Exception as comp_err:
-                print(f"[SAGA A] TL-A3 compensation failed: {comp_err}")
-            self._cleanup_file(temp_path)
-            raise HTTPException(
-                status_code=500,
-                detail=f"TL-A3 failed — could not activate document: {error}",
-            )
+                try:
+                    # ── TL-A2 ────────────────────────────────────────────────────
+                    logger.info("TL-A2 start doc_id=%s", doc_id)
+                    await self._call_ai_index(bg_db, bg_doc, file_path, bg_job)
+                    
+                    # ── TL-A3 ────────────────────────────────────────────────────
+                    logger.info("TL-A3 activating doc_id=%s", doc_id)
+                    bg_doc.status = DocumentStatus.ACTIVE
+                    bg_db.add(bg_doc)
+                    await bg_db.commit()
+                    logger.info("TL-A3 doc_id=%s now ACTIVE", doc_id)
+                    
+                except Exception as e:
+                    error = str(e)
+                    logger.error("[SAGA A] background task failed: %s", error)
+                    try:
+                        bg_doc.status = DocumentStatus.FAILED
+                        bg_db.add(bg_doc)
+                        bg_job.status = JobStatus.FAILED
+                        bg_job.error_msg = error
+                        bg_job.finished_at = datetime.now(timezone.utc)
+                        bg_db.add(bg_job)
+                        await bg_db.commit()
+                    except Exception as comp_err:
+                        logger.error("[SAGA A] compensation failed: %s", comp_err)
+                finally:
+                    self._cleanup_file(file_path)
 
-        self._cleanup_file(temp_path)
+        background_tasks.add_task(_run_saga_a_background, doc_in.id, job.id, temp_path)
+        
         return doc_in, job
 
     # ----------------------------------------------------------------
@@ -249,16 +264,13 @@ class DocumentService:
         doc_in: Document,
         old_doc_id: str,
         uploaded_by: int,
+        background_tasks: BackgroundTasks,
     ) -> Tuple[Document, IndexingJob]:
         """
         Saga B — Replace an existing ACTIVE document.
 
         TL-B1: Atomic — old doc → PENDING_SUPERSESSION, new doc(INDEXING) + job(PENDING)
-        TL-B2: POST /index for new doc to Core AI (synchronous)
-        TL-B3: Confirm IndexingJob.status == DONE
-        TL-B4: DELETE old embeddings from ChromaDB
-        TL-B5: Atomic — old → SUPERSEDED, new → ACTIVE
-        Compensation at any failure point: old → ACTIVE, new → FAILED
+        TL-B2/B3/B4/B5: Runs in BackgroundTask to prevent blocking HTTP response.
         """
         # Validate old document
         old_doc = await crud.document.get_by_id(db, id=old_doc_id)
@@ -282,6 +294,7 @@ class DocumentService:
             raise HTTPException(status_code=500, detail=f"Failed to save file: {e}")
 
         # ── TL-B1 ────────────────────────────────────────────────────
+        logger.info("TL-B1 start new_doc=%s replaces=%s", doc_in.id, old_doc_id)
         try:
             old_doc.status = DocumentStatus.PENDING_SUPERSESSION
             db.add(old_doc)
@@ -298,76 +311,78 @@ class DocumentService:
             await db.refresh(old_doc)
             await db.refresh(doc_in)
             await db.refresh(job)
+            logger.info("TL-B1 committed new_doc=%s job_id=%s", doc_in.id, job.id)
         except Exception as e:
             self._cleanup_file(temp_path)
             raise HTTPException(status_code=500, detail=f"TL-B1 failed: {e}")
 
-        # Compensation helper: old → ACTIVE, new → FAILED
-        async def _compensate(reason: str) -> None:
-            try:
-                old_doc.status = DocumentStatus.ACTIVE
-                db.add(old_doc)
-                doc_in.status = DocumentStatus.FAILED
-                db.add(doc_in)
-                job.status = JobStatus.FAILED
-                job.error_msg = reason
-                job.finished_at = datetime.now(timezone.utc)
-                db.add(job)
-                await db.commit()
-            except Exception as comp_err:
-                print(f"[SAGA B] Compensation failed: {comp_err}")
+        # ── BACKGROUND TASK FOR TL-B2 TO TL-B5 ───────────────────────
+        async def _run_saga_b_background(new_doc_id: str, old_doc_id_bg: str, job_id: int, file_path: str):
+            from app.core.db import engine
+            from sqlalchemy.orm import sessionmaker
+            async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+            
+            async with async_session() as bg_db:
+                bg_new_doc = await crud.document.get_by_id(bg_db, id=new_doc_id)
+                bg_old_doc = await crud.document.get_by_id(bg_db, id=old_doc_id_bg)
+                bg_job = await crud.indexing.get_by_id(bg_db, id=job_id)
+                
+                if not bg_new_doc or not bg_old_doc or not bg_job:
+                    self._cleanup_file(file_path)
+                    return
 
-        # ── TL-B2 ────────────────────────────────────────────────────
-        try:
-            await self._call_ai_index(db, doc_in, temp_path, job)
-        except Exception as e:
-            error = str(e)
-            await _compensate(error)
-            self._cleanup_file(temp_path)
-            raise HTTPException(
-                status_code=502,
-                detail=f"Document indexing failed. {error} The supersession was cancelled — the original document remains active.",
-            )
+                # Compensation helper
+                async def _compensate(reason: str) -> None:
+                    logger.error("[SAGA B] compensating new_doc=%s old_doc=%s reason=%s", new_doc_id, old_doc_id_bg, reason)
+                    try:
+                        bg_old_doc.status = DocumentStatus.ACTIVE
+                        bg_db.add(bg_old_doc)
+                        bg_new_doc.status = DocumentStatus.FAILED
+                        bg_db.add(bg_new_doc)
+                        bg_job.status = JobStatus.FAILED
+                        bg_job.error_msg = reason
+                        bg_job.finished_at = datetime.now(timezone.utc)
+                        bg_db.add(bg_job)
+                        await bg_db.commit()
+                    except Exception as comp_err:
+                        logger.error("[SAGA B] compensation DB write failed: %s", comp_err)
 
-        # ── TL-B3 ────────────────────────────────────────────────────
-        await db.refresh(job)
-        if job.status != JobStatus.DONE:
-            error = f"TL-B3: IndexingJob not DONE after indexing (status={job.status})"
-            await _compensate(error)
-            self._cleanup_file(temp_path)
-            raise HTTPException(status_code=502, detail=error)
+                try:
+                    # ── TL-B2 ────────────────────────────────────────────────────
+                    logger.info("TL-B2 indexing new_doc=%s", new_doc_id)
+                    await self._call_ai_index(bg_db, bg_new_doc, file_path, bg_job)
 
-        # ── TL-B4 ────────────────────────────────────────────────────
-        try:
-            await self._call_ai_delete(old_doc_id)
-        except Exception as e:
-            error = str(e)
-            await _compensate(error)
-            self._cleanup_file(temp_path)
-            raise HTTPException(
-                status_code=502,
-                detail=f"Failed to remove old document from the index. {error} The supersession was cancelled — the original document remains active.",
-            )
+                    # ── TL-B3 ────────────────────────────────────────────────────
+                    await bg_db.refresh(bg_job)
+                    if bg_job.status != JobStatus.DONE:
+                        error = f"TL-B3: IndexingJob not DONE after indexing (status={bg_job.status})"
+                        logger.error("TL-B3 failed new_doc=%s status=%s", new_doc_id, bg_job.status)
+                        await _compensate(error)
+                        return
+                    logger.info("TL-B3 confirmed new_doc=%s DONE", new_doc_id)
 
-        # ── TL-B5 ────────────────────────────────────────────────────
-        try:
-            old_doc.status = DocumentStatus.SUPERSEDED
-            db.add(old_doc)
-            doc_in.status = DocumentStatus.ACTIVE
-            db.add(doc_in)
-            await db.commit()
-            await db.refresh(old_doc)
-            await db.refresh(doc_in)
-        except Exception as e:
-            error = str(e)
-            await _compensate(f"TL-B5 failed: {error}")
-            self._cleanup_file(temp_path)
-            raise HTTPException(
-                status_code=500,
-                detail=f"TL-B5 failed — final status update error: {error}",
-            )
+                    # ── TL-B4 ────────────────────────────────────────────────────
+                    logger.info("TL-B4 deleting old embeddings old_doc=%s", old_doc_id_bg)
+                    await self._call_ai_delete(old_doc_id_bg)
 
-        self._cleanup_file(temp_path)
+                    # ── TL-B5 ────────────────────────────────────────────────────
+                    logger.info("TL-B5 finalising new_doc=%s → ACTIVE  old_doc=%s → SUPERSEDED", new_doc_id, old_doc_id_bg)
+                    bg_old_doc.status = DocumentStatus.SUPERSEDED
+                    bg_db.add(bg_old_doc)
+                    bg_new_doc.status = DocumentStatus.ACTIVE
+                    bg_db.add(bg_new_doc)
+                    await bg_db.commit()
+                    logger.info("TL-B5 complete new_doc=%s ACTIVE", new_doc_id)
+
+                except Exception as e:
+                    error = str(e)
+                    logger.error("[SAGA B] background task failed: %s", error)
+                    await _compensate(error)
+                finally:
+                    self._cleanup_file(file_path)
+
+        background_tasks.add_task(_run_saga_b_background, doc_in.id, old_doc_id, job.id, temp_path)
+        
         return doc_in, job
 
     # ----------------------------------------------------------------
@@ -380,6 +395,7 @@ class DocumentService:
         upload_file: UploadFile,
         doc_in: Document,
         uploaded_by: int,
+        background_tasks: BackgroundTasks,
     ) -> Tuple[Document, IndexingJob]:
         """
         Route to Saga A (new document) or Saga B (supersession) based on replaces_id.
@@ -400,6 +416,7 @@ class DocumentService:
                 doc_in=doc_in,
                 old_doc_id=doc_in.replaces_id,
                 uploaded_by=uploaded_by,
+                background_tasks=background_tasks,
             )
         else:
             return await self.upload_document(
@@ -407,6 +424,7 @@ class DocumentService:
                 upload_file=upload_file,
                 doc_in=doc_in,
                 uploaded_by=uploaded_by,
+                background_tasks=background_tasks,
             )
 
     # ----------------------------------------------------------------

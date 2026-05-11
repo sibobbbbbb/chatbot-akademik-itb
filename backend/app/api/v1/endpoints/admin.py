@@ -6,6 +6,7 @@ from fastapi import (
     UploadFile,
     File,
     Form,
+    BackgroundTasks,
 )
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -144,6 +145,7 @@ async def get_document_detail(
 
 @router.post("/documents/upload", status_code=202)
 async def upload_new_document(
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     # --- Form Data Fields ---
@@ -188,6 +190,7 @@ async def upload_new_document(
         upload_file=file,
         doc_in=doc_in,
         uploaded_by=current_admin.id,
+        background_tasks=background_tasks,
     )
 
     return {

@@ -61,14 +61,16 @@ export const ChatView = () => {
       const isJustCreatedFromNewChat =
         previousSessionIdRef.current === undefined;
 
-      // if from new chat
+      // if from new chat and still streaming, don't overwrite
       if (isJustCreatedFromNewChat && isTyping) {
         previousSessionIdRef.current = sessionId;
         return;
       }
 
-      // if from another session, load history
-      setMessages(historyData.messages);
+      // only replace messages when history has content (DB save may not be done yet)
+      if (historyData.messages.length > 0) {
+        setMessages(historyData.messages);
+      }
       previousSessionIdRef.current = sessionId;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

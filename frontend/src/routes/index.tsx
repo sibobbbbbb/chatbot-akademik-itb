@@ -28,8 +28,7 @@ export const router = createBrowserRouter([
         children: [
           // --- CHAT ROUTES ---
           { path: "/", element: <Navigate to="/chat" replace /> },
-          { path: "/chat", element: <ChatView /> },
-          { path: "/chat/:sessionId", element: <ChatView /> },
+          { path: "/chat/:sessionId?", element: <ChatView /> },
 
           // --- ADMIN ROUTES ---
           {

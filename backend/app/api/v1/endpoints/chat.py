@@ -3,6 +3,8 @@ import logging
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
+import re
+import asyncio
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import StreamingResponse
@@ -100,8 +102,13 @@ async def _proxy_ai_stream(
                         token = str(payload.get("content", ""))
                         if token:
                             state["answer_parts"].append(token)
-                            yield f"event: token\ndata: {json.dumps(token, ensure_ascii=False)}\n\n"
-
+                            
+                            sub_tokens = re.split(r'(\s+)', token)
+                            for st in sub_tokens:
+                                if st:
+                                    yield f"event: token\ndata: {json.dumps(st, ensure_ascii=False)}\n\n"
+                                    await asyncio.sleep(0.01)
+                                    
                     elif event_type == "error":
                         err_msg = str(payload.get("content", "Terjadi kesalahan di AI engine."))
                         yield f"event: error\ndata: {json.dumps(err_msg)}\n\n"
@@ -137,6 +144,8 @@ async def chat_stream(
     2. Proxy the AI engine stream token-by-token to the client.
     3. Save bot ChatMessage + sources via BackgroundTask after stream ends.
     """
+    logger.info("chat stream session=%s qlen=%d", request.session_id or "none", len(request.message))
+
     # Step 1 — persist user message (sync — needed for session context)
     if request.session_id:
         await crud.chat.create_message(
@@ -174,6 +183,7 @@ async def chat_stream(
                         sources=raw_sources,
                         retrieved_at=state["retrieved_at"],
                     )
+                logger.info("saved bot msg session=%s sources=%d", request.session_id, len(raw_sources) if raw_sources else 0)
             except Exception:
                 logger.exception("BackgroundTask: failed to save bot message")
 

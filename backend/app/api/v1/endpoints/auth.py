@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request, HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -11,6 +12,7 @@ from app.models.user import User, UserRole
 from app import crud
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # Initialize SSO configuration
 microsoft_sso = MicrosoftSSO(
@@ -33,16 +35,19 @@ async def login_microsoft():
 async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_session)):
     """Handle Microsoft callback, process user data, and issue internal JWT."""
     
-    # Microsft SSO verification
+    # Microsoft SSO verification
+    logger.info("SSO callback received")
     try:
         with microsoft_sso:
             user_sso = await microsoft_sso.verify_and_process(request)
     except Exception as e:
+        logger.error("SSO authentication failed: %s", e)
         raise HTTPException(
             status_code=400, detail=f"SSO Authentication failed: {str(e)}"
         )
 
     if not user_sso or not user_sso.email:
+        logger.error("SSO returned no email")
         raise HTTPException(
             status_code=400, detail="Unable to retrieve email from SSO provider"
         )
@@ -60,7 +65,6 @@ async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_se
     )
 
     if not user:
-        # Create new user if not exists
         user = await crud.user.create(
             db,
             obj_in=User(
@@ -68,17 +72,18 @@ async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_se
                 email=user_sso.email,
                 full_name=user_sso.display_name or "New User",
                 role=role,
-                is_admin=False, 
+                is_admin=False,
             ),
         )
+        logger.info("new user registered identity=%s role=%s", identity_number, role)
     else:
-        # Update existing user data on login
         update_data = {
             "full_name": user_sso.display_name or user.full_name,
             "email": user_sso.email,
             "last_login": datetime.now(timezone.utc),
         }
         user = await crud.user.update(db, db_obj=user, obj_in=update_data)
+        logger.info("login identity=%s role=%s", identity_number, role)
 
     # Issue internal JWT token
     access_token = create_access_token(
@@ -100,8 +105,17 @@ async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_se
 
 
 @router.post("/logout")
-async def logout():
+async def logout(request: Request):
     """Endpoint to delete cookie on logout."""
+    token = request.cookies.get("access_token")
+    if token:
+        from jose import jwt, JWTError
+        try:
+            payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+            identity = payload.get("sub", "unknown")
+            logger.info("logout identity=%s", identity)
+        except JWTError:
+            logger.info("logout (unreadable token)")
     response = JSONResponse(content={"message": "Logout successful"})
     response.delete_cookie("access_token", httponly=True, samesite="lax")
     return response

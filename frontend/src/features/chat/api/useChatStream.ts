@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ChatMessage, Source } from "../types";
 
@@ -40,6 +41,7 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
     try {
       abortControllerRef.current = new AbortController();
 
+      console.log("[SSE] Opening fetch stream to /chat/stream");
       const response = await fetch(
         `${import.meta.env.VITE_API_URL}/chat/stream`,
         {
@@ -51,8 +53,12 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
         },
       );
 
+      console.log("[SSE] Response status:", response.status, "ok:", response.ok);
+
       if (!response.ok) {
-        if (response.status === 401) window.location.href = "/login";
+        if (response.status === 401) {
+          window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+        }
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
@@ -62,8 +68,11 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
       if (!reader) throw new Error("Browser does not support streaming API");
 
       let done = false;
+      // Buffer for incomplete lines split across read() calls
+      let lineBuffer = "";
       // Track the current SSE event type across lines within a chunk
       let currentEvent = "";
+      let tokenCount = 0;
 
       while (!done) {
         const { value, done: readerDone } = await reader.read();
@@ -71,12 +80,17 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
 
         if (value) {
           const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n");
+          // Prepend leftover partial line from the previous read
+          const text = lineBuffer + chunk;
+          const lines = text.split("\n");
+          // Last element may be an incomplete line — hold it for the next read
+          lineBuffer = lines.pop() ?? "";
 
           for (const line of lines) {
-            // ── Event type line 
+            // ── Event type line
             if (line.startsWith("event: ")) {
               currentEvent = line.slice(7).trim();
+              console.log("[SSE] event:", currentEvent);
               continue;
             }
 
@@ -84,13 +98,15 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
             if (line.startsWith("data: ")) {
               const data = line.slice(6);
 
-              // Legacy sentinel — kept for backwards compatibility
+              // Legacy sentinel
               if (data.trim() === "[DONE]") {
+                console.log("[SSE] received [DONE] sentinel");
                 done = true;
                 break;
               }
 
               if (currentEvent === "done") {
+                console.log("[SSE] stream done, total tokens:", tokenCount);
                 done = true;
                 break;
               }
@@ -98,7 +114,7 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
               if (currentEvent === "sources") {
                 try {
                   const sources: Source[] = JSON.parse(data);
-                  // Attach sources to the bot message before any tokens arrive
+                  console.log("[SSE] sources received, count:", sources.length);
                   setMessages((prev) =>
                     prev.map((msg) =>
                       msg.id === botId ? { ...msg, sources } : msg,
@@ -106,7 +122,7 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
                   );
                   onSources?.(sources);
                 } catch (e) {
-                  console.error("Failed to parse sources event:", e);
+                  console.error("[SSE] Failed to parse sources:", e, "raw:", data.slice(0, 100));
                 }
                 continue;
               }
@@ -114,16 +130,24 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
               // "token" event OR no event type (legacy plain data: format)
               try {
                 const parsedToken = JSON.parse(data);
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === botId
-                      ? { ...msg, content: msg.content + parsedToken }
-                      : msg,
-                  ),
-                );
+                tokenCount++;
+                if (tokenCount <= 5 || tokenCount % 20 === 0) {
+                  console.log(`[SSE] token #${tokenCount}:`, String(parsedToken).slice(0, 50));
+                }
+                flushSync(() => {
+                  setMessages((prev) =>
+                    prev.map((msg) =>
+                      msg.id === botId
+                        ? { ...msg, content: msg.content + parsedToken }
+                        : msg,
+                    ),
+                  );
+                });
+                if (tokenCount <= 5) {
+                  console.log(`[SSE] state updated after token #${tokenCount}`);
+                }
               } catch (e) {
-                console.error("Failed to parse token:", e);
-                console.error("Raw data:", data);
+                console.error("[SSE] Failed to parse token:", e, "raw:", data.slice(0, 100));
               }
               continue;
             }
@@ -135,6 +159,7 @@ export function useChatStream({ onSources }: UseChatStreamOptions = {}) {
           }
         }
       }
+      console.log("[SSE] Reader loop exited, total tokens:", tokenCount);
     } catch (error: unknown) {
       if (error instanceof Error && error.name !== "AbortError") {
         console.error("Streaming error:", error);

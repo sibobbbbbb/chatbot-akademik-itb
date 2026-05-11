@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Sidebar } from './Sidebar';
 import { useChatSessions } from '@/features/chat/api/sessions';
 
@@ -12,6 +13,7 @@ export const MainLayout = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { data: sessionData, isLoading } = useChatSessions();
   const sessions = sessionData?.sessions || [];
 
@@ -20,10 +22,13 @@ export const MainLayout = () => {
   const currentSessionId = pathParts.length > 2 && pathParts[1] === 'chat' ? pathParts[2] : undefined;
 
   useEffect(() => {
-    const handleUnauthorized = () => navigate('/login', { replace: true });
+    const handleUnauthorized = () => {
+      queryClient.clear();
+      navigate('/login', { replace: true });
+    };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
-  }, [navigate]);
+  }, [navigate, queryClient]);
 
   const handleNewChat = useCallback(() => {
     setSidebarOpen(false);
