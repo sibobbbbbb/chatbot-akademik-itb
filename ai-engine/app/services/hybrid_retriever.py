@@ -133,7 +133,11 @@ class HybridRetriever:
             return []
 
         try:
-            tokenized_query = query.lower().split()
+            # Normalize "YYYY/YYYY" → "YYYY YYYY" so year ranges in queries match
+            # document tokens where years are stored as separate whitespace-delimited tokens.
+            import re as _re
+            normalized = _re.sub(r'(\d{4})/(\d{4})', r'\1 \2', query.lower())
+            tokenized_query = normalized.split()
             scores = self.bm25_index.get_scores(tokenized_query)
             top_indices = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:top_k]
 
