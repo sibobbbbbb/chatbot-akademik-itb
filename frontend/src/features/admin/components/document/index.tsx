@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,13 +7,17 @@ import {
   getSortedRowModel,
   type SortingState,
 } from "@tanstack/react-table";
+import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Plus, Trash2, CheckCircle2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   useDocuments,
   useDeleteDocument,
+  useIndexingJobs,
+  adminKeys,
 } from "../../api/useAdminQueries";
 import { UploadDocumentModal } from "./UploadDocumentModal";
+import { EditDocumentModal } from "./EditDocumentModal";
 import { APP_COLORS } from "@/utils/constants";
 import { useDocumentColumns } from "./useDocumentColumns";
 import { DocumentActionButtons } from "./DocumentActionButtons";
@@ -21,7 +25,7 @@ import { StatusBadge } from "./StatusBadge";
 import { TableToolbar } from "../shared/TableToolbar";
 import { GenericDesktopTable } from "../shared/GenericDesktopTable";
 import { GenericMobileCardList } from "../shared/GenericMobileCardList";
-import type { DocumentStatus } from "../../types";
+import type { DocumentStatus, DocumentData } from "../../types";
 
 type StatusFilter = "all" | DocumentStatus;
 
@@ -68,6 +72,34 @@ export const DocumentManagementView = () => {
 
   const { data: response, isLoading, isError } = useDocuments(0, 100);
   const deleteMutation = useDeleteDocument();
+  
+  // Polling indexing jobs to auto-refresh document status
+  const queryClient = useQueryClient();
+  const { data: jobsResponse } = useIndexingJobs(0, 50);
+
+  // Auto-refresh logic: if we see any completed/failed job, we invalidate the documents query
+  // to fetch the latest statuses ("ACTIVE" or "FAILED") instead of "INDEXING".
+  // We keep track of finished jobs in a ref to only invalidate once per finished job.
+  const [finishedJobs, setFinishedJobs] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!jobsResponse?.data) return;
+    
+    let shouldInvalidate = false;
+    const newFinishedJobs = new Set(finishedJobs);
+
+    jobsResponse.data.forEach((job) => {
+      if ((job.status === "done" || job.status === "failed") && !finishedJobs.has(job.id)) {
+        shouldInvalidate = true;
+        newFinishedJobs.add(job.id);
+      }
+    });
+
+    if (shouldInvalidate) {
+      setFinishedJobs(newFinishedJobs);
+      queryClient.invalidateQueries({ queryKey: adminKeys.documents });
+    }
+  }, [jobsResponse?.data, finishedJobs, queryClient]);
 
   const tableData = useMemo(() => {
     const docs = response?.data ?? [];
@@ -75,8 +107,14 @@ export const DocumentManagementView = () => {
     return docs.filter((d) => d.status === statusFilter);
   }, [response?.data, statusFilter]);
 
+  const [editDoc, setEditDoc] = useState<DocumentData | null>(null);
+
   const handleDelete = (id: string, name: string) => {
     setDeleteConfirm({ id, name });
+  };
+
+  const handleEdit = (doc: DocumentData) => {
+    setEditDoc(doc);
   };
 
   const handleConfirmDelete = () => {
@@ -87,6 +125,7 @@ export const DocumentManagementView = () => {
 
   const columns = useDocumentColumns({
     onDelete: handleDelete,
+    onEdit: handleEdit,
     deleteIsPending: deleteMutation.isPending,
     deleteVariables: deleteMutation.variables,
   });
@@ -189,6 +228,7 @@ export const DocumentManagementView = () => {
                     <DocumentActionButtons
                       doc={doc}
                       onDelete={handleDelete}
+                      onEdit={handleEdit}
                       deleteIsPending={deleteMutation.isPending}
                       deleteVariables={deleteMutation.variables}
                     />
@@ -269,6 +309,16 @@ export const DocumentManagementView = () => {
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteConfirm(null)}
+      />
+
+      <EditDocumentModal
+        isOpen={!!editDoc}
+        onClose={() => setEditDoc(null)}
+        document={editDoc}
+        onSuccess={() => {
+          setSuccessBanner(`Metadata ${editDoc?.name} berhasil diupdate.`);
+          setTimeout(() => setSuccessBanner(null), 5000);
+        }}
       />
     </>
   );

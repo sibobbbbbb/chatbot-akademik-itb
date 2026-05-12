@@ -625,6 +625,49 @@ class DataIndexer:
             logger.error(f"Error deleting document {document_id}: {str(e)}")
             raise
 
+    def update_metadata(self, document_id: str, new_metadata: dict) -> int:
+        """
+        Update metadata for all chunks of a specific document in ChromaDB and BM25.
+        Only fields provided in new_metadata will be updated.
+        """
+        if not document_id or not new_metadata:
+            return 0
+            
+        try:
+            results = self.collection.get(where={"document_id": document_id})
+            ids = results.get("ids", [])
+            if not ids:
+                return 0
+                
+            old_metadatas = results.get("metadatas", [])
+            updated_metadatas = []
+            
+            for meta in old_metadatas:
+                meta_copy = meta.copy() if meta else {}
+                for k, v in new_metadata.items():
+                    if v is not None:
+                        meta_copy[k] = v
+                # ChromaDB does not accept None values in metadata — strip them out.
+                meta_copy = {k: v for k, v in meta_copy.items() if v is not None}
+                updated_metadatas.append(meta_copy)
+                
+            self.collection.update(ids=ids, metadatas=updated_metadatas)
+            
+            # Update BM25 metadata in memory
+            for i, meta in enumerate(self.bm25_metadata):
+                if meta.get("document_id") == document_id:
+                    for k, v in new_metadata.items():
+                        if v is not None:
+                            self.bm25_metadata[i][k] = v
+            self._save_bm25_index()
+            
+            logger.info(f"Updated metadata for {len(ids)} chunks of document_id={document_id}")
+            return len(ids)
+            
+        except Exception as e:
+            logger.error(f"Error updating metadata for document {document_id}: {str(e)}")
+            raise
+
     def get_collection_size(self) -> int:
         """Return the current number of documents in the ChromaDB collection."""
         return self.collection.count()

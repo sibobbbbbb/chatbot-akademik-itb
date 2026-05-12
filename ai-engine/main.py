@@ -637,6 +637,9 @@ def _maybe_add_comparison_hint(query: str, context: str) -> str:
 # ── Pydantic models ───────────────────────────────────────────────────────────
 
 # Pydantic models
+class MetadataUpdateRequest(BaseModel):
+    metadata: Dict[str, Any]
+
 class ChatRequest(BaseModel):
     """Request model for chat endpoint."""
     query: str
@@ -984,6 +987,36 @@ async def delete_document_embeddings(document_id: str):
 
     except Exception as e:
         logger.error(f"Delete error for document {document_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.put("/api/documents/{document_id}/metadata")
+async def update_document_metadata_embeddings(document_id: str, request: MetadataUpdateRequest):
+    """
+    Update metadata for an existing document in ChromaDB + BM25 without re-embedding.
+    """
+    global indexer
+
+    if not DATA_INGESTION_AVAILABLE or not indexer:
+        raise HTTPException(
+            status_code=503,
+            detail="Indexer not available. Install dependencies: pip install -r requirements.txt"
+        )
+
+    try:
+        chunks_updated = indexer.update_metadata(document_id, request.metadata)
+        
+        if chunks_updated == 0:
+            logger.warning(f"No chunks found to update for document {document_id}")
+
+        return {
+            "status": "success",
+            "document_id": document_id,
+            "chunks_updated": chunks_updated,
+        }
+
+    except Exception as e:
+        logger.error(f"Update metadata error for document {document_id}: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

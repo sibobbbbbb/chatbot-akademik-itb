@@ -440,7 +440,6 @@ class DocumentService:
         if doc.status in (
             DocumentStatus.INDEXING,
             DocumentStatus.PENDING_SUPERSESSION,
-            DocumentStatus.SUPERSEDED,
         ):
             raise HTTPException(
                 status_code=400,
@@ -463,15 +462,31 @@ class DocumentService:
 
         updated_doc = await crud.document.update(db, db_obj=doc, obj_in=metadata_in)
 
-        chroma_metadata = {
-            key: metadata_in[key]
-            for key in ["version", "year", "category", "access_level", "status"]
-            if key in metadata_in
-        }
+        # Build metadata payload for ChromaDB sync.
+        # NOTE: ChromaDB stores version as "document_version" (set during initial indexing),
+        # so we must remap "version" -> "document_version" to keep the key consistent.
+        chroma_metadata = {}
+        key_remap = {"version": "document_version"}
+        for key in ["version", "year", "category", "access_level", "status"]:
+            if key in metadata_in:
+                chroma_key = key_remap.get(key, key)
+                chroma_metadata[chroma_key] = metadata_in[key]
+        
         if chroma_metadata:
-            # NOTE: Replace with real HTTP call when AI service is ready
-            print(f"[MOCK AI] Sync metadata for {document_id}: {chroma_metadata}")
-            await asyncio.sleep(0.5)
+            ai_url = f"{settings.CORE_AI_URL}/api/documents/{document_id}/metadata"
+            payload = {"metadata": chroma_metadata}
+            try:
+                import httpx
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    resp = await client.put(ai_url, json=payload)
+                    resp.raise_for_status()
+                    logger.info(f"Successfully synced metadata for {document_id} to AI Engine")
+            except Exception as e:
+                logger.error(f"Failed to sync metadata for {document_id} to AI Engine: {str(e)}")
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Metadata updated in DB but failed to sync to AI Engine: {str(e)}"
+                )
 
         return updated_doc
 

@@ -10,10 +10,12 @@ type MutationProps = Omit<DocumentActionButtonsProps, "doc" | "onDelete">;
 
 interface UseDocumentColumnsProps extends MutationProps {
   onDelete: (id: string, name: string) => void;
+  onEdit: (doc: DocumentData) => void;
 }
 
 export const useDocumentColumns = ({
   onDelete,
+  onEdit,
   deleteIsPending,
   deleteVariables,
 }: UseDocumentColumnsProps): ColumnDef<DocumentData>[] =>
@@ -93,6 +95,7 @@ export const useDocumentColumns = ({
             <DocumentActionButtons
               doc={row.original}
               onDelete={onDelete}
+              onEdit={onEdit}
               deleteIsPending={deleteIsPending}
               deleteVariables={deleteVariables}
             />

@@ -45,6 +45,19 @@ export const useDeleteDocument = () => {
   });
 };
 
+// Hook for Update Document
+export const useUpdateDocument = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, metadata }: { id: string, metadata: { version?: string; year?: number; category?: string; status?: string } }) => 
+      adminApi.updateDocumentMetadata(id, metadata),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.documents });
+    },
+  });
+};
+
 /*  --- Indexing Job Hooks --- */
 
 // Hook for polling indexing job status

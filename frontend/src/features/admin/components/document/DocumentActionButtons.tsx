@@ -1,9 +1,10 @@
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, Edit } from "lucide-react";
 import type { DocumentData } from "../../types";
 
 export interface DocumentActionButtonsProps {
   doc: DocumentData;
   onDelete: (id: string, name: string) => void;
+  onEdit?: (doc: DocumentData) => void;
   deleteIsPending: boolean;
   deleteVariables: string | undefined;
 }
@@ -11,16 +12,16 @@ export interface DocumentActionButtonsProps {
 export const DocumentActionButtons = ({
   doc,
   onDelete,
+  onEdit,
   deleteIsPending,
   deleteVariables,
 }: DocumentActionButtonsProps) => {
   const { status } = doc;
 
-  if (
-    status === "INDEXING" ||
-    status === "PENDING_SUPERSESSION" ||
-    status === "SUPERSEDED"
-  ) {
+  // Block all actions while mid-process transitions are happening.
+  // SUPERSEDED is intentionally excluded here — deleting a superseded doc is allowed
+  // since its vectors have already been removed from ChromaDB during supersession.
+  if (status === "INDEXING" || status === "PENDING_SUPERSESSION") {
     return null;
   }
 
@@ -28,6 +29,15 @@ export const DocumentActionButtons = ({
 
   return (
     <div className="flex flex-col items-center gap-1">
+      {doc.status === "ACTIVE" && onEdit && (
+        <button
+          onClick={() => onEdit(doc)}
+          title="Edit metadata dokumen"
+          className="p-2 text-[#5a7080] hover:text-[#2d9596] hover:bg-[#2d9596]/10 rounded-lg transition-colors"
+        >
+          <Edit size={16} />
+        </button>
+      )}
       <button
         onClick={() => onDelete(doc.id, doc.name)}
         disabled={isDeleting}

@@ -39,6 +39,20 @@ export const adminApi = {
     });
   },
 
+  // Update document metadata
+  updateDocumentMetadata: async (
+    documentId: string,
+    metadata: { version?: string; year?: number; category?: string; status?: string }
+  ): Promise<{ id: string; updated_fields: string[]; chromadb_synced: boolean }> => {
+    return apiFetch(`/admin/documents/${documentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(metadata),
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+  },
+
   /*
     --- Indexing Job API Endpoints ---
   */
