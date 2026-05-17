@@ -22,3 +22,7 @@ postgres_data/
 docs
 .claude
 CLAUDE.md
+todo.md
+DOCUMENTATION-*
+FOLDER_STRUCTURE-*
+AGENTS.md

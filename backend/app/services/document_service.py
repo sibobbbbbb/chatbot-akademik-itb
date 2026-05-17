@@ -361,25 +361,43 @@ class DocumentService:
                         return
                     logger.info("TL-B3 confirmed new_doc=%s DONE", new_doc_id)
 
-                    # ── TL-B4 ────────────────────────────────────────────────────
-                    logger.info("TL-B4 deleting old embeddings old_doc=%s", old_doc_id_bg)
-                    await self._call_ai_delete(old_doc_id_bg)
-
-                    # ── TL-B5 ────────────────────────────────────────────────────
-                    logger.info("TL-B5 finalising new_doc=%s → ACTIVE  old_doc=%s → SUPERSEDED", new_doc_id, old_doc_id_bg)
-                    bg_old_doc.status = DocumentStatus.SUPERSEDED
-                    bg_db.add(bg_old_doc)
-                    bg_new_doc.status = DocumentStatus.ACTIVE
-                    bg_db.add(bg_new_doc)
-                    await bg_db.commit()
-                    logger.info("TL-B5 complete new_doc=%s ACTIVE", new_doc_id)
-
                 except Exception as e:
                     error = str(e)
-                    logger.error("[SAGA B] background task failed: %s", error)
+                    logger.error("[SAGA B] TL-B2/TL-B3 failed: %s", error)
                     await _compensate(error)
-                finally:
                     self._cleanup_file(file_path)
+                    return
+
+                # ── TL-B4 ────────────────────────────────────────────────────
+                # Separate try/except: failure here is "managed inconsistency" —
+                # v2 is already indexed so it becomes ACTIVE; v1 embedding was not
+                # removed so v1 also stays ACTIVE. Both docs remain queryable.
+                logger.info("TL-B4 deleting old embeddings old_doc=%s", old_doc_id_bg)
+                tl_b4_ok = True
+                try:
+                    await self._call_ai_delete(old_doc_id_bg)
+                except Exception as e:
+                    tl_b4_ok = False
+                    logger.warning(
+                        "[SAGA B] TL-B4 failed (managed inconsistency) old_doc=%s: %s",
+                        old_doc_id_bg, e,
+                    )
+
+                # ── TL-B5 ────────────────────────────────────────────────────
+                if tl_b4_ok:
+                    logger.info("TL-B5 finalising new_doc=%s → ACTIVE  old_doc=%s → SUPERSEDED", new_doc_id, old_doc_id_bg)
+                    bg_old_doc.status = DocumentStatus.SUPERSEDED
+                    bg_new_doc.status = DocumentStatus.ACTIVE
+                else:
+                    logger.info("TL-B5 managed inconsistency new_doc=%s → ACTIVE  old_doc=%s → ACTIVE", new_doc_id, old_doc_id_bg)
+                    bg_old_doc.status = DocumentStatus.ACTIVE
+                    bg_new_doc.status = DocumentStatus.ACTIVE
+
+                bg_db.add(bg_old_doc)
+                bg_db.add(bg_new_doc)
+                await bg_db.commit()
+                logger.info("TL-B5 complete new_doc=%s tl_b4_ok=%s", new_doc_id, tl_b4_ok)
+                self._cleanup_file(file_path)
 
         background_tasks.add_task(_run_saga_b_background, doc_in.id, old_doc_id, job.id, temp_path)
         
