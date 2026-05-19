@@ -61,7 +61,6 @@ const ChatPreview = () => (
                 <BookOpen size={9} className="text-[#7ab8c8]" />
               </div>
               <span className="truncate">Peraturan Akademik ITB</span>
-              <span className="ml-auto text-[#2d9596] font-semibold shrink-0">94%</span>
             </div>
           </div>
         </div>

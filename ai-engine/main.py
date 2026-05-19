@@ -535,9 +535,9 @@ def _build_sources_payload(
     reranked_docs: list,
     retriever: Any,
 ) -> list:
-    """Build the sources payload (top-1 chunk) for both streaming and sync endpoints."""
+    """Build the sources payload (all reranked chunks) for both streaming and sync endpoints."""
     sources_payload = []
-    for doc in reranked_docs[:1]:
+    for doc in reranked_docs:
         meta = doc.get('metadata', {})
         citation = _build_citation_name(doc)
 

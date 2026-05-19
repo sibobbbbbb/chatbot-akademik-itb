@@ -32,12 +32,14 @@ class CRUDAudit:
         user_identity: str = "ANONYMOUS",
         status: str = "SUCCESS",
         details: str = None,
+        resource_action: str = None,
     ) -> AuditLog:
         """
         Record activity into the audit_logs table.
         """
         log_entry = AuditLog(
             action=action,
+            resource_action=resource_action,
             endpoint=endpoint,
             user_identity=user_identity,
             status=status,

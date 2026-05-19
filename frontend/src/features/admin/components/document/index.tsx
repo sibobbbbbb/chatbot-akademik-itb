@@ -8,7 +8,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, Plus, Trash2, CheckCircle2, X } from "lucide-react";
+import { FileText, Plus, Trash2, CheckCircle2, X, AlertCircle } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   useDocuments,
@@ -63,6 +63,7 @@ export const DocumentManagementView = () => {
   "use no memo";
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -119,7 +120,13 @@ export const DocumentManagementView = () => {
 
   const handleConfirmDelete = () => {
     if (!deleteConfirm) return;
-    deleteMutation.mutate(deleteConfirm.id);
+    const targetName = deleteConfirm.name;
+    deleteMutation.mutate(deleteConfirm.id, {
+      onError: (err: Error) => {
+        setErrorBanner(err.message || `Gagal menghapus dokumen "${targetName}".`);
+        setTimeout(() => setErrorBanner(null), 8000);
+      },
+    });
     setDeleteConfirm(null);
   };
 
@@ -176,6 +183,17 @@ export const DocumentManagementView = () => {
               <span className="font-semibold">{successBanner}</span> berhasil diupload dan menunggu untuk diindeks.
             </p>
             <button onClick={() => setSuccessBanner(null)} className="text-emerald-500/60 hover:text-emerald-400 transition-colors">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* Error Banner */}
+        {errorBanner && (
+          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+            <AlertCircle size={18} className="text-red-400 shrink-0" />
+            <p className="text-sm text-red-300 flex-1">{errorBanner}</p>
+            <button onClick={() => setErrorBanner(null)} className="text-red-500/60 hover:text-red-400 transition-colors">
               <X size={16} />
             </button>
           </div>

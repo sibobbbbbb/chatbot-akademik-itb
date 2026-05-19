@@ -21,7 +21,7 @@ export const DocumentActionButtons = ({
   // Block all actions while mid-process transitions are happening.
   // SUPERSEDED is intentionally excluded here — deleting a superseded doc is allowed
   // since its vectors have already been removed from ChromaDB during supersession.
-  if (status === "INDEXING" || status === "PENDING_SUPERSESSION") {
+  if (status === "INDEXING" || status === "PENDING_SUPERSESSION" || status === "SUPERSEDED") {
     return null;
   }
 
