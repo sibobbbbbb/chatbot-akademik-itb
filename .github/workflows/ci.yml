@@ -21,11 +21,6 @@ jobs:
       run: |
         cd backend
         pip install -r requirements.txt
-    
-    - name: Run Alembic Migrations
-      run: |
-        cd backend
-        alembic upgrade head
 
   frontend-check:
     runs-on: ubuntu-latest
