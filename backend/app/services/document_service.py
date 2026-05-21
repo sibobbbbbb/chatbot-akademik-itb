@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Optional, Tuple
 
 from fastapi import UploadFile, HTTPException, BackgroundTasks
+from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud
@@ -34,7 +35,8 @@ class DocumentService:
         """Persist upload to shared volume and return the path."""
         upload_dir = os.environ.get("SHARED_UPLOADS_DIR", "/app/uploads")
         os.makedirs(upload_dir, exist_ok=True)
-        path = os.path.join(upload_dir, f"{doc_id}_{upload_file.filename}")
+        safe_name = os.path.basename(upload_file.filename or "file").replace("..", "")
+        path = os.path.join(upload_dir, f"{doc_id}_{safe_name}")
         async with aiofiles.open(path, "wb") as f:
             while chunk := await upload_file.read(1024 * 1024):
                 await f.write(chunk)
@@ -467,7 +469,16 @@ class DocumentService:
         if doc.status == DocumentStatus.ACTIVE:
             await self._call_ai_delete(document_id)
 
-        await crud.document.delete(db, id=document_id)
+        try:
+            await crud.document.delete(db, id=document_id)
+        except IntegrityError:
+            await db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Gagal Menghapus Dokumen ini, Hapus terlebih dahulu versi terbaru yang menggantikan versi yang akan dihapus."
+                ),
+            )
         return {"id": document_id, "message": "Document successfully deleted"}
 
     async def update_metadata(

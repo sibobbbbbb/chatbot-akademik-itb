@@ -21,7 +21,7 @@ export const DocumentActionButtons = ({
   // Block all actions while mid-process transitions are happening.
   // SUPERSEDED is intentionally excluded here — deleting a superseded doc is allowed
   // since its vectors have already been removed from ChromaDB during supersession.
-  if (status === "INDEXING" || status === "PENDING_SUPERSESSION" || status === "SUPERSEDED") {
+  if (status === "INDEXING" || status === "PENDING_SUPERSESSION") {
     return null;
   }
 
@@ -51,7 +51,7 @@ export const DocumentActionButtons = ({
         )}
       </button>
       {status === "FAILED" && (
-        <p className="text-[10px] text-[#5a7080] text-center leading-tight max-w-[90px]">
+        <p className="text-[10px] text-[#5a7080] text-center leading-tight max-w-22.5">
           Pengindeksan gagal. Hapus dan upload ulang untuk mencoba lagi.
         </p>
       )}
