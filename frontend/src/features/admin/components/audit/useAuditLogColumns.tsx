@@ -10,10 +10,10 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "timestamp",
         accessorFn: (row) => row.timestamp,
-        header: "Timestamp (UTC)",
+        header: "Waktu (UTC)",
         cell: ({ row }) => (
-          <span className="text-xs text-gray-500">
-            {new Date(row.original.timestamp).toLocaleString("en-US", {
+          <span className="text-xs text-[#5a7080]">
+            {new Date(row.original.timestamp).toLocaleString("id-ID", {
               year: "numeric",
               month: "short",
               day: "numeric",
@@ -28,9 +28,9 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "user",
         accessorFn: (row) => row.user_identity,
-        header: "User (NIM/Email)",
+        header: "Pengguna (NIM/Email)",
         cell: ({ row }) => (
-          <span className="font-medium text-gray-800 text-sm">
+          <span className="font-medium text-white text-sm">
             {row.original.user_identity}
           </span>
         ),
@@ -39,12 +39,12 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "action",
         accessorFn: (row) => `${row.action} ${row.endpoint}`,
-        header: "Action & Endpoint",
+        header: "Aksi & Endpoint",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
             <MethodBadge method={row.original.action} />
             <span
-              className="text-gray-600 font-mono text-xs"
+              className="text-[#8a9bb0] font-mono text-xs"
               title={row.original.endpoint}
             >
               {row.original.endpoint.length > 35
@@ -65,17 +65,17 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "details",
         accessorFn: (row) => row.details ?? "",
-        header: "Details",
+        header: "Detail",
         cell: ({ row }) =>
           row.original.details ? (
             <p
-              className="text-xs text-gray-500 truncate max-w-xs"
+              className="text-xs text-[#5a7080] truncate max-w-xs"
               title={row.original.details}
             >
               {row.original.details}
             </p>
           ) : (
-            <span className="text-xs text-gray-300">—</span>
+            <span className="text-xs text-[#3a4d5e]">—</span>
           ),
         enableSorting: false,
       },

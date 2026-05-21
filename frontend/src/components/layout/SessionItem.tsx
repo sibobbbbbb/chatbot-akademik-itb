@@ -17,23 +17,23 @@ export const SessionItem = ({
       className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-colors
                   ${
                     isActive
-                      ? 'bg-blue-50 border border-blue-100'
-                      : 'hover:bg-gray-50 border border-transparent'
+                      ? 'bg-[#1e3a5f]/25 border border-[#1e3a5f]/40'
+                      : 'hover:bg-[#162030] border border-transparent'
                   }`}
     >
       <MessageSquare
         size={18}
-        className={isActive ? 'text-blue-600 shrink-0 mt-0.5' : 'text-gray-400 shrink-0 mt-0.5'}
+        className={isActive ? 'text-[#2d9596] shrink-0 mt-0.5' : 'text-[#5a7080] shrink-0 mt-0.5'}
       />
       <div className="flex-1 min-w-0">
         <p
           className={`text-sm font-medium truncate ${
-            isActive ? 'text-blue-700' : 'text-gray-700'
+            isActive ? 'text-[#2d9596]' : 'text-[#8a9bb0]'
           }`}
         >
           {session.title}
         </p>
-        <p className="text-xs text-gray-400 mt-0.5">
+        <p className="text-xs text-[#5a7080] mt-0.5">
           {formatSessionDate(session.updated_at)}
         </p>
       </div>

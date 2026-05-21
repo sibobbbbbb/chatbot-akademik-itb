@@ -38,25 +38,25 @@ export const GenericDesktopTable = <T,>({
   const totalRows = table.getFilteredRowModel().rows.length;
 
   return (
-    <div className="hidden md:flex bg-white rounded-2xl border border-gray-200 shadow-sm flex-1 flex-col min-h-0 overflow-hidden">
+    <div className="hidden md:flex bg-[#111822] rounded-2xl border border-[#192435] flex-1 flex-col min-h-0 overflow-hidden">
       {/* Scrollable table area */}
       <div className="overflow-auto flex-1">
         <table className="w-full table-fixed text-left text-sm">
           {colgroup}
 
           {/* Header */}
-          <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
+          <thead className="bg-[#162030] border-b border-[#192435] sticky top-0 z-10">
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
                 {hg.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="py-3 px-4 text-xs font-semibold text-gray-500 tracking-wide uppercase"
+                    className="py-3 px-4 text-xs font-semibold text-[#5a7080] tracking-wide uppercase"
                   >
                     {header.column.getCanSort() ? (
                       <button
                         onClick={header.column.getToggleSortingHandler()}
-                        className="flex items-center gap-1.5 hover:text-gray-800 transition-colors"
+                        className="flex items-center gap-1.5 hover:text-[#8a9bb0] transition-colors"
                       >
                         {flexRender(
                           header.column.columnDef.header,
@@ -77,7 +77,7 @@ export const GenericDesktopTable = <T,>({
           </thead>
 
           {/* Body */}
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-[#192435]">
             {isLoading && (
               <tr>
                 <td colSpan={columnCount} className="text-center">
@@ -85,9 +85,9 @@ export const GenericDesktopTable = <T,>({
                     <Loader2
                       className="animate-spin mb-1"
                       size={22}
-                      style={{ color: APP_COLORS.ITB_NAVY }}
+                      style={{ color: APP_COLORS.CYAN }}
                     />
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-[#5a7080]">
                       {loadingText ?? `Loading ${entityLabel}s...`}
                     </p>
                   </div>
@@ -99,7 +99,7 @@ export const GenericDesktopTable = <T,>({
               <tr>
                 <td colSpan={columnCount} className="text-center">
                   <div className="flex items-center justify-center h-52">
-                    <p className="text-sm text-red-500">
+                    <p className="text-sm text-red-400">
                       {errorText ??
                         `Failed to load ${entityLabel} data. Please try again.`}
                     </p>
@@ -113,7 +113,7 @@ export const GenericDesktopTable = <T,>({
               table.getRowModel().rows.map((row) => (
                 <tr
                   key={row.id}
-                  className="hover:bg-gray-50/60 transition-colors"
+                  className="hover:bg-[#162030]/60 transition-colors"
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className="py-3 px-4">
@@ -133,16 +133,16 @@ export const GenericDesktopTable = <T,>({
                   <td colSpan={columnCount} className="text-center">
                     <div className="flex flex-col items-center justify-center h-52 gap-2">
                       {EmptyIcon ?? (
-                        <FileText size={36} className="text-gray-200" />
+                        <FileText size={36} className="text-[#2a3d50]" />
                       )}
-                      <p className="text-gray-400 font-medium">
+                      <p className="text-[#5a7080] font-medium">
                         {hasFilter
                           ? (emptyFilterText ??
                             `No ${entityLabel}s match your search or filter.`)
                           : (emptyText ?? `No ${entityLabel}s found.`)}
                       </p>
                       {!hasFilter && emptyActionHint && (
-                        <p className="text-gray-300 text-xs">
+                        <p className="text-[#3a4d5e] text-xs">
                           {emptyActionHint}
                         </p>
                       )}
@@ -155,8 +155,8 @@ export const GenericDesktopTable = <T,>({
       </div>
 
       {/* Pagination Footer */}
-      <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50/50 shrink-0">
-        <p className="text-xs text-gray-400">
+      <div className="flex items-center justify-between px-4 py-3 border-t border-[#192435] bg-[#162030] shrink-0">
+        <p className="text-xs text-[#5a7080]">
           {totalRows} {entityLabel}
           {totalRows !== 1 ? "s" : ""}
           {hasFilter ? " found" : " total"}
@@ -166,7 +166,7 @@ export const GenericDesktopTable = <T,>({
           <select
             value={table.getState().pagination.pageSize}
             onChange={(e) => table.setPageSize(Number(e.target.value))}
-            className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-600 outline-none cursor-pointer"
+            className="text-xs border border-[#1e2d3d] rounded-lg px-2 py-1.5 bg-[#111822] text-[#8a9bb0] outline-none cursor-pointer"
           >
             {[5, 10, 20, 50].map((size) => (
               <option key={size} value={size}>
@@ -175,7 +175,7 @@ export const GenericDesktopTable = <T,>({
             ))}
           </select>
 
-          <span className="text-xs text-gray-400 min-w-12 text-center">
+          <span className="text-xs text-[#5a7080] min-w-12 text-center">
             {table.getState().pagination.pageIndex + 1} /{" "}
             {table.getPageCount() || 1}
           </span>
@@ -184,14 +184,14 @@ export const GenericDesktopTable = <T,>({
             <button
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-[#1e2d3d] bg-[#111822] text-[#8a9bb0] hover:bg-[#162030] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronLeft size={14} />
             </button>
             <button
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-[#1e2d3d] bg-[#111822] text-[#8a9bb0] hover:bg-[#162030] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronRight size={14} />
             </button>

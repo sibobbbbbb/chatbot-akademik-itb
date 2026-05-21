@@ -3,6 +3,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
     UploadFile,
     File,
     Form,
@@ -28,7 +29,7 @@ async def get_users(
     db: AsyncSession = Depends(deps.get_session),
     current_super_admin: User = Depends(deps.get_current_super_admin),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(default=100, le=500),
 ) -> Any:
     """Retrieve list of all users with pagination. Requires Super Admin privileges."""
     
@@ -117,7 +118,7 @@ async def get_all_documents(
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(default=100, le=500),
 ) -> Any:
     """Retrieve all documents (Admin only)."""
     documents = await crud.document.get_multi_by_filters(db, offset=skip, limit=limit)
@@ -143,7 +144,7 @@ async def get_document_detail(
     return doc
 
 
-@router.post("/documents/upload")
+@router.post("/documents/upload", status_code=202)
 async def upload_new_document(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(deps.get_session),
@@ -151,28 +152,34 @@ async def upload_new_document(
     # --- Form Data Fields ---
     file: UploadFile = File(...),
     name: str = Form(..., description="Document name/Major category"),
-    version: str = Form(..., description="Document version, e.g: v1, v2, etc."),
+    version: Optional[str] = Form(None, description="Document version, e.g: v1, v2, etc."),
     year: Optional[int] = Form(None, description="Year the document is effective"),
     category: Optional[str] = Form(None),
     access_level: AccessLevel = Form(AccessLevel.PUBLIC),
     replaces_id: Optional[str] = Form(
-        None, description="ID of old document being replaced"
+        None, description="ID of old document being replaced (triggers supersession saga)"
     ),
     description: Optional[str] = Form(None),
 ) -> Any:
-    """Upload a new document, auto-detect replaces_id, and trigger AI Indexing."""
-
-    # Validate file type
-    file_type = [
+    """
+    Upload a document.
+    Returns 202 Accepted with document_id and job_id for status polling.
+    """
+    allowed_types = {
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ]
-    if file.content_type not in file_type:
+    }
+    if file.content_type not in allowed_types:
         raise HTTPException(
             status_code=400, detail="Only PDF and XLSX files are allowed."
         )
 
-    # Prepare Document object for creation
+    MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
+    if file.size and file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413, detail="File terlalu besar. Maksimum ukuran file adalah 50 MB."
+        )
+
     doc_in = Document(
         filename=file.filename,
         name=name,
@@ -182,12 +189,10 @@ async def upload_new_document(
         access_level=access_level,
         replaces_id=replaces_id,
         description=description,
-        is_active=True,
         uploaded_by=current_admin.id,
     )
 
-    # Execute orchestration via Service
-    new_doc = await services.document_service.upload_document(
+    new_doc, job = await services.document_service.handle_upload(
         db=db,
         upload_file=file,
         doc_in=doc_in,
@@ -196,10 +201,16 @@ async def upload_new_document(
     )
 
     return {
-        "id": new_doc.id,
+        "document_id": new_doc.id,
+        "job_id": job.id,
         "name": new_doc.name,
-        "version": new_doc.version,
-        "message": "Document uploaded successfully and is being processed for AI indexing.",
+        "status": new_doc.status,
+        "superseded_id": new_doc.replaces_id,
+        "message": (
+            "Document supersession complete."
+            if new_doc.replaces_id
+            else "Document uploaded and indexed successfully."
+        ),
     }
 
 
@@ -240,40 +251,6 @@ async def delete_document(
     return result
 
 
-@router.post("/documents/{document_id}/activate")
-async def activate_document(
-    document_id: str,
-    db: AsyncSession = Depends(deps.get_session),
-    current_admin: User = Depends(deps.get_current_admin_user),
-):
-    """Activate a document for versioning purposes."""
-    updated_doc = await services.document_service.update_metadata(
-        db, document_id, {"is_active": True}
-    )
-    return {
-        "id": updated_doc.id,
-        "is_active": updated_doc.is_active,
-        "chromadb_synced": True,
-    }
-
-
-@router.post("/documents/{document_id}/deactivate")
-async def deactivate_document(
-    document_id: str,
-    db: AsyncSession = Depends(deps.get_session),
-    current_admin: User = Depends(deps.get_current_admin_user),
-):
-    """Deactivate a document for versioning purposes."""
-    updated_doc = await services.document_service.update_metadata(
-        db, document_id, {"is_active": False}
-    )
-    return {
-        "id": updated_doc.id,
-        "is_active": updated_doc.is_active,
-        "chromadb_synced": True,
-    }
-
-
 # --- INDEXING JOBS MANAGEMENT
 
 @router.get("/indexing")
@@ -281,7 +258,7 @@ async def get_all_indexing_jobs(
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     skip: int = 0,
-    limit: int = 50,
+    limit: int = Query(default=50, le=500),
 ) -> Any:
     """Retrieve all indexing jobs for monitoring."""
 
@@ -315,7 +292,7 @@ async def get_audit_logs(
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(default=100, le=500),
 ) -> Any:
     """Retrieve audit logs to display on the Admin Dashboard."""
 

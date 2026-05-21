@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -7,47 +7,63 @@ import {
   getSortedRowModel,
   type SortingState,
 } from "@tanstack/react-table";
-import { FileText, Plus, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { FileText, Plus, Trash2, CheckCircle2, X, AlertCircle } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   useDocuments,
   useDeleteDocument,
-  useToggleDocument,
+  useIndexingJobs,
+  adminKeys,
 } from "../../api/useAdminQueries";
 import { UploadDocumentModal } from "./UploadDocumentModal";
+import { EditDocumentModal } from "./EditDocumentModal";
 import { APP_COLORS } from "@/utils/constants";
 import { useDocumentColumns } from "./useDocumentColumns";
 import { DocumentActionButtons } from "./DocumentActionButtons";
-import { AccessBadge } from "./AccessBadge";
 import { StatusBadge } from "./StatusBadge";
 import { TableToolbar } from "../shared/TableToolbar";
 import { GenericDesktopTable } from "../shared/GenericDesktopTable";
 import { GenericMobileCardList } from "../shared/GenericMobileCardList";
+import type { DocumentStatus, DocumentData } from "../../types";
 
-type StatusFilter = "all" | "active" | "replaced";
+type StatusFilter = "all" | DocumentStatus;
 
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "replaced", label: "Replaced" },
+  { value: "all", label: "Semua" },
+  { value: "ACTIVE", label: "Aktif" },
+  { value: "INDEXING", label: "Diindeks" },
+  { value: "PENDING_SUPERSESSION", label: "Pending Penggantian" },
+  { value: "SUPERSEDED", label: "Digantikan" },
+  { value: "FAILED", label: "Gagal" },
 ];
 
 const DOCUMENT_COLGROUP = (
   <colgroup>
-    <col style={{ width: "35%" }} />
-    <col style={{ width: "12%" }} />
+    <col style={{ width: "34%" }} />
+    <col style={{ width: "10%" }} />
+    <col style={{ width: "8%" }} />
+    <col style={{ width: "18%" }} />
+    <col style={{ width: "14%" }} />
     <col style={{ width: "16%" }} />
-    <col style={{ width: "12%" }} />
-    <col style={{ width: "13%" }} />
-    <col style={{ width: "12%" }} />
   </colgroup>
 );
 
 type DeleteConfirmState = { id: string; name: string };
 
+const STATUS_LEFT_BORDER: Record<string, string> = {
+  ACTIVE: "border-l-4 border-l-emerald-500/60",
+  INDEXING: "border-l-4 border-l-blue-500/60",
+  PENDING_SUPERSESSION: "border-l-4 border-l-amber-500/60",
+  SUPERSEDED: "border-l-4 border-l-zinc-500/40",
+  FAILED: "border-l-4 border-l-red-500/60",
+};
+
 export const DocumentManagementView = () => {
   "use no memo";
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -57,34 +73,66 @@ export const DocumentManagementView = () => {
 
   const { data: response, isLoading, isError } = useDocuments(0, 100);
   const deleteMutation = useDeleteDocument();
-  const toggleMutation = useToggleDocument();
+  
+  // Polling indexing jobs to auto-refresh document status
+  const queryClient = useQueryClient();
+  const { data: jobsResponse } = useIndexingJobs(0, 50);
+
+  // Auto-refresh logic: if we see any completed/failed job, we invalidate the documents query
+  // to fetch the latest statuses ("ACTIVE" or "FAILED") instead of "INDEXING".
+  // We keep track of finished jobs in a ref to only invalidate once per finished job.
+  const [finishedJobs, setFinishedJobs] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!jobsResponse?.data) return;
+    
+    let shouldInvalidate = false;
+    const newFinishedJobs = new Set(finishedJobs);
+
+    jobsResponse.data.forEach((job) => {
+      if ((job.status === "done" || job.status === "failed") && !finishedJobs.has(job.id)) {
+        shouldInvalidate = true;
+        newFinishedJobs.add(job.id);
+      }
+    });
+
+    if (shouldInvalidate) {
+      setFinishedJobs(newFinishedJobs);
+      queryClient.invalidateQueries({ queryKey: adminKeys.documents });
+    }
+  }, [jobsResponse?.data, finishedJobs, queryClient]);
 
   const tableData = useMemo(() => {
     const docs = response?.data ?? [];
-    if (statusFilter === "active") return docs.filter((d) => d.is_active);
-    if (statusFilter === "replaced") return docs.filter((d) => !d.is_active);
-    return docs;
+    if (statusFilter === "all") return docs;
+    return docs.filter((d) => d.status === statusFilter);
   }, [response?.data, statusFilter]);
+
+  const [editDoc, setEditDoc] = useState<DocumentData | null>(null);
 
   const handleDelete = (id: string, name: string) => {
     setDeleteConfirm({ id, name });
   };
 
+  const handleEdit = (doc: DocumentData) => {
+    setEditDoc(doc);
+  };
+
   const handleConfirmDelete = () => {
     if (!deleteConfirm) return;
-    deleteMutation.mutate(deleteConfirm.id);
+    const targetName = deleteConfirm.name;
+    deleteMutation.mutate(deleteConfirm.id, {
+      onError: (err: Error) => {
+        setErrorBanner(err.message || `Gagal menghapus dokumen "${targetName}".`);
+        setTimeout(() => setErrorBanner(null), 8000);
+      },
+    });
     setDeleteConfirm(null);
   };
 
-  const handleToggle = (id: string, activate: boolean) => {
-    toggleMutation.mutate({ id, activate });
-  };
-
   const columns = useDocumentColumns({
-    onToggle: handleToggle,
     onDelete: handleDelete,
-    toggleIsPending: toggleMutation.isPending,
-    toggleVariables: toggleMutation.variables,
+    onEdit: handleEdit,
     deleteIsPending: deleteMutation.isPending,
     deleteVariables: deleteMutation.variables,
   });
@@ -110,11 +158,11 @@ export const DocumentManagementView = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              RAG Document Management
+            <h1 className="text-2xl font-bold text-white">
+              Manajemen Dokumen RAG
             </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Manage the knowledge base for ITB Chatbot.
+            <p className="text-sm text-[#5a7080] mt-1">
+              Kelola pengetahuan Bot Chat Akademik ITB.
             </p>
           </div>
           <button
@@ -123,15 +171,39 @@ export const DocumentManagementView = () => {
             style={{ backgroundColor: APP_COLORS.ITB_NAVY }}
           >
             <Plus size={17} />
-            Upload Document
+            Upload Dokumen
           </button>
         </div>
+
+        {/* Success Banner */}
+        {successBanner && (
+          <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+            <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
+            <p className="text-sm text-emerald-300 flex-1">
+              <span className="font-semibold">{successBanner}</span> berhasil diupload dan menunggu untuk diindeks.
+            </p>
+            <button onClick={() => setSuccessBanner(null)} className="text-emerald-500/60 hover:text-emerald-400 transition-colors">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* Error Banner */}
+        {errorBanner && (
+          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+            <AlertCircle size={18} className="text-red-400 shrink-0" />
+            <p className="text-sm text-red-300 flex-1">{errorBanner}</p>
+            <button onClick={() => setErrorBanner(null)} className="text-red-500/60 hover:text-red-400 transition-colors">
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         {/* Toolbar */}
         <TableToolbar
           globalFilter={globalFilter}
           onGlobalFilterChange={setGlobalFilter}
-          searchPlaceholder="Search by name or filename..."
+          searchPlaceholder="Cari berdasarkan nama atau nama file..."
           filterValue={statusFilter}
           onFilterChange={setStatusFilter}
           filterOptions={STATUS_FILTER_OPTIONS}
@@ -144,28 +216,28 @@ export const DocumentManagementView = () => {
           isError={isError}
           hasFilter={hasFilter}
           entityLabel="document"
-          loadingText="Loading documents..."
-          errorText="Failed to load document data."
-          emptyText="No documents uploaded yet."
-          emptyFilterText="No documents match your search or filter."
-          EmptyIcon={<FileText size={36} className="text-gray-200" />}
+          loadingText="Memuat dokumen..."
+          errorText="Gagal memuat data dokumen."
+          emptyText="Belum ada dokumen yang diupload."
+          emptyFilterText="Tidak ada dokumen yang cocok dengan pencarian."
+          EmptyIcon={<FileText size={36} className="text-[#2a3d50]" />}
           renderCard={(row) => {
             const doc = row.original;
             return (
               <div
                 key={doc.id}
-                className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 flex flex-col gap-3"
+                className={`bg-[#111822] rounded-2xl border border-[#192435] p-4 flex flex-col gap-3 ${STATUS_LEFT_BORDER[doc.status] ?? ""}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
+                    <div className="p-2 bg-[#1e3a5f]/20 text-[#2d9596] rounded-lg shrink-0">
                       <FileText size={16} />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 truncate text-sm">
+                      <p className="font-semibold text-white truncate text-sm">
                         {doc.name}
                       </p>
-                      <p className="text-xs text-gray-400 truncate">
+                      <p className="text-xs text-[#5a7080] truncate">
                         {doc.filename}
                       </p>
                     </div>
@@ -173,29 +245,28 @@ export const DocumentManagementView = () => {
                   <div className="shrink-0">
                     <DocumentActionButtons
                       doc={doc}
-                      onToggle={handleToggle}
                       onDelete={handleDelete}
-                      toggleIsPending={toggleMutation.isPending}
-                      toggleVariables={toggleMutation.variables}
+                      onEdit={handleEdit}
                       deleteIsPending={deleteMutation.isPending}
                       deleteVariables={deleteMutation.variables}
                     />
                   </div>
                 </div>
                 <div className="flex items-center flex-wrap gap-2">
-                  <span className="inline-flex px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">
+                  <span className="inline-flex px-2 py-1 rounded-md bg-[#162030] text-[#8a9bb0] text-xs font-medium border border-[#1e2d3d]">
                     {doc.version}
                   </span>
                   {doc.year && (
-                    <span className="text-xs text-gray-400">{doc.year}</span>
+                    <span className="inline-flex px-2 py-1 rounded-md bg-[#162030] text-[#5a7080] text-xs font-medium border border-[#1e2d3d]">
+                      {doc.year}
+                    </span>
                   )}
                   {doc.category && (
-                    <span className="text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2 py-1 rounded-md">
+                    <span className="text-xs text-[#5a7080] bg-[#162030] border border-[#1e2d3d] px-2 py-1 rounded-md">
                       {doc.category}
                     </span>
                   )}
-                  <AccessBadge level={doc.access_level} />
-                  <StatusBadge isActive={doc.is_active} />
+                  <StatusBadge status={doc.status} />
                 </div>
               </div>
             );
@@ -210,40 +281,62 @@ export const DocumentManagementView = () => {
           isError={isError}
           hasFilter={hasFilter}
           entityLabel="document"
-          loadingText="Loading documents..."
-          errorText="Failed to load document data. Please try again."
-          emptyText="No documents uploaded yet."
-          emptyFilterText="No documents match your search or filter."
-          emptyActionHint='Click "Upload Document" to add your first document.'
-          EmptyIcon={<FileText size={36} className="text-gray-200" />}
+          loadingText="Memuat dokumen..."
+          errorText="Gagal memuat data dokumen. Silakan coba lagi."
+          emptyText="Belum ada dokumen yang diupload."
+          emptyFilterText="Tidak ada dokumen yang cocok dengan pencarian."
+          emptyActionHint='Klik "Upload Dokumen" untuk menambahkan dokumen pertama.'
+          EmptyIcon={<FileText size={36} className="text-[#2a3d50]" />}
           colgroup={DOCUMENT_COLGROUP}
         />
 
         <UploadDocumentModal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
+          onSuccess={(name) => {
+            setSuccessBanner(name);
+            setTimeout(() => setSuccessBanner(null), 5000);
+          }}
         />
+
+        {/* Mobile FAB */}
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="fixed bottom-6 right-6 z-30 sm:hidden w-14 h-14 rounded-full bg-[#1e3a5f] text-white flex items-center justify-center shadow-xl hover:bg-[#1e3a5f]/80 active:scale-95 transition-all duration-200"
+          aria-label="Upload document"
+        >
+          <Plus size={24} />
+        </button>
       </div>
 
       <ConfirmDialog
         open={!!deleteConfirm}
         variant="danger"
         icon={<Trash2 size={22} />}
-        title="Delete Document"
+        title="Hapus Dokumen"
         description={
           <>
-            Permanently delete{" "}
-            <span className="font-medium text-gray-700">
+            Apakah anda yakin ingin menghapus dokumen{" "}
+            <span className="font-semibold text-white">
               {deleteConfirm?.name}
             </span>
-            ? This will remove it from the AI knowledge base and cannot be
-            undone.
+            ? Dokumen ini akan dihapus dari pengetahuan bot dan tidak dapat dikembalikan.
           </>
         }
-        confirmLabel="Yes, Delete"
+        confirmLabel="Ya, Hapus"
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteConfirm(null)}
+      />
+
+      <EditDocumentModal
+        isOpen={!!editDoc}
+        onClose={() => setEditDoc(null)}
+        document={editDoc}
+        onSuccess={() => {
+          setSuccessBanner(`Metadata ${editDoc?.name} berhasil diupdate.`);
+          setTimeout(() => setSuccessBanner(null), 5000);
+        }}
       />
     </>
   );

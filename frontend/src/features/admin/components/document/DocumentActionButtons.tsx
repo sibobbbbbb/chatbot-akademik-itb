@@ -1,57 +1,48 @@
-import { Loader2, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
+import { Loader2, Trash2, Edit } from "lucide-react";
 import type { DocumentData } from "../../types";
 
 export interface DocumentActionButtonsProps {
   doc: DocumentData;
-  onToggle: (id: string, activate: boolean) => void;
   onDelete: (id: string, name: string) => void;
-  toggleIsPending: boolean;
-  toggleVariables: { id: string; activate: boolean } | undefined;
+  onEdit?: (doc: DocumentData) => void;
   deleteIsPending: boolean;
   deleteVariables: string | undefined;
 }
 
 export const DocumentActionButtons = ({
   doc,
-  onToggle,
   onDelete,
-  toggleIsPending,
-  toggleVariables,
+  onEdit,
   deleteIsPending,
   deleteVariables,
 }: DocumentActionButtonsProps) => {
-  const isToggling = toggleIsPending && toggleVariables?.id === doc.id;
+  const { status } = doc;
+
+  // Block all actions while mid-process transitions are happening.
+  // SUPERSEDED is intentionally excluded here — deleting a superseded doc is allowed
+  // since its vectors have already been removed from ChromaDB during supersession.
+  if (status === "INDEXING" || status === "PENDING_SUPERSESSION") {
+    return null;
+  }
+
   const isDeleting = deleteIsPending && deleteVariables === doc.id;
-  const isBusy = isToggling || isDeleting;
 
   return (
-    <div className="flex items-center gap-1">
-      {/* Toggle active/inactive */}
-      <button
-        onClick={() => onToggle(doc.id, !doc.is_active)}
-        disabled={isBusy}
-        title={doc.is_active ? "Deactivate document" : "Activate document"}
-        className={`p-2 rounded-lg transition-colors disabled:opacity-40 ${
-          doc.is_active
-            ? "text-emerald-500 hover:text-emerald-700 hover:bg-emerald-50"
-            : "text-gray-400 hover:text-emerald-600 hover:bg-emerald-50"
-        }`}
-      >
-        {isToggling ? (
-          <Loader2 size={16} className="animate-spin" />
-        ) : doc.is_active ? (
-          <ToggleRight size={18} />
-        ) : (
-          <ToggleLeft size={18} />
-        )}
-      </button>
-
-      {/* Delete */}
+    <div className="flex flex-col items-center gap-1">
+      {doc.status === "ACTIVE" && onEdit && (
+        <button
+          onClick={() => onEdit(doc)}
+          title="Edit metadata dokumen"
+          className="p-2 text-[#5a7080] hover:text-[#2d9596] hover:bg-[#2d9596]/10 rounded-lg transition-colors"
+        >
+          <Edit size={16} />
+        </button>
+      )}
       <button
         onClick={() => onDelete(doc.id, doc.name)}
-        disabled={isBusy}
-        title="Delete document"
-        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
+        disabled={isDeleting}
+        title="Hapus dokumen"
+        className="p-2 text-[#5a7080] hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
       >
         {isDeleting ? (
           <Loader2 size={16} className="animate-spin" />
@@ -59,6 +50,11 @@ export const DocumentActionButtons = ({
           <Trash2 size={16} />
         )}
       </button>
+      {status === "FAILED" && (
+        <p className="text-[10px] text-[#5a7080] text-center leading-tight max-w-22.5">
+          Pengindeksan gagal. Hapus dan upload ulang untuk mencoba lagi.
+        </p>
+      )}
     </div>
   );
 };

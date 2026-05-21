@@ -1,11 +1,24 @@
 // Chat Message Types
 export type MessageSender = 'user' | 'bot';
 
+export interface Source {
+  document_id: string | null;
+  document_name: string;
+  document_version: string | null;
+  chunk_index: number | null;
+  snippet: string;
+  previous_snippet?: string | null;
+  next_snippet?: string | null;
+  page_number?: number | null;
+  similarity_score: number;
+}
+
 export interface ChatMessage {
   id: string;
   sender: MessageSender;
   content: string;
   created_at: string;
+  sources?: Source[];
 }
 
 export interface ChatSession {
@@ -51,4 +64,6 @@ export interface SidebarProps {
   currentSessionId?: string;
   onNewChat: () => void;
   onSelectSession: (sessionId: string) => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }

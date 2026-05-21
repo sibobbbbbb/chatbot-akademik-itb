@@ -19,10 +19,12 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - shared_uploads:/app/uploads
     env_file:
       - ./backend/.env
     depends_on:
       - db
+      - ai-engine
     networks:
       - app-network
 
@@ -33,11 +35,40 @@ services:
     env_file:
       - ./backend/.env
     ports:
-      - "5434:5432"
+      - "5435:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - app-network
+
+  # AI ENGINE (RAG Pipeline)
+  ai-engine:
+    build: ./ai-engine
+    container_name: chatbot-ai-engine
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./ai-engine/app:/app/app
+      - ./ai-engine/main.py:/app/main.py
+      - ./ai-engine/document_titles.json:/app/document_titles.json
+      - ./ai-engine/chroma_db:/app/chroma_db
+      - ./ai-engine/indices:/app/indices
+      - shared_uploads:/app/uploads
+      - ./ai-engine/documents:/app/documents:ro
+      - ./ai-engine/traces:/app/traces
+      - ai_engine_hf_cache:/app/.cache/huggingface
+
+    env_file:
+      - ./ai-engine/.env
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
 networks:
   app-network:
@@ -45,3 +76,8 @@ networks:
 
 volumes:
   postgres_data:
+  shared_uploads:
+  ai_engine_chroma:
+  ai_engine_indices:
+  ai_engine_uploads:
+  ai_engine_hf_cache:

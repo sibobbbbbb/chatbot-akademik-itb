@@ -45,12 +45,13 @@ export const useDeleteDocument = () => {
   });
 };
 
-// Hook for Activate/Deactivate Document
-export const useToggleDocument = () => {
+// Hook for Update Document
+export const useUpdateDocument = () => {
   const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: ({ id, activate }: { id: string; activate: boolean }) =>
-      adminApi.toggleDocument(id, activate),
+    mutationFn: ({ id, metadata }: { id: string, metadata: { version?: string; year?: number; category?: string; status?: string } }) => 
+      adminApi.updateDocumentMetadata(id, metadata),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminKeys.documents });
     },

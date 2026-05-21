@@ -18,7 +18,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
   if (!response.ok) {
     if (response.status === 401) {
       if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       }
     }
     

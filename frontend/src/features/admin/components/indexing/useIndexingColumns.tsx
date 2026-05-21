@@ -12,23 +12,23 @@ export const useIndexingColumns = (): ColumnDef<IndexingJob>[] =>
         accessorFn: (row) => row.id,
         header: "Job ID",
         cell: ({ row }) => (
-          <span className="font-medium text-gray-900">#{row.original.id}</span>
+          <span className="font-medium text-white">#{row.original.id}</span>
         ),
         enableSorting: true,
       },
       {
         id: "document",
         accessorFn: (row) => `${row.document_name} ${row.document_id}`,
-        header: "Document",
+        header: "Dokumen",
         cell: ({ row }) => (
           <div>
             <p
-              className="font-medium text-gray-900 truncate max-w-50"
+              className="font-medium text-white truncate max-w-50"
               title={row.original.document_name}
             >
-              {row.original.document_name || "Unknown Document"}
+              {row.original.document_name || "Dokumen Tidak Diketahui"}
             </p>
-            <p className="text-gray-400 text-[10px] mt-0.5 font-mono">
+            <p className="text-[#5a7080] text-[10px] mt-0.5 font-mono">
               ID: {row.original.document_id.split("-")[0]}
             </p>
           </div>
@@ -38,14 +38,14 @@ export const useIndexingColumns = (): ColumnDef<IndexingJob>[] =>
       {
         id: "status",
         accessorFn: (row) => row.status,
-        header: "Process Status",
+        header: "Status",
         cell: ({ row }) => <IndexingStatusBadge status={row.original.status} />,
         enableSorting: true,
       },
       {
         id: "progress",
         accessorFn: (row) => row.progress_pct,
-        header: "Progress",
+        header: "Progres",
         cell: ({ row }) => (
           <IndexingProgressBar
             status={row.original.status}
@@ -58,11 +58,11 @@ export const useIndexingColumns = (): ColumnDef<IndexingJob>[] =>
       {
         id: "created_at",
         accessorFn: (row) => row.created_at,
-        header: "Start Time",
+        header: "Waktu Mulai",
         cell: ({ row }) => (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-[#5a7080]">
             {row.original.created_at
-              ? new Date(row.original.created_at).toLocaleString("en-US")
+              ? new Date(row.original.created_at).toLocaleString("id-ID")
               : "—"}
           </span>
         ),

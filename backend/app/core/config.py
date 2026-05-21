@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # CORS
     ORIGINS: list[str] = []
 
+    # Shared uploads directory
+    SHARED_UPLOADS_DIR: str = "/app/uploads"
+
     # Config
     model_config = SettingsConfigDict(
         env_file=".env", 

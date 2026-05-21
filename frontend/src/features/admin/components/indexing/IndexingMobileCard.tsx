@@ -1,22 +1,47 @@
+import { useState, useEffect } from "react";
 import type { Row } from "@tanstack/react-table";
 import type { IndexingJob } from "../../types";
 import { IndexingStatusBadge } from "./IndexingStatusBadge";
 import { IndexingProgressBar } from "./IndexingProgressBar";
 
+const RUNNING_STATUSES = new Set(["pending", "extracting", "chunking", "embedding", "storing"]);
+
+const useElapsedTime = (startTime: string | null, active: boolean) => {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!active || !startTime) return;
+    const start = new Date(startTime).getTime();
+    const tick = () => setElapsed(Math.floor((Date.now() - start) / 1000));
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [startTime, active]);
+  return elapsed;
+};
+
+const formatElapsed = (s: number) => {
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}m ${rem}s`;
+};
+
 export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
   const job = row.original;
+  const isRunning = RUNNING_STATUSES.has(job.status);
+  const elapsed = useElapsedTime(job.created_at, isRunning);
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 flex flex-col gap-3">
+    <div className="bg-[#111822] rounded-2xl border border-[#192435] p-4 flex flex-col gap-3">
       {/* Document name + status badge */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p
-            className="font-semibold text-gray-900 text-sm truncate"
+            className="font-semibold text-white text-sm truncate"
             title={job.document_name}
           >
-            {job.document_name || "Unknown Document"}
+            {job.document_name || "Dokumen Tidak Diketahui"}
           </p>
-          <p className="text-xs text-gray-400 font-mono mt-0.5">
+          <p className="text-xs text-[#5a7080] font-mono mt-0.5">
             Job #{job.id} • ID: {job.document_id.split("-")[0]}
           </p>
         </div>
@@ -30,11 +55,13 @@ export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
         errorMsg={job.error_msg}
       />
 
-      {/* Timestamp */}
-      <p className="text-xs text-gray-400">
-        {job.created_at
-          ? new Date(job.created_at).toLocaleString("en-US")
-          : "—"}
+      {/* Elapsed time (running) or timestamp */}
+      <p className="text-xs text-[#5a7080]">
+        {isRunning ? (
+          <span className="text-[#2d9596]">Berjalan selama {formatElapsed(elapsed)}</span>
+        ) : job.created_at ? (
+          new Date(job.created_at).toLocaleString("id-ID")
+        ) : "—"}
       </p>
     </div>
   );

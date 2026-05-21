@@ -1,5 +1,6 @@
 // --- Document Sections ---
 export type AccessLevel = 'public' | 'dosen' | 'admin';
+export type DocumentStatus = 'INDEXING' | 'ACTIVE' | 'PENDING_SUPERSESSION' | 'SUPERSEDED' | 'FAILED';
 
 export interface DocumentData {
   id: string;
@@ -10,7 +11,7 @@ export interface DocumentData {
   replaces_id?: string | null;
   category?: string | null;
   access_level: AccessLevel;
-  is_active: boolean;
+  status: DocumentStatus;
   description?: string | null;
   uploaded_by: number;
   uploaded_at: string;
@@ -59,5 +60,5 @@ export interface PaginatedResponse<T> {
   data: T[];
   page: number;
   limit: number;
-  total: number;
+  total?: number;
 }

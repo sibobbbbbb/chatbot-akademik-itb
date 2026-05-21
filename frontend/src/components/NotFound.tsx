@@ -6,7 +6,7 @@ export const NotFound = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#0d1520] px-4">
       <div className="text-center">
         {/* 404 Number */}
         <h1
@@ -23,10 +23,10 @@ export const NotFound = () => {
         />
 
         {/* Message */}
-        <h2 className="text-2xl font-semibold text-gray-800">
+        <h2 className="text-2xl font-semibold text-white">
           Halaman Tidak Ditemukan
         </h2>
-        <p className="mt-3 text-gray-500">
+        <p className="mt-3 text-[#8a9bb0]">
           Maaf, halaman yang Anda cari tidak tersedia.
         </p>
 
@@ -34,7 +34,7 @@ export const NotFound = () => {
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <button
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 hover:shadow active:scale-[0.98]"
+            className="flex items-center gap-2 rounded-lg border border-[#1e2d3d] bg-[#111822] px-5 py-2.5 text-sm font-medium text-[#8a9bb0] shadow-sm transition-all hover:bg-[#192435] hover:shadow active:scale-[0.98]"
           >
             <ArrowLeft className="h-4 w-4" />
             Kembali

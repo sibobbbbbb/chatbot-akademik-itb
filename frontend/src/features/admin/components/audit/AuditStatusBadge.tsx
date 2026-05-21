@@ -4,34 +4,38 @@ import type { AuditLogStatus } from "../../types";
 
 const STATUS_CONFIG: Record<
   AuditLogStatus,
-  { color: string; icon: ReactNode }
+  { label: string; color: string; icon: ReactNode }
 > = {
   SUCCESS: {
-    color: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    label: "Sukses",
+    color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
     icon: <CheckCircle size={14} />,
   },
   ERROR: {
-    color: "bg-red-50 text-red-700 border-red-200",
+    label: "Error",
+    color: "bg-red-500/20 text-red-300 border-red-500/40",
     icon: <XCircle size={14} />,
   },
   WARNING: {
-    color: "bg-amber-50 text-amber-700 border-amber-200",
+    label: "Peringatan",
+    color: "bg-amber-500/20 text-amber-300 border-amber-500/40",
     icon: <AlertTriangle size={14} />,
   },
   INFO: {
-    color: "bg-blue-50 text-blue-700 border-blue-200",
+    label: "Info",
+    color: "bg-blue-500/20 text-blue-300 border-blue-500/40",
     icon: <Info size={14} />,
   },
 };
 
 export const AuditStatusBadge = ({ status }: { status: AuditLogStatus }) => {
-  const { color, icon } = STATUS_CONFIG[status] ?? STATUS_CONFIG.INFO;
+  const { label, color, icon } = STATUS_CONFIG[status] ?? STATUS_CONFIG.INFO;
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[10px] font-semibold uppercase tracking-wider ${color}`}
     >
       {icon}
-      {status}
+      {label}
     </span>
   );
 };

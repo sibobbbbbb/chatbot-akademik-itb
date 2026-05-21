@@ -39,14 +39,17 @@ export const adminApi = {
     });
   },
 
-  // Activate/deactivate document
-  toggleDocument: async (
+  // Update document metadata
+  updateDocumentMetadata: async (
     documentId: string,
-    activate: boolean,
-  ): Promise<{ id: string; is_active: boolean; chromadb_synced: boolean }> => {
-    const action = activate ? 'activate' : 'deactivate';
-    return apiFetch(`/admin/documents/${documentId}/${action}`, {
-      method: 'POST',
+    metadata: { version?: string; year?: number; category?: string; status?: string }
+  ): Promise<{ id: string; updated_fields: string[]; chromadb_synced: boolean }> => {
+    return apiFetch(`/admin/documents/${documentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(metadata),
+      headers: {
+        "Content-Type": "application/json",
+      },
     });
   },
 
@@ -54,7 +57,7 @@ export const adminApi = {
     --- Indexing Job API Endpoints ---
   */
 
-  // Fetch indexing job status (NOTE: For now use polling system)
+  // Fetch indexing job status
   getIndexingJob: async (jobId: number): Promise<IndexingJob> => {
     return apiFetch(`/admin/indexing/${jobId}`);
   },

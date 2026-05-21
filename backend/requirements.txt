@@ -13,3 +13,6 @@ alembic
 fastapi-sso
 aiofiles
 python-multipart
+pytest-asyncio
+pytest-mock
+anyio[trio]

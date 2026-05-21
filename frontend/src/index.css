@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* ── Dark theme base ─────────────────────────────────────────── */
+html, body {
+  background-color: #0f1419;
+  color: #ffffff;
+}
+
 /* Custom animation for typing indicator dots */
 @keyframes bounce-delay {
   0%, 80%, 100% {
@@ -11,54 +17,75 @@
   }
 }
 
-/* Typing indicator dot animations with staggered delays */
 .typing-dot {
   animation: bounce-delay 1.4s infinite ease-in-out both;
 }
 
-.typing-dot:nth-child(1) {
-  animation-delay: 0ms;
-}
+.typing-dot:nth-child(1) { animation-delay: 0ms; }
+.typing-dot:nth-child(2) { animation-delay: 150ms; }
+.typing-dot:nth-child(3) { animation-delay: 300ms; }
 
-.typing-dot:nth-child(2) {
-  animation-delay: 150ms;
-}
-
-.typing-dot:nth-child(3) {
-  animation-delay: 300ms;
-}
-
-/* Smooth scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
+/* Dark scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(255, 255, 255, 0.1);
   border-radius: 3px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: rgba(255, 255, 255, 0.2);
 }
 
-/* Focus visible for accessibility */
+/* Cyan focus ring */
 :focus-visible {
-  outline: 2px solid #004C8C;
+  outline: 2px solid #2d9596;
   outline-offset: 2px;
 }
 
-/* Smooth transitions for interactive elements */
 button, a, input, textarea {
   transition: all 0.15s ease-in-out;
 }
 
-/* Custom selection color with ITB brand */
+/* Cyan selection */
 ::selection {
-  background-color: rgba(0, 76, 140, 0.2);
+  background-color: rgba(45, 149, 150, 0.25);
+}
+
+/* Login page — animated gradient orbs (CSS only) */
+@keyframes orb-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%       { transform: translate(24px, -32px) scale(1.06); }
+  66%       { transform: translate(-18px, 22px) scale(0.94); }
+}
+.login-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  pointer-events: none;
+}
+.login-orb-1 { animation: orb-drift 9s  ease-in-out infinite; }
+.login-orb-2 { animation: orb-drift 12s ease-in-out infinite reverse 1s; }
+.login-orb-3 { animation: orb-drift 15s ease-in-out infinite 3s; }
+
+/* Login page — dot grid background (navy-tinted, institutional) */
+.bg-dot-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgba(168,200,216,0.06) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Login page — warm gold gradient headline (university tone) */
+.login-gradient-text {
+  background: linear-gradient(135deg, #c9a84c 0%, #e8d098 60%, #c9a84c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Login page — floating preview card animation */
+@keyframes float-card {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-14px); }
+}
+.login-float {
+  animation: float-card 6s ease-in-out infinite;
 }

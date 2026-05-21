@@ -1,8 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Sidebar } from './Sidebar';
-import { APP_COLORS } from '@/utils/constants';
 import { useChatSessions } from '@/features/chat/api/sessions';
 
 /**
@@ -10,14 +10,25 @@ import { useChatSessions } from '@/features/chat/api/sessions';
  */
 export const MainLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { data: sessionData, isLoading } = useChatSessions();
   const sessions = sessionData?.sessions || [];
 
   // Get current session ID from URL
   const pathParts = location.pathname.split('/');
   const currentSessionId = pathParts.length > 2 && pathParts[1] === 'chat' ? pathParts[2] : undefined;
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      queryClient.clear();
+      navigate('/login', { replace: true });
+    };
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, [navigate, queryClient]);
 
   const handleNewChat = useCallback(() => {
     setSidebarOpen(false);
@@ -34,7 +45,7 @@ export const MainLayout = () => {
   }, []);
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden">
+    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden">
       {/* Sidebar */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -43,29 +54,28 @@ export const MainLayout = () => {
         currentSessionId={currentSessionId}
         onNewChat={handleNewChat}
         onSelectSession={handleSelectSession}
+        isCollapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-        {/* Mobile Header with Hamburger */}
-        <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-gray-200">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-            aria-label="Open menu"
-          >
-            <Menu size={24} className="text-gray-600" />
-          </button>
-          <h1
-            className="font-bold text-lg"
-            style={{ color: APP_COLORS.ITB_NAVY }}
-          >
-            ITB Chatbot
-          </h1>
-        </header>
+        {/* Mobile Header — only for non-chat pages (admin, etc.) that have no own header */}
+        {!location.pathname.startsWith("/chat") && (
+          <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-[#111111] border-b border-[#222222]">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="p-2 rounded-lg hover:bg-[#1a1a1a] transition-colors"
+              aria-label="Open menu"
+            >
+              <Menu size={24} className="text-[#a1a1aa]" />
+            </button>
+            <h1 className="font-bold text-lg text-white">ITB Chatbot</h1>
+          </header>
+        )}
 
-        {/* Page Content */}
-        <Outlet />
+        {/* Page Content — openSidebar available via useOutletContext */}
+        <Outlet context={{ openSidebar: () => setSidebarOpen(true) }} />
       </main>
     </div>
   );

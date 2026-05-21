@@ -20,9 +20,9 @@ import { GenericMobileCardList } from "../shared/GenericMobileCardList";
 type AccessFilter = "all" | "admin" | "regular";
 
 const ACCESS_FILTER_OPTIONS: { value: AccessFilter; label: string }[] = [
-  { value: "all", label: "All" },
+  { value: "all", label: "Semua" },
   { value: "admin", label: "Admin" },
-  { value: "regular", label: "Regular" },
+  { value: "regular", label: "Pengguna Biasa" },
 ];
 
 type ConfirmState = {
@@ -94,10 +94,9 @@ export const AdminManagementView = () => {
       <div className="p-6 flex flex-col h-full overflow-hidden">
         {/* Page Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Admin Management</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Manage user permissions. Promote students to Admin, or demote Admins
-            back to regular users.
+          <h1 className="text-2xl font-bold text-white">Manajemen Admin</h1>
+          <p className="text-sm text-[#5a7080] mt-1">
+            Kelola hak akses pengguna. Jadikan pengguna sebagai Admin, atau kembalikan Admin menjadi pengguna biasa.
           </p>
         </div>
 
@@ -105,7 +104,7 @@ export const AdminManagementView = () => {
         <TableToolbar
           globalFilter={globalFilter}
           onGlobalFilterChange={setGlobalFilter}
-          searchPlaceholder="Search by name, NIM, or email..."
+          searchPlaceholder="Cari berdasarkan nama, NIM, atau email..."
           filterValue={accessFilter}
           onFilterChange={setAccessFilter}
           filterOptions={ACCESS_FILTER_OPTIONS}
@@ -118,11 +117,11 @@ export const AdminManagementView = () => {
           isError={isError}
           hasFilter={hasFilter}
           entityLabel="user"
-          loadingText="Loading user data..."
-          errorText="Failed to load user data."
-          emptyText="No registered users found."
-          emptyFilterText="No users match your search or filter."
-          EmptyIcon={<Users size={36} className="text-gray-200" />}
+          loadingText="Memuat data pengguna..."
+          errorText="Gagal memuat data pengguna."
+          emptyText="Belum ada pengguna terdaftar."
+          emptyFilterText="Tidak ada pengguna yang cocok dengan pencarian."
+          EmptyIcon={<Users size={36} className="text-[#2a3d50]" />}
           renderCard={(row) => (
             <AdminMobileCard
               key={row.original.id}
@@ -142,11 +141,11 @@ export const AdminManagementView = () => {
           isError={isError}
           hasFilter={hasFilter}
           entityLabel="user"
-          loadingText="Loading user data..."
-          errorText="Failed to load user data. Please try again."
-          emptyText="No registered users found."
-          emptyFilterText="No users match your search or filter."
-          EmptyIcon={<Users size={36} className="text-gray-200" />}
+          loadingText="Memuat data pengguna..."
+          errorText="Gagal memuat data pengguna. Silakan coba lagi."
+          emptyText="Belum ada pengguna terdaftar."
+          emptyFilterText="Tidak ada pengguna yang cocok dengan pencarian."
+          EmptyIcon={<Users size={36} className="text-[#2a3d50]" />}
           colgroup={
             <colgroup>
               <col style={{ width: "40%" }} />
@@ -170,30 +169,30 @@ export const AdminManagementView = () => {
         }
         title={
           confirmState?.currentIsAdmin
-            ? "Revoke Admin Access"
-            : "Grant Admin Access"
+            ? "Cabut Akses Admin"
+            : "Berikan Akses Admin"
         }
         description={
           confirmState?.currentIsAdmin ? (
             <>
-              Remove admin privileges from{" "}
-              <span className="font-medium text-gray-700">
+              Cabut akses admin dari{" "}
+              <span className="font-medium text-white">
                 {confirmState.userName}
               </span>
-              ? They will become a regular user.
+              ? Mereka akan menjadi pengguna biasa.
             </>
           ) : (
             <>
-              Grant admin access to{" "}
-              <span className="font-medium text-gray-700">
+              Berikan akses admin kepada{" "}
+              <span className="font-medium text-[#8a9bb0]">
                 {confirmState?.userName}
               </span>
-              ? They will be able to manage documents and users.
+              ? Mereka bisa mengelola dokumen dan pengguna.
             </>
           )
         }
         confirmLabel={
-          confirmState?.currentIsAdmin ? "Yes, Revoke" : "Yes, Grant"
+          confirmState?.currentIsAdmin ? "Ya, Cabut" : "Ya, Berikan"
         }
         isPending={roleMutation.isPending}
         onConfirm={handleConfirm}

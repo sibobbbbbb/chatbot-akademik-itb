@@ -1,4 +1,5 @@
 import jwt
+import logging
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -9,6 +10,8 @@ from app.core.config import settings
 from app.core.db import get_session
 from app.core.security import is_super_admin
 from app.models.user import User
+
+logger = logging.getLogger(__name__)
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/auth/login/microsoft", auto_error=False
@@ -39,6 +42,7 @@ async def get_current_user(
         token_data = payload.get("sub")
 
     except (jwt.PyJWTError, ValidationError):
+        logger.warning("401 invalid or expired token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
@@ -51,8 +55,10 @@ async def get_current_user(
     user = result.first()
 
     if not user:
+        logger.warning("401 user not found identity=%s", token_data)
         raise HTTPException(status_code=404, detail="User not found")
     if not user.is_active:
+        logger.warning("401 inactive account identity=%s", token_data)
         raise HTTPException(status_code=400, detail="User account is inactive")
 
     return user
