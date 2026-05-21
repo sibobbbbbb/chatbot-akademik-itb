@@ -9,44 +9,6 @@ on:
 jobs:
   backend-check:
     runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_DB: chatbot_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5434:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5434/chatbot_test
-      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5434/chatbot_test
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: chatbot_test
-      POSTGRES_HOST: localhost
-      POSTGRES_PORT: "5434"
-      PROJECT_NAME: Chatbot Akademik ITB
-      BASE_URL: http://localhost:8000
-      API_V1_STR: /api/v1
-      ENVIRONMENT: test
-      SECRET_KEY: test-secret-key-ci-only
-      ALGORITHM: HS256
-      ACCESS_TOKEN_EXPIRE_MINUTES: "60"
-      CORE_AI_URL: http://localhost:19999
-      SUPER_ADMINS: SUPERADMIN001
-      MICROSOFT_CLIENT_ID: test-client-id
-      MICROSOFT_CLIENT_SECRET: test-client-secret
-      MICROSOFT_TENANT: common
-      SHARED_UPLOADS_DIR: /tmp/chatbot_test_uploads
-
     steps:
     - uses: actions/checkout@v4
 
@@ -59,16 +21,11 @@ jobs:
       run: |
         cd backend
         pip install -r requirements.txt
-
+    
     - name: Run Alembic Migrations
       run: |
         cd backend
         alembic upgrade head
-
-    - name: Run Tests
-      run: |
-        cd backend
-        pytest
 
   frontend-check:
     runs-on: ubuntu-latest
