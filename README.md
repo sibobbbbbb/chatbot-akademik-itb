@@ -1,33 +1,175 @@
 # Chatbot Akademik ITB
 
-Chatbot Akademik ITB adalah sistem RAG (Retrieval-Augmented Generation) berbasis *Local LLM* yang dirancang untuk menjawab pertanyaan terkait dokumen akademik resmi Institut Teknologi Bandung (ITB) seperti Buku Peraturan Akademik, Panduan Penyelenggaraan Program Magister (P3M), dan Panduan Doktor.
+> AI-powered academic assistant for Institut Teknologi Bandung — answers questions about official academic regulations using a local RAG pipeline.
 
-## Arsitektur RAG
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
 
-Sistem ini menggunakan arsitektur RAG modular tingkat lanjut:
-1. **Hybrid Retrieval (Vector + Lexical):** Menggabungkan Semantic Search berbasis ChromaDB dengan *Dense Embeddings* (`paraphrase-multilingual-MiniLM-L12-v2`) dan Keyword Search (Lexical) menggunakan BM25. Hasil digabungkan menggunakan metode *Reciprocal Rank Fusion* (RRF).
-2. **Cross-Encoder Re-Ranking:** Hasil hibrida kemudian diurutkan ulang menggunakan model Cross-Encoder (`mmarco-mMiniLMv2-L12-H384-v1`) untuk menjamin akurasi dan konteks tingkat tinggi khusus pada teks bahasa Indonesia.
-3. **LLM Generation:** LLM kemudian menghasilkan jawaban terstruktur berdasarkan konteks yang relevan.
+---
 
-## Fitur Utama
+## What It Does
 
-- **Structure-Aware Chunking:** Dokumen PDF dipotong-potong (chunking) dengan mempertahankan hierarki struktural (Bab, Pasal, Ayat). Jika sebuah potongan tidak memiliki *header*, sistem secara otomatis akan menarik status hierarki dari potongan sebelumnya. Ini memastikan LLM selalu mengetahui konteks struktur hukum dari potongan dokumen yang dibacanya.
-- **Logical Page Extraction:** Sistem tidak menggunakan perhitungan halaman fisik PDF, melainkan memindai *footer/header* PDF untuk mencari **nomor halaman cetak** aslinya, sehingga menghasilkan sitasi referensi yang ramah manusia.
-- **Deduplikasi Referensi Otomatis:** Meskipun sebuah Bab/Pasal terpecah menjadi beberapa chunk, API secara otomatis akan memfilter duplikasi struktur sehingga Frontend mendapatkan referensi yang bersih.
-- **Ukuran Potongan Efisien:** Menggunakan `CHUNK_SIZE` sebesar 250 token untuk memastikan kecocokan dengan batas 384-token pada Cross-Encoder Re-ranker.
+Students and staff can ask questions in natural language about documents like the Academic Regulation Book, Master's Program Guide (P3M), and Doctoral Guide. The system retrieves the most relevant passages, re-ranks them, and generates a cited answer — all using a locally-hosted LLM.
 
-## Cara Menjalankan (Docker Compose)
+Admins can upload new documents, monitor indexing jobs, manage user roles, and review a full audit trail — all from a web dashboard.
 
-1. Lakukan Ingestion Data:
-   ```bash
-   cd ai-engine
-   python ingest_local.py
-   cd ..
-   ```
+---
 
-2. Jalankan Container:
-   ```bash
-   docker-compose up -d --build
-   ```
+## System Overview
 
-Sistem AI Engine akan tersedia di `http://localhost:8001`.
+```
+┌─────────────┐     ┌─────────────┐     ┌──────────────────────┐
+│   Frontend  │────▶│   Backend   │────▶│      AI Engine       │
+│  React + TS │     │   FastAPI   │     │  RAG + Local LLM     │
+└─────────────┘     └──────┬──────┘     └──────────────────────┘
+                           │
+                    ┌──────▼──────┐
+                    │  PostgreSQL │
+                    └─────────────┘
+```
+
+| Service | Stack | Port |
+|---------|-------|------|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS | `5173` dev / `80` prod |
+| Backend | FastAPI, SQLModel, Alembic, asyncpg | `8000` |
+| AI Engine | FastAPI, ChromaDB, HuggingFace | `8001` |
+| Database | PostgreSQL | `5434` |
+
+---
+
+## RAG Pipeline
+
+The AI Engine runs a three-stage retrieval pipeline optimized for Indonesian academic text:
+
+1. **Hybrid Retrieval** — semantic search (ChromaDB + dense embeddings) combined with BM25 keyword search, fused via Reciprocal Rank Fusion (RRF)
+2. **Cross-Encoder Re-Ranking** — results re-ranked with `mmarco-mMiniLMv2-L12-H384-v1` for precision
+3. **LLM Generation** — structured answer generated from top-ranked context with source citations
+
+**Notable details:**
+- Chunking preserves document hierarchy: Chapter → Article → Clause
+- Page numbers extracted from PDF footers for accurate human-readable citations
+- Duplicate references across overlapping chunks are automatically deduplicated
+
+---
+
+## Backend
+
+Layered clean architecture: `Models → CRUD → Schemas → Endpoints`
+
+- Fully async — all DB ops via `AsyncSession` + `asyncpg`
+- Every API request is automatically audit-logged via `AuditLogRoute` middleware
+- Schema migrations managed with Alembic
+- Authentication via Microsoft Entra ID (SSO / OAuth2 / OIDC)
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Docker & Docker Compose
+- Source PDFs placed in `ai-engine/data/`
+
+### Step 1 — Ingest Documents
+
+Index your PDFs into ChromaDB (run once):
+
+```bash
+cd ai-engine && python ingest_local.py && cd ..
+```
+
+### Step 2 — Configure Environment
+
+```bash
+cp backend/.env.example backend/.env
+cp ai-engine/.env.example ai-engine/.env
+```
+
+Key variables:
+
+```env
+# backend/.env
+DATABASE_URL=postgresql+asyncpg://...
+MICROSOFT_CLIENT_ID=...
+MICROSOFT_CLIENT_SECRET=...
+MICROSOFT_TENANT_ID=...
+CORE_AI_URL=http://ai-engine:8001
+
+# ai-engine/.env
+OPENAI_API_KEY=...
+```
+
+### Step 3 — Start All Services
+
+```bash
+docker compose up -d --build
+```
+
+| URL | Description |
+|-----|-------------|
+| http://localhost:5173 | Frontend |
+| http://localhost:8000/docs | Backend API (Swagger) |
+| http://localhost:8001/docs | AI Engine API (Swagger) |
+
+---
+
+## Development
+
+### Windows (PowerShell helper)
+
+```powershell
+.\scripts\dev.ps1 up              # Start containers
+.\scripts\dev.ps1 down            # Stop containers
+.\scripts\dev.ps1 rebuild         # Rebuild all services
+.\scripts\dev.ps1 rebuild-be      # Rebuild backend only
+.\scripts\dev.ps1 logs-be         # Tail backend logs
+.\scripts\dev.ps1 migrate "msg"   # Create & apply migration
+.\scripts\dev.ps1 reset-db        # Full DB reset
+.\scripts\dev.ps1 shell backend   # Shell into backend container
+.\scripts\dev.ps1 shell db        # PostgreSQL shell
+```
+
+### Backend
+
+```bash
+pytest                                             # Run tests
+alembic upgrade head                               # Apply migrations
+alembic revision --autogenerate -m "description"  # New migration
+```
+
+### Frontend
+
+```bash
+bun install && bun run dev   # Install deps and start dev server
+bun run build                # Production build
+bun run lint                 # ESLint
+```
+
+---
+
+## Production Deployment
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Full guides:
+- [DEPLOYMENT.md](DEPLOYMENT.md) — server setup from scratch
+- [DEPLOYMENT-AZURE-TESTING.md](DEPLOYMENT-AZURE-TESTING.md) — Azure VM deployment
+
+---
+
+## Project Structure
+
+```
+chatbot-akademik-itb/
+├── backend/               # FastAPI application
+├── frontend/              # React application
+├── ai-engine/             # RAG pipeline & LLM service
+├── docs/                  # Architecture & design documents
+├── scripts/               # Dev helper scripts
+├── docker-compose.yml
+└── docker-compose.prod.yml
+```
