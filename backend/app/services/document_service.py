@@ -491,9 +491,6 @@ class DocumentService:
 
         updated_doc = await crud.document.update(db, db_obj=doc, obj_in=metadata_in)
 
-        # Build metadata payload for ChromaDB sync.
-        # NOTE: ChromaDB stores version as "document_version" (set during initial indexing),
-        # so we must remap "version" -> "document_version" to keep the key consistent.
         chroma_metadata = {}
         key_remap = {"version": "document_version"}
         for key in ["version", "year", "category", "access_level", "status"]:

@@ -72,7 +72,8 @@ API_PORT = 8001
 API_HOST = "0.0.0.0"
 
 # CORS Configuration
-CORS_ORIGINS = ["*"]
+_cors_origins_env = os.getenv("CORS_ORIGINS", "*")
+CORS_ORIGINS = [o.strip() for o in _cors_origins_env.split(",")] if _cors_origins_env != "*" else ["*"]
 CORS_CREDENTIALS = True
 CORS_METHODS = ["*"]
 CORS_HEADERS = ["*"]

@@ -3,6 +3,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Query,
     UploadFile,
     File,
     Form,
@@ -28,7 +29,7 @@ async def get_users(
     db: AsyncSession = Depends(deps.get_session),
     current_super_admin: User = Depends(deps.get_current_super_admin),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(default=100, le=500),
 ) -> Any:
     """Retrieve list of all users with pagination. Requires Super Admin privileges."""
     
@@ -117,7 +118,7 @@ async def get_all_documents(
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(default=100, le=500),
 ) -> Any:
     """Retrieve all documents (Admin only)."""
     documents = await crud.document.get_multi_by_filters(db, offset=skip, limit=limit)
@@ -171,6 +172,12 @@ async def upload_new_document(
     if file.content_type not in allowed_types:
         raise HTTPException(
             status_code=400, detail="Only PDF and XLSX files are allowed."
+        )
+
+    MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
+    if file.size and file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413, detail="File terlalu besar. Maksimum ukuran file adalah 50 MB."
         )
 
     doc_in = Document(
@@ -251,7 +258,7 @@ async def get_all_indexing_jobs(
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     skip: int = 0,
-    limit: int = 50,
+    limit: int = Query(default=50, le=500),
 ) -> Any:
     """Retrieve all indexing jobs for monitoring."""
 
@@ -285,7 +292,7 @@ async def get_audit_logs(
     db: AsyncSession = Depends(deps.get_session),
     current_admin: User = Depends(deps.get_current_admin_user),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = Query(default=100, le=500),
 ) -> Any:
     """Retrieve audit logs to display on the Admin Dashboard."""
 

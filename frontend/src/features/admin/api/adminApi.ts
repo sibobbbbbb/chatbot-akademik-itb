@@ -57,7 +57,7 @@ export const adminApi = {
     --- Indexing Job API Endpoints ---
   */
 
-  // Fetch indexing job status (NOTE: For now use polling system)
+  // Fetch indexing job status
   getIndexingJob: async (jobId: number): Promise<IndexingJob> => {
     return apiFetch(`/admin/indexing/${jobId}`);
   },

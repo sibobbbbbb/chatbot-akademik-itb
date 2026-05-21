@@ -81,23 +81,26 @@ class AuditLogRoute(APIRoute):
                 raise e
 
             finally:
-                async_session = sessionmaker(
-                    engine, class_=AsyncSession, expire_on_commit=False
-                )
-
-                async with async_session() as db:
-                    # Calculate processing time
-                    process_time = time.time() - start_time
-
-                    # Create audit log
-                    await audit.create(
-                        db=db,
-                        action=request.method.upper(),
-                        resource_action=_derive_resource_action(request.method.upper(), request.url.path),
-                        endpoint=request.url.path,
-                        user_identity=str(user_identity),
-                        status=status_text,
-                        details=f"{details} | Duration: {process_time:.3f}s",
+                process_time = time.time() - start_time
+                try:
+                    async_session = sessionmaker(
+                        engine, class_=AsyncSession, expire_on_commit=False
+                    )
+                    async with async_session() as db:
+                        await audit.create(
+                            db=db,
+                            action=request.method.upper(),
+                            resource_action=_derive_resource_action(request.method.upper(), request.url.path),
+                            endpoint=request.url.path,
+                            user_identity=str(user_identity),
+                            status=status_text,
+                            details=f"{details} | Duration: {process_time:.3f}s",
+                        )
+                except Exception as audit_err:
+                    import logging as _logging
+                    _logging.getLogger(__name__).error(
+                        "AUDIT LOG FAILED — %s %s user=%s status=%s: %s",
+                        request.method, request.url.path, user_identity, status_text, audit_err,
                     )
 
             return response
