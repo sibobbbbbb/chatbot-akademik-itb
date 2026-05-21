@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, Save, AlertTriangle } from "lucide-react";
 import { useUpdateDocument } from "../../api/useAdminQueries";
 import type { DocumentData } from "../../types";
@@ -21,19 +21,10 @@ export const EditDocumentModal = ({
   onSuccess,
 }: EditModalProps) => {
   const updateMutation = useUpdateDocument();
-  const [version, setVersion] = useState<string>("");
-  const [year, setYear] = useState<string>("");
-  const [category, setCategory] = useState<string>("");
+  const [version, setVersion] = useState<string>(document?.version || "");
+  const [year, setYear] = useState<string>(document?.year ? document.year.toString() : "");
+  const [category, setCategory] = useState<string>(document?.category || "");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (document) {
-      setVersion(document.version || "");
-      setYear(document.year ? document.year.toString() : "");
-      setCategory(document.category || "");
-      setErrorMsg(null);
-    }
-  }, [document, isOpen]);
 
   if (!isOpen || !document) return null;
 

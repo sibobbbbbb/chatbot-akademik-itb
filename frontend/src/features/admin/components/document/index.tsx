@@ -137,6 +137,7 @@ export const DocumentManagementView = () => {
     deleteVariables: deleteMutation.variables,
   });
 
+  // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data: tableData,
     columns,
@@ -330,6 +331,7 @@ export const DocumentManagementView = () => {
       />
 
       <EditDocumentModal
+        key={editDoc?.id ?? ""}
         isOpen={!!editDoc}
         onClose={() => setEditDoc(null)}
         document={editDoc}
