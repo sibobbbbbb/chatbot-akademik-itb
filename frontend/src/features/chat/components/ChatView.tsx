@@ -1,6 +1,6 @@
 import { useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
-import { MessageSquare, Sparkles, Loader2, ArrowRight, Menu } from "lucide-react";
+import { Sparkles, Loader2, ArrowRight, Menu } from "lucide-react";
 
 const PROMPT_SUGGESTIONS = [
   "Tanya tentang peraturan akademik ITB",
@@ -115,9 +115,6 @@ export const ChatView = () => {
           >
             <Menu size={20} className="text-[#8a9bb0]" />
           </button>
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#1e3a5f]/20">
-            <MessageSquare size={18} className="text-[#2d9596]" />
-          </div>
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-white truncate">
               {currentSessionTitle}

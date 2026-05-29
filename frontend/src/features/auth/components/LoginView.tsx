@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuthUser } from "@/features/auth/api/auth";
-import { Loader2, BookOpen, Users, Zap, GraduationCap, Bot, ChevronDown } from "lucide-react";
+import { Loader2, BookOpen, Users, Zap, GraduationCap,Bot, ChevronDown } from "lucide-react";
 import itbLogo from "@/assets/itb.svg";
 
 const FEATURES = [
@@ -19,7 +19,7 @@ const MicrosoftIcon = () => (
 );
 
 const ChatPreview = () => (
-  <div className="relative w-full max-w-[380px] mx-auto login-float">
+  <div className="relative w-full max-w-95 mx-auto login-float">
     <div className="relative bg-[#111822] border border-[#1e2d3d] rounded-2xl overflow-hidden shadow-2xl">
       {/* Header */}
       <div className="px-4 py-3 bg-[#0d1420] border-b border-[#192435] flex items-center gap-3">

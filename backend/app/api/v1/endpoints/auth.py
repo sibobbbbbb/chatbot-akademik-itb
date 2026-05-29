@@ -52,13 +52,23 @@ async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_se
             status_code=400, detail="Unable to retrieve email from SSO provider"
         )
 
-    
-    # - TODO: Implement proper role assignment logic based on email domain or other attributes
-    # - Email format: NIM@ROLE.itb.ac.id
-    # - ex: 13522142@mahasiswa.itb.ac.id
+    # Role assignment berdasarkan email domain ITB.
+    #   nim@mahasiswa.itb.ac.id  → STUDENT
+    #   nama@itb.ac.id            → LECTURER 
+    #   nama@staf.itb.ac.id       → STAFF     (tendik)
+    #   *@*.itb.ac.id (lainnya)  → STAFF     (fallback aman)
     email_parts = user_sso.email.split("@")
     identity_number = email_parts[0]
-    role = UserRole.STUDENT if "mahasiswa" in email_parts[1] else UserRole.STAFF
+    domain = email_parts[1].lower() if len(email_parts) > 1 else ""
+
+    if "mahasiswa" in domain:
+        role = UserRole.STUDENT
+    elif domain == "itb.ac.id":
+        role = UserRole.LECTURER
+    elif "staf" in domain or "tendik" in domain:
+        role = UserRole.STAFF
+    else:
+        role = UserRole.STAFF
     
     user = await crud.user.get_user_by_filters(
         db, (User.identity_number == identity_number) | (User.email == user_sso.email)
