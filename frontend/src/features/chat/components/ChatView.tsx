@@ -4,9 +4,9 @@ import { Sparkles, Loader2, ArrowRight, Menu } from "lucide-react";
 
 const PROMPT_SUGGESTIONS = [
   "Tanya tentang peraturan akademik ITB",
-  "Cek syarat kelulusan sarjana",
-  "Jadwal dan prosedur KRS",
-  "Prosedur pengajuan cuti akademik",
+  "Berapa SKS maksimal yang bisa diambil per semester?",
+  "Bagaimana prosedur pengajuan cuti akademik?",
+  "Apa sanksi bagi mahasiswa yang terbukti melakukan kecurangan akademik?",
 ];
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
