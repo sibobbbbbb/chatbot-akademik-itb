@@ -1,4 +1,4 @@
-"""S12 — Historical snapshot reconstruction after document supersession (NFR-2.2, Observational).
+"""S10 — Historical snapshot reconstruction after document supersession (NFR-2.2, Observational).
 
 Tests that a ChatMessageSource snapshot is readable from PostgreSQL alone
 after the source document is superseded and its ChromaDB embedding has been
@@ -19,7 +19,7 @@ from tests.utils.db_helpers import (
 )
 
 
-async def test_s12_historical_reconstruction(
+async def test_s10_historical_reconstruction(
     admin_client,
     user_client,
     ai_engine_mock,
@@ -40,9 +40,9 @@ async def test_s12_historical_reconstruction(
         with open(sample_pdf_path, "rb") as f:
             resp = await admin_client.post(
                 "/api/v1/admin/documents/upload",
-                files={"file": (f"s12_v1_iter{iteration}.pdf", f, "application/pdf")},
+                files={"file": (f"s10_v1_iter{iteration}.pdf", f, "application/pdf")},
                 data={
-                    "name": f"S12 Peraturan Akademik Iter{iteration}",
+                    "name": f"S10 Peraturan Akademik Iter{iteration}",
                     "version": "v1",
                     "year": "2024",
                 },
@@ -59,13 +59,13 @@ async def test_s12_historical_reconstruction(
         assert r is not None and r.json().get("status") == "ACTIVE", (
             f"Iter {iteration}: doc_v1 never reached ACTIVE"
         )
-        doc_v1_name = r.json().get("name", f"S12 Peraturan Akademik Iter{iteration}")
+        doc_v1_name = r.json().get("name", f"S10 Peraturan Akademik Iter{iteration}")
         doc_v1_version = r.json().get("version") or "v1"
 
         # ── Step 2: Create chat session and send query using doc_v1 context ──
         sess_resp = await user_client.post(
             "/api/v1/chat/sessions",
-            json={"title": f"S12 Session Iter{iteration}"},
+            json={"title": f"S10 Session Iter{iteration}"},
         )
         assert sess_resp.status_code == 200, f"Iter {iteration}: session creation failed"
         session_id = sess_resp.json()["id"]
@@ -108,9 +108,9 @@ async def test_s12_historical_reconstruction(
         with open(sample_pdf_path, "rb") as f:
             resp2 = await admin_client.post(
                 "/api/v1/admin/documents/upload",
-                files={"file": (f"s12_v2_iter{iteration}.pdf", f, "application/pdf")},
+                files={"file": (f"s10_v2_iter{iteration}.pdf", f, "application/pdf")},
                 data={
-                    "name": f"S12 Peraturan Akademik Iter{iteration} (Revisi)",
+                    "name": f"S10 Peraturan Akademik Iter{iteration} (Revisi)",
                     "version": "v2",
                     "year": "2024",
                     "replaces_id": doc_v1_id,
@@ -178,7 +178,7 @@ async def test_s12_historical_reconstruction(
 
     passed = sum(1 for r in results if r["lulus"])
     assert passed == 3, (
-        f"S12 passed {passed}/3 iterations.\n"
+        f"S10 passed {passed}/3 iterations.\n"
         + "\n".join(
             f"  iter {r['iteration']}: "
             f"V1={r['v1_accessible']} V2={r['v2_has_sources']} V3={r['v3_snippet']} "

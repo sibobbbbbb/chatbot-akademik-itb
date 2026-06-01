@@ -1,4 +1,4 @@
-"""S13 — Fallback filter: no snapshot saved for out-of-scope answers (NFR-2.1 negative, Observational)."""
+"""S8 — Fallback filter: no snapshot saved for out-of-scope answers (NFR-2.1 negative, Observational)."""
 import asyncio
 from tests.utils.sse_client import consume_sse_stream
 from tests.utils.db_helpers import (
@@ -20,7 +20,7 @@ OUT_OF_SCOPE_QUERIES = [
 ]
 
 
-async def test_s13_fallback_filter(user_client, chat_session, chat_ai_fallback_mock, db_session):
+async def test_s8_fallback_filter(user_client, chat_session, chat_ai_fallback_mock, db_session):
     """All 8 out-of-scope queries produce fallback responses with zero snapshots."""
     session_id = chat_session["id"]
 

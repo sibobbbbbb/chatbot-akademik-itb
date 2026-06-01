@@ -1,7 +1,7 @@
-"""S10 — Access control matrix: 40 endpoint-role combinations (NFR-3.1, Matrix)."""
+"""S12 — Access control matrix: 40 endpoint-role combinations (NFR-3.1, Matrix)."""
 
 
-async def test_s10_access_control(
+async def test_2_access_control(
     unauthenticated_client, user_client, admin_client, super_admin_client,
     active_document, db_session,
 ):

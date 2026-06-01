@@ -1,4 +1,4 @@
-"""S8 — Snapshot version accuracy before and after supersession (NFR-2.2, Observational)."""
+"""S9 — Snapshot version accuracy before and after supersession (NFR-2.2, Observational)."""
 import asyncio
 from unittest.mock import patch
 from sqlalchemy.orm import sessionmaker
@@ -47,7 +47,7 @@ async def _chat_and_get_bot_id(user_client, session_id, question, db):
     return msgs[-1]["id"]
 
 
-async def test_s8_snapshot_version(user_client, admin_client, ai_engine_mock, sample_pdf_path):
+async def test_s9_snapshot_version(user_client, admin_client, ai_engine_mock, sample_pdf_path):
     """3/3 iterations: snapshot T2 retains v1 version even after v2 supersession."""
     results = []
 
@@ -57,7 +57,7 @@ async def test_s8_snapshot_version(user_client, admin_client, ai_engine_mock, sa
             await truncate_data_tables(db)
 
         # Create chat session
-        sess = await user_client.post("/api/v1/chat/sessions", json={"title": f"S8-iter{iteration}"})
+        sess = await user_client.post("/api/v1/chat/sessions", json={"title": f"S9-iter{iteration}"})
         assert sess.status_code == 200
         session_id = sess.json()["id"]
 
@@ -115,4 +115,4 @@ async def test_s8_snapshot_version(user_client, admin_client, ai_engine_mock, sa
 
         results.append({"iteration": iteration, "lulus": True})
 
-    assert all(r["lulus"] for r in results), f"S8 results: {results}"
+    assert all(r["lulus"] for r in results), f"S9 results: {results}"
