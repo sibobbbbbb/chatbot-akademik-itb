@@ -69,8 +69,8 @@ async def test_app():
     async def _override():
         sf = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
         async with sf() as session:
-            await session.execute(text("SET lock_timeout = '30s'"))
-            await session.execute(text("SET statement_timeout = '60s'"))
+            await session.exec(text("SET lock_timeout = '30s'"))
+            await session.exec(text("SET statement_timeout = '60s'"))
             yield session
 
     app.dependency_overrides[get_session] = _override
@@ -93,8 +93,8 @@ async def cleanup_db():
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
     sf = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with sf() as session:
-        await session.execute(text("SET lock_timeout = '30s'"))
-        await session.execute(text("SET statement_timeout = '60s'"))
+        await session.exec(text("SET lock_timeout = '30s'"))
+        await session.exec(text("SET statement_timeout = '60s'"))
         yield session
 
 
