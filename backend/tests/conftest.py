@@ -6,7 +6,7 @@ _TEST_DB_URL = os.environ.get(
 )
 os.environ["POSTGRES_URL"] = _TEST_DB_URL
 os.environ.setdefault("ENVIRONMENT", "test")
-os.environ.setdefault("CORE_AI_URL", "http://localhost:19999")  
+os.environ.setdefault("CORE_AI_URL", "http://localhost:19999")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-secure-at-all")
 os.environ.setdefault("ALGORITHM", "HS256")
 os.environ.setdefault("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
@@ -27,15 +27,6 @@ os.environ.setdefault("SHARED_UPLOADS_DIR", "/tmp/chatbot_test_uploads")
 import asyncio
 import pytest
 import pytest_asyncio
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    """Single event loop for the entire test session.
-    Prevents asyncpg connections from becoming invalid between tests."""
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
 
 
 from unittest.mock import patch
@@ -69,10 +60,10 @@ async def _truncate_all() -> None:
         await conn.execute(text(_TRUNCATE_SQL))
 
 
-# ── App fixture (session-scoped, sync) ──────────────────────────────────────
+# ── App fixture (function-scoped) ──────────────────────────────────────────
 
-@pytest.fixture(scope="session")
-def test_app():
+@pytest_asyncio.fixture
+async def test_app():
     """FastAPI app with test-DB session override."""
 
     async def _override():
@@ -93,6 +84,7 @@ def test_app():
 async def cleanup_db():
     await _truncate_all()
     yield
+    await engine.dispose()
 
 
 # ── Raw DB session ───────────────────────────────────────────────────────────
@@ -183,7 +175,7 @@ def sample_pdf_path(tmp_path_factory) -> str:
 
 @pytest_asyncio.fixture
 async def ai_engine_mock():
-    """Mock _call_ai_index → instant DONE, _call_ai_delete → no-op."""
+    """Mock _call_ai_index, _call_ai_delete for instant DONE indexing."""
     from app.services.document_service import document_service as ds
 
     async def _mock_index(db, doc, file_path, job):
