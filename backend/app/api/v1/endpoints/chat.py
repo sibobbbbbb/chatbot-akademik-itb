@@ -3,8 +3,6 @@ import logging
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
-import re
-import asyncio
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import StreamingResponse
@@ -102,13 +100,8 @@ async def _proxy_ai_stream(
                         token = str(payload.get("content", ""))
                         if token:
                             state["answer_parts"].append(token)
-                            
-                            sub_tokens = re.split(r'(\s+)', token)
-                            for st in sub_tokens:
-                                if st:
-                                    yield f"event: token\ndata: {json.dumps(st, ensure_ascii=False)}\n\n"
-                                    await asyncio.sleep(0.01)
-                                    
+                            yield f"event: token\ndata: {json.dumps(token, ensure_ascii=False)}\n\n"
+
                     elif event_type == "error":
                         err_msg = str(payload.get("content", "Terjadi kesalahan di AI engine."))
                         yield f"event: error\ndata: {json.dumps(err_msg)}\n\n"
