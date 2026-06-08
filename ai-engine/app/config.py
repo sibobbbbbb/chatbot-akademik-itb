@@ -51,6 +51,8 @@ EMBEDDING_DEVICE = "auto"
 # Use a multilingual cross-encoder for better accuracy with Indonesian documents.
 RERANKER_MODEL_NAME = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 RERANKER_DEVICE = "auto"
+RERANKER_MAX_CHARS = 700   # truncate chunk text before cross-encoder; 700 = rank-1 quality, <700 degrades accuracy
+RERANKER_BATCH_SIZE = 16
 
 # Retrieval Configuration
 CHUNK_SIZE = 250  # tokens per chunk

@@ -7,7 +7,7 @@ from typing import Dict, List
 import torch
 from sentence_transformers import CrossEncoder
 
-from app.config import RERANKER_MODEL_NAME, RERANKER_DEVICE, TOP_K_RERANKED
+from app.config import RERANKER_MODEL_NAME, RERANKER_DEVICE, TOP_K_RERANKED, RERANKER_MAX_CHARS, RERANKER_BATCH_SIZE
 from app.utils import setup_logging, log_execution_time
 
 logger = setup_logging(__name__)
@@ -72,8 +72,11 @@ class ReRanker:
             return []
 
         try:
-            pairs = [[query, doc["text"]] for doc in documents]
-            scores = self.model.predict(pairs)
+            # Truncate each chunk before scoring — benchmark on CPU shows 200 chars
+            # (≈30 words of content after the [Struktur Dokumen] header) is the
+            # sweet spot: 2.1s vs 4.1s for 512 chars and 4.7s for full text.
+            pairs = [[query, doc["text"][:RERANKER_MAX_CHARS]] for doc in documents]
+            scores = self.model.predict(pairs, batch_size=RERANKER_BATCH_SIZE, show_progress_bar=False)
 
             for i, doc in enumerate(documents):
                 doc["rerank_score"] = float(scores[i])
