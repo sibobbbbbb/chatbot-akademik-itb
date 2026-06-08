@@ -13,6 +13,7 @@ export const SessionItem = ({
   return (
     <button
       onClick={onClick}
+      data-testid="chat-history-item"
       className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-colors
                   ${
                     isActive

@@ -63,7 +63,7 @@ export const MessageBubble = ({ message, isStreaming }: MessageBubbleProps) => {
 
         {/* ── Sources panel (bot messages only) ── */}
         {hasSources && (
-          <div className="mt-3 pt-3 border-t border-[#1e2d3d]">
+          <div data-testid="source-document-panel" className="mt-3 pt-3 border-t border-[#1e2d3d]">
             <button
               onClick={() => setSourcesExpanded((prev) => !prev)}
               className="flex items-center gap-1 text-xs font-medium text-[#2d9596] hover:text-[#7ab8c8] transition-colors"
@@ -83,9 +83,11 @@ export const MessageBubble = ({ message, isStreaming }: MessageBubbleProps) => {
 
             {sourcesExpanded && (
               <div className="mt-2 space-y-2">
-                {message.sources!.map((source, idx) => (
-                  <SourceItem key={idx} source={source} />
-                ))}
+                {[...message.sources!]
+                  .sort((a, b) => b.similarity_score - a.similarity_score)
+                  .map((source, idx) => (
+                    <SourceItem key={idx} source={source} />
+                  ))}
               </div>
             )}
           </div>
@@ -106,7 +108,7 @@ const SourceItem = ({ source }: { source: import("../types").Source }) => {
   };
 
   return (
-    <div className="bg-[#111822] border border-[#1e2d3d] rounded-lg p-3">
+    <div data-testid="source-document-item" className="bg-[#111822] border border-[#1e2d3d] rounded-lg p-3">
       <div className="flex justify-between items-start">
         <div>
           <p className="text-xs font-semibold text-[#c8c0b4] leading-snug">

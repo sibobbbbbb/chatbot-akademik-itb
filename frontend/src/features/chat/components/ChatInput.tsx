@@ -76,6 +76,7 @@ export const ChatInput = ({
           placeholder={placeholder}
           disabled={isDisabled}
           rows={1}
+          data-testid="chat-input"
           className="w-full resize-none border border-[#1e2d3d] rounded-xl px-4 py-3 pr-12
                      bg-[#162030] text-[#c8c0b4] placeholder:text-[#5a7080]
                      focus:outline-none focus:ring-2 focus:ring-[#2d9596]/40 focus:border-[#2d9596]
@@ -89,6 +90,7 @@ export const ChatInput = ({
         type="button"
         onClick={handleSubmit}
         disabled={isDisabled || isInputEmpty}
+        data-testid="chat-submit-button"
         className="shrink-0 w-12 h-12 rounded-xl bg-[#1e3a5f] text-white
                    flex items-center justify-center
                    hover:bg-[#1e3a5f]/80 active:scale-95
