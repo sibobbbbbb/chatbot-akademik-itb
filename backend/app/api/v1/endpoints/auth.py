@@ -114,6 +114,36 @@ async def callback_microsoft(request: Request, db: AsyncSession = Depends(get_se
     return response
 
 
+@router.post("/test-token")
+async def get_test_token(db: AsyncSession = Depends(get_session)):
+    """Issue a JWT for a fixed test user. Only for development/testing purposes."""
+    if settings.ENVIRONMENT != "development":
+        raise HTTPException(status_code=404, detail="Not found")
+
+    test_identity = "13521001"
+    test_email = "13521001@mahasiswa.itb.ac.id"
+
+    user = await crud.user.get_user_by_filters(
+        db, User.identity_number == test_identity
+    )
+    if not user:
+        user = await crud.user.create(
+            db,
+            obj_in=User(
+                identity_number=test_identity,
+                email=test_email,
+                full_name="Test Student",
+                role=UserRole.STUDENT,
+                is_admin=False,
+            ),
+        )
+
+    access_token = create_access_token(
+        subject=user.identity_number, role=user.role.value
+    )
+    return {"access_token": access_token}
+
+
 @router.post("/logout")
 async def logout(request: Request):
     """Endpoint to delete cookie on logout."""
