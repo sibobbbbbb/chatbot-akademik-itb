@@ -1,7 +1,8 @@
 import os
+import shutil
 from pathlib import Path
 from app.services.data_ingestion import DocumentParser, StructureAwareChunker, DataIndexer
-from app.config import CHUNK_SIZE, CHUNK_OVERLAP
+from app.config import CHUNK_SIZE, CHUNK_OVERLAP, CHROMA_PERSIST_DIR, CHROMA_COLLECTION_NAME, BM25_INDEX_PATH, BM25_METADATA_PATH
 
 UPLOAD_DIR = Path("uploads")
 
@@ -17,21 +18,26 @@ def ingest_locally():
         return
 
     print(f"Ditemukan {len(files_to_upload)} dokumen.")
+
+    # --- Hapus semua data lama sebelum re-index ---
+
+    # 1. Hapus seluruh folder chroma_db dan buat ulang kosong
+    chroma_path = Path(CHROMA_PERSIST_DIR)
+    if chroma_path.exists():
+        shutil.rmtree(chroma_path)
+        print(f"Folder chroma_db dihapus sepenuhnya.")
+    chroma_path.mkdir(parents=True, exist_ok=True)
+
+    # 2. Hapus file BM25 index
+    for pkl_path in [BM25_INDEX_PATH, BM25_METADATA_PATH]:
+        if Path(pkl_path).exists():
+            Path(pkl_path).unlink()
+            print(f"File BM25 '{Path(pkl_path).name}' dihapus.")
+
+    print("Semua data lama telah dihapus. Memulai indexing bersih...\n")
+
     indexer = DataIndexer()
-    # Wipe ChromaDB collection entirely so stale chunks from prior runs are removed.
-    # This prevents old chunks (with wrong metadata) from persisting when chunk
-    # count changes between ingestion runs.
-    try:
-        import chromadb
-        from app.config import CHROMA_PERSIST_DIR, CHROMA_COLLECTION_NAME
-        client = chromadb.PersistentClient(path=CHROMA_PERSIST_DIR)
-        client.delete_collection(CHROMA_COLLECTION_NAME)
-        print(f"ChromaDB collection '{CHROMA_COLLECTION_NAME}' dihapus untuk re-index bersih.")
-    except Exception as e:
-        print(f"Catatan: gagal menghapus koleksi ChromaDB ({e}) — lanjut dengan upsert.")
-    # Reinitialize so a fresh collection is created
     indexer._init_chromadb()
-    # Clear BM25 corpus so a full re-index starts from scratch (avoids duplicate entries)
     indexer.bm25_corpus = []
     indexer.bm25_metadata = []
     indexer.bm25_index = None

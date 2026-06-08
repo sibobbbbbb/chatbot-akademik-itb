@@ -137,6 +137,8 @@ class HybridRetriever:
             # document tokens where years are stored as separate whitespace-delimited tokens.
             import re as _re
             normalized = _re.sub(r'(\d{4})/(\d{4})', r'\1 \2', query.lower())
+            # "cumlaude" → "cum laude" so BM25 exact-match finds document tokens "cum" and "laude"
+            normalized = _re.sub(r'\bcumlaude\b', 'cum laude', normalized)
             tokenized_query = normalized.split()
             scores = self.bm25_index.get_scores(tokenized_query)
             top_indices = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:top_k]
