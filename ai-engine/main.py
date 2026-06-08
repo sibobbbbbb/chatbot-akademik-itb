@@ -16,6 +16,7 @@ import asyncio
 import json
 import math
 import re
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks
@@ -634,6 +635,46 @@ def _maybe_add_comparison_hint(query: str, context: str) -> str:
     return query
 
 
+# ── Query Rewriting ───────────────────────────────────────────────────────────
+
+def _rewrite_query(query: str, engine) -> str:
+    """
+    Call the configured LLM to fix typos and normalize the query before retrieval.
+    Returns the corrected query, or the original if rewriting fails.
+    """
+    prompt = (
+        "Perbaiki ejaan dan typo dalam pertanyaan berikut. "
+        "Kembalikan HANYA pertanyaan yang sudah diperbaiki, tanpa penjelasan apapun.\n\n"
+        f"Pertanyaan: {query}"
+    )
+    try:
+        if engine.backend == "openrouter":
+            resp = engine.openrouter_client.post(
+                "/chat/completions",
+                json={
+                    "model": engine.openrouter_model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": 100,
+                    "temperature": 0,
+                },
+            )
+            resp.raise_for_status()
+            return resp.json()["choices"][0]["message"]["content"].strip()
+
+        if engine.backend == "gemini":
+            import google.generativeai as genai
+            response = engine.gemini_model.generate_content(
+                prompt,
+                generation_config=genai.GenerationConfig(max_output_tokens=100, temperature=0),
+            )
+            return response.text.strip()
+
+    except Exception as e:
+        logger.warning(f"Query rewrite failed ({e}). Using original.")
+
+    return query
+
+
 # ── Pydantic models ───────────────────────────────────────────────────────────
 
 # Pydantic models
@@ -1060,32 +1101,45 @@ async def chat_stream(request: ChatRequest):
     async def generate_stream():
         """Generator function for SSE stream."""
         try:
+            t_total = time.time()
             logger.info(f"Processing query: {request.query}")
-            
+
+            # Step 0: Query Rewriting
+            t0 = time.time()
+            retrieval_query = await asyncio.to_thread(_rewrite_query, request.query, llm_engine)
+            t_rewrite = time.time() - t0
+            if retrieval_query != request.query:
+                logger.info(f"[timing] query_rewrite={t_rewrite:.2f}s | '{request.query}' → '{retrieval_query}'")
+            else:
+                logger.info(f"[timing] query_rewrite={t_rewrite:.2f}s (no change)")
+
             # Step 1: Hybrid Retrieval
-            logger.info("Step 1: Performing hybrid retrieval...")
+            t1 = time.time()
             retrieved_docs = retriever.retrieve(
-                query=request.query,
+                query=retrieval_query,
                 top_k_vector=TOP_K_VECTOR,
                 top_k_lexical=TOP_K_LEXICAL
             )
-            
+            logger.info(f"[timing] retrieval={time.time()-t1:.2f}s | docs={len(retrieved_docs)}")
+
             if not retrieved_docs:
                 yield "data: " + json.dumps({
                     "type": "error",
                     "content": "No relevant documents found in knowledge base."
                 }) + "\n\n"
                 return
-            
+
             # Step 2: Re-ranking
-            logger.info("Step 2: Re-ranking retrieved documents...")
+            t2 = time.time()
             reranked_docs = reranker.rerank(
-                query=request.query,
+                query=retrieval_query,
                 documents=retrieved_docs,
                 top_k=request.top_k
             )
-            reranked_docs = _apply_recency_boost(reranked_docs, query=request.query, all_docs=retrieved_docs)
-            reranked_docs = _apply_topic_boost(reranked_docs, query=request.query, all_docs=retrieved_docs)
+            logger.info(f"[timing] rerank={time.time()-t2:.2f}s | top_k={len(reranked_docs)}")
+
+            reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
+            reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
 
             from datetime import date as _date
             _today = _date.today()
@@ -1093,14 +1147,14 @@ async def chat_stream(request: ChatRequest):
             context = _build_rag_context(reranked_docs, _yr_start)
 
             sources_payload = _build_sources_payload(reranked_docs, retriever)
-                    
+
             yield "data: " + json.dumps({
                 "type": "sources",
                 "content": sources_payload
             }, ensure_ascii=False) + "\n\n"
-            
+
             # Step 3: Generate response with streaming
-            logger.info("Step 3: Generating response...")
+            t3 = time.time()
             effective_query = _maybe_add_comparison_hint(request.query, context)
             full_response = ""
             for token in llm_engine.generate_stream(
@@ -1114,7 +1168,9 @@ async def chat_stream(request: ChatRequest):
                         "type": "token",
                         "content": token
                     }) + "\n\n"
-            
+            logger.info(f"[timing] llm_generate={time.time()-t3:.2f}s")
+            logger.info(f"[timing] TOTAL={time.time()-t_total:.2f}s")
+
             # Save trace after completion
             try:
                 save_trace(
@@ -1127,13 +1183,8 @@ async def chat_stream(request: ChatRequest):
             except Exception as trace_err:
                 logger.error(f"Error saving trace: {str(trace_err)}")
 
-            # Send completion signal
-            yield "data: " + json.dumps({
-                "type": "done"
-            }) + "\n\n"
-            
-            logger.info("Response generation completed")
-            
+            yield "data: " + json.dumps({"type": "done"}) + "\n\n"
+
         except Exception as e:
             logger.error(f"Error in chat stream: {str(e)}")
             yield "data: " + json.dumps({
