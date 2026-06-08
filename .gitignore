@@ -26,3 +26,6 @@ todo.md
 DOCUMENTATION-*
 FOLDER_STRUCTURE-*
 AGENTS.md
+
+frontend/playwright-report/
+frontend/test-results/
