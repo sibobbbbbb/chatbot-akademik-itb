@@ -136,11 +136,29 @@ switch ($Task) {
             Print-Error "Failed to start fresh containers. Aborting reset-db."
             return
         }
-        
-        Write-Host "3. Waiting for DB to be ready..." -ForegroundColor $ColorYellow
-        Start-Sleep -Seconds 5 
 
-        Write-Host "4. Applying Migrations..." -ForegroundColor $ColorYellow
+        Write-Host "3. Cleaning ChromaDB & BM25 index..." -ForegroundColor $ColorYellow
+        docker compose exec ai-engine python3 -c @"
+import shutil, os
+if os.path.exists('/app/chroma_db'):
+    shutil.rmtree('/app/chroma_db')
+    print('  ChromaDB directory deleted')
+for f in ['/app/indices/bm25_index.pkl', '/app/indices/bm25_metadata.pkl']:
+    if os.path.exists(f):
+        os.remove(f)
+        print(f'  Deleted {f}')
+print('  Done.')
+"@
+        if ($LASTEXITCODE -ne 0) {
+            Print-Error "Failed to clean ChromaDB/BM25. Aborting reset-db."
+            return
+        }
+        docker compose restart ai-engine
+
+        Write-Host "4. Waiting for DB to be ready..." -ForegroundColor $ColorYellow
+        Start-Sleep -Seconds 5
+
+        Write-Host "5. Applying Migrations..." -ForegroundColor $ColorYellow
         docker compose exec backend alembic upgrade head
         if ($LASTEXITCODE -ne 0) {
             Print-Error "Failed to apply migrations during reset-db."
