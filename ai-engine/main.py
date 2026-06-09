@@ -171,6 +171,82 @@ def _load_document_titles() -> dict:
 _DOCUMENT_TITLES: dict = _load_document_titles()
 
 
+def _get_indexed_doc_titles() -> list:
+    """Return list of human-readable titles for all currently indexed documents.
+
+    Reads unique source filenames from the BM25 metadata (which reflects what
+    has actually been ingested), then maps them to friendly titles via
+    document_titles.json. Falls back to the raw filename if no mapping exists.
+    """
+    if retriever is None or not getattr(retriever, "bm25_metadata", None):
+        return []
+    seen = set()
+    titles = []
+    for meta in retriever.bm25_metadata:
+        source = meta.get("source", "")
+        if not source or source in seen:
+            continue
+        seen.add(source)
+        stem = source.lower()
+        if stem.endswith(".pdf"):
+            stem = stem[:-4]
+        title = _DOCUMENT_TITLES.get(stem, source)
+        titles.append(title)
+    return titles
+
+
+
+_IDENTITY_PHRASES = [
+    "chatbot apa", "bot apa", "aplikasi apa", "ini apa", "apa ini",
+    "kamu itu apa", "kamu siapa", "siapa kamu", "siapa anda", "anda siapa",
+    "kamu itu", "kamu adalah", "kamu bisa apa", "bisa tanya apa",
+    "bisa bantu apa", "bisa membantu apa", "apa yang bisa",
+    "untuk apa", "apa fungsi", "apa kegunaan", "apa tujuan",
+    "perkenalkan diri", "perkenalkan kamu", "perkenalkan anda",
+    "what are you", "what is this", "who are you",
+]
+_DOCUMENT_LIST_PHRASES = [
+    "dokumen apa", "dokumen apa saja", "ada dokumen", "dokumen tersedia",
+    "dokumen yang ada", "list dokumen", "daftar dokumen",
+    "apa saja dokumen", "dokumen mana", "file apa",
+]
+
+
+def _detect_meta_query(query: str) -> str | None:
+    """Return 'identity' or 'doclist' if query is a chatbot meta question, else None."""
+    q = query.lower().strip()
+    for phrase in _DOCUMENT_LIST_PHRASES:
+        if phrase in q:
+            return "doclist"
+    for phrase in _IDENTITY_PHRASES:
+        if phrase in q:
+            return "identity"
+    return None
+
+
+def _build_meta_response(meta_type: str) -> str:
+    """Return instant hardcoded response for meta queries."""
+    if meta_type == "doclist":
+        titles = _get_indexed_doc_titles()
+        if titles:
+            numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(titles))
+            return f"Dokumen resmi yang tersedia di sistem ini:\n\n{numbered}"
+        return "Belum ada dokumen yang ter-index. Silakan hubungi admin untuk mengunggah dokumen."
+
+    return (
+        "Saya adalah Asisten Akademik ITB — chatbot berbasis AI yang menjawab "
+        "pertanyaan seputar peraturan dan informasi akademik Institut Teknologi Bandung "
+        "berdasarkan dokumen resmi.\n\n"
+        "Topik yang dapat saya bantu:\n"
+        "- Peraturan akademik (SKS, IPK, evaluasi studi, cuti)\n"
+        "- Biaya pendidikan (UKT/IPI)\n"
+        "- Jadwal dan kalender akademik\n"
+        "- Panduan Program Sarjana, Magister (S2), dan Doktor (S3)\n"
+        "- Peraturan kemahasiswaan\n\n"
+        "Silakan ajukan pertanyaan Anda!"
+    )
+
+
 def _find_last_ayat_in_text(text: str) -> str:
     """Return the last (N) ayat marker that appears at LINE START in the chunk body."""
     body = _STRUCT_HEADER_RE.sub('', text, count=1)
@@ -1098,6 +1174,20 @@ async def chat_stream(request: ChatRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         )
     
+    # Fast-path: meta questions answered instantly without touching RAG pipeline
+    meta_type = _detect_meta_query(request.query)
+    if meta_type:
+        meta_text = _build_meta_response(meta_type)
+        async def meta_stream():
+            yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "token", "content": meta_text}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "done"}) + "\n\n"
+        return StreamingResponse(
+            meta_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     async def generate_stream():
         """Generator function for SSE stream."""
         try:
@@ -1160,7 +1250,8 @@ async def chat_stream(request: ChatRequest):
             for token in llm_engine.generate_stream(
                 query=effective_query,
                 context=context,
-                temperature=request.temperature
+                temperature=request.temperature,
+                doc_list=_get_indexed_doc_titles(),
             ):
                 if token:
                     full_response += token
@@ -1245,9 +1336,19 @@ This test server is ready for frontend integration testing!
             contexts=[]
         )
     
+    # Fast-path: meta questions answered instantly without touching RAG pipeline
+    meta_type = _detect_meta_query(request.query)
+    if meta_type:
+        return ChatResponse(
+            query=request.query,
+            response=_build_meta_response(meta_type),
+            sources=[],
+            contexts=[],
+        )
+
     try:
         logger.info(f"Processing sync query: {request.query}")
-        
+
         # Retrieve and re-rank
         retrieved_docs = retriever.retrieve(
             query=request.query,
@@ -1281,7 +1382,8 @@ This test server is ready for frontend integration testing!
         response = llm_engine.generate(
             query=effective_query,
             context=context,
-            temperature=request.temperature
+            temperature=request.temperature,
+            doc_list=_get_indexed_doc_titles(),
         )
         
         # Save trace

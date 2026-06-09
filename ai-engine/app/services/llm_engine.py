@@ -221,19 +221,19 @@ class LLMEngine:
 
     # ── Prompt Construction ───────────────────────────────────────────────────
 
-    def _build_openrouter_messages(self, query: str, context: str) -> list:
+    def _build_openrouter_messages(self, query: str, context: str, doc_list: list = None) -> list:
         """Build OpenRouter chat messages list."""
         return [
-            {"role": "system", "content": get_system_prompt()},
+            {"role": "system", "content": get_system_prompt(doc_list=doc_list)},
             {"role": "user", "content": f"Context:\n{context}\n\nUser Query: {query}"},
         ]
 
-    def _construct_prompt(self, query: str, context: str) -> str:
+    def _construct_prompt(self, query: str, context: str, doc_list: list = None) -> str:
         """
         Construct a full prompt string for local or Gemini backends.
         Uses Mistral instruct format for ctransformers GGUF models.
         """
-        system_prompt = get_system_prompt()
+        system_prompt = get_system_prompt(doc_list=doc_list)
         if self.backend == "ctransformers":
             return f"<s>[INST] {system_prompt}\n\nContext:\n{context}\n\nUser Query: {query} [/INST]"
         return f"""{system_prompt}
@@ -248,12 +248,13 @@ Assistant Response:"""
     # ── Backend Streaming ─────────────────────────────────────────────────────
 
     def _stream_openrouter(
-        self, query: str, context: str, max_new_tokens: int, temperature: float, top_p: float
+        self, query: str, context: str, max_new_tokens: int, temperature: float, top_p: float,
+        doc_list: list = None,
     ) -> Generator[str, None, None]:
         """Stream tokens from OpenRouter chat completions API."""
         payload = {
             "model": self.openrouter_model,
-            "messages": self._build_openrouter_messages(query, context),
+            "messages": self._build_openrouter_messages(query, context, doc_list=doc_list),
             "stream": True,
             "max_tokens": max_new_tokens,
             "temperature": temperature,
@@ -282,13 +283,14 @@ Assistant Response:"""
             logger.info(f"OpenRouter generated {token_count} tokens")
 
     def _stream_gemini(
-        self, query: str, context: str, max_new_tokens: int, temperature: float, top_p: float
+        self, query: str, context: str, max_new_tokens: int, temperature: float, top_p: float,
+        doc_list: list = None,
     ) -> Generator[str, None, None]:
         """Stream tokens from Google Gemini API."""
         import google.generativeai as genai
         from google.generativeai.types import HarmBlockThreshold, HarmCategory
 
-        prompt = self._construct_prompt(query, context)
+        prompt = self._construct_prompt(query, context, doc_list=doc_list)
         generation_config = genai.types.GenerationConfig(
             temperature=temperature,
             top_p=top_p,
@@ -331,6 +333,7 @@ Assistant Response:"""
         top_p: float = TOP_P,
         top_k: int = TOP_K,
         repetition_penalty: float = REPETITION_PENALTY,
+        doc_list: list = None,
     ) -> Generator[str, None, None]:
         """
         Generate a response as a token stream.
@@ -349,14 +352,14 @@ Assistant Response:"""
         """
         try:
             if self._is_openrouter():
-                yield from self._stream_openrouter(query, context, max_new_tokens, temperature, top_p)
+                yield from self._stream_openrouter(query, context, max_new_tokens, temperature, top_p, doc_list=doc_list)
                 return
 
             if self._is_gemini():
-                yield from self._stream_gemini(query, context, max_new_tokens, temperature, top_p)
+                yield from self._stream_gemini(query, context, max_new_tokens, temperature, top_p, doc_list=doc_list)
                 return
 
-            prompt = self._construct_prompt(query, context)
+            prompt = self._construct_prompt(query, context, doc_list=doc_list)
             logger.info(f"Prompt length: {len(prompt)} chars (~{len(prompt.split())} words)")
 
             if self.backend == "ctransformers":
@@ -412,6 +415,7 @@ Assistant Response:"""
         top_p: float = TOP_P,
         top_k: int = TOP_K,
         repetition_penalty: float = REPETITION_PENALTY,
+        doc_list: list = None,
     ) -> str:
         """
         Generate a complete (non-streaming) response.
@@ -426,7 +430,7 @@ Assistant Response:"""
         if self._is_openrouter():
             payload = {
                 "model": self.openrouter_model,
-                "messages": self._build_openrouter_messages(query, context),
+                "messages": self._build_openrouter_messages(query, context, doc_list=doc_list),
                 "stream": False,
                 "max_tokens": max_new_tokens,
                 "temperature": temperature,
@@ -447,6 +451,7 @@ Assistant Response:"""
             query=query, context=context,
             max_new_tokens=max_new_tokens, temperature=temperature,
             top_p=top_p, top_k=top_k, repetition_penalty=repetition_penalty,
+            doc_list=doc_list,
         ))
 
     def __del__(self):
