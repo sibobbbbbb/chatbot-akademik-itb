@@ -502,19 +502,45 @@ def _apply_recency_boost(docs: list, query: str = "", all_docs: list = None) -> 
         # Non-calendar query: drop stray Kalender chunks entirely
         return [d for d in docs if not _is_kalender(d)]
 
-    # Calendar query: ensure at least one current-year Kalender chunk is present.
-    # The reranker sometimes scores Kalender chunks low for general date phrasing,
-    # so inject from all_docs if they're missing from the top-k.
+    # For "nearest/next" temporal queries about events (wisuda, ujian, etc.), ensure
+    # multiple current-year calendar chunks are present so the LLM can compare ALL
+    # dates and pick the actual upcoming one — not just the first chunk it finds.
+    _TEMPORAL_NEXT_KEYWORDS = [
+        "terdekat", "berikutnya", "selanjutnya", "akan datang", "dari hari ini", "mendatang",
+    ]
+    is_temporal_next_query = any(kw in query_lower for kw in _TEMPORAL_NEXT_KEYWORDS)
+
+    # Calendar query: ensure current-year Kalender chunks are present.
+    # For temporal-next queries, inject up to 5 chunks to cover all date entries
+    # (e.g. Wisuda 1/2/3 may live in different chunks/sections).
+    inject_count = 5 if is_temporal_next_query else 3
     has_current_kalender = any(_is_kalender(d) and _is_current_year(d) for d in docs)
     if not has_current_kalender and all_docs:
         candidates = sorted(
             [d for d in all_docs if _is_kalender(d) and _is_current_year(d)],
             key=_score, reverse=True
-        )[:3]
+        )[:inject_count]
         if candidates:
             non_kalender = [d for d in docs if not _is_kalender(d)]
             docs = candidates + non_kalender[: max(0, len(docs) - len(candidates))]
             has_current_kalender = True
+    elif has_current_kalender and is_temporal_next_query and all_docs:
+        # Already have some current-year chunks, but for terdekat/berikutnya queries
+        # top-up to inject_count so all wisuda/schedule entries are visible to the LLM.
+        current_in_docs = [d for d in docs if _is_kalender(d) and _is_current_year(d)]
+        if len(current_in_docs) < inject_count:
+            existing_texts = {d["text"] for d in docs}
+            extra = sorted(
+                [d for d in all_docs
+                 if _is_kalender(d) and _is_current_year(d) and d["text"] not in existing_texts],
+                key=_score, reverse=True
+            )[: inject_count - len(current_in_docs)]
+            if extra:
+                # Replace lowest-scoring non-kalender tail entries with the extra chunks
+                non_kal = [d for d in docs if not _is_kalender(d)]
+                kal = [d for d in docs if _is_kalender(d)]
+                non_kal_trimmed = non_kal[: max(0, len(non_kal) - len(extra))]
+                docs = kal + extra + non_kal_trimmed
 
     if not has_current_kalender:
         return docs
@@ -709,6 +735,36 @@ def _maybe_add_comparison_hint(query: str, context: str) -> str:
             f"'---\\n**Data tahun sebelumnya:**' dengan bullet per tahun sesuai instruksi 8.]"
         )
     return query
+
+
+def _maybe_add_temporal_filter_hint(query: str) -> str:
+    """
+    For queries asking about the nearest/next upcoming event, append an explicit
+    reminder with today's date so the LLM reliably filters out past dates.
+    This mirrors the _maybe_add_comparison_hint pattern — it injects a hard
+    instruction into the query rather than relying solely on the system prompt.
+    """
+    from datetime import date as _date
+    _TEMPORAL_NEXT_KEYWORDS = [
+        "terdekat", "berikutnya", "selanjutnya", "akan datang", "dari hari ini", "mendatang",
+    ]
+    query_lower = query.lower()
+    if not any(kw in query_lower for kw in _TEMPORAL_NEXT_KEYWORDS):
+        return query
+
+    today = _date.today()
+    BULAN_ID = [
+        "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    ]
+    today_str = f"{today.day} {BULAN_ID[today.month]} {today.year}"
+    return (
+        query
+        + f"\n\n[PENGINGAT SISTEM: Hari ini adalah {today_str}. "
+        f"WAJIB abaikan semua tanggal yang sudah sebelum {today_str} (sudah terlewat). "
+        f"Jawab HANYA dengan tanggal yang belum terlewat (≥ {today_str}). "
+        f"Jika hanya ada satu tanggal yang belum terlewat, sebutkan hanya itu.]"
+    )
 
 
 # ── Query Rewriting ───────────────────────────────────────────────────────────
@@ -1246,6 +1302,7 @@ async def chat_stream(request: ChatRequest):
             # Step 3: Generate response with streaming
             t3 = time.time()
             effective_query = _maybe_add_comparison_hint(request.query, context)
+            effective_query = _maybe_add_temporal_filter_hint(effective_query)
             full_response = ""
             for token in llm_engine.generate_stream(
                 query=effective_query,
@@ -1379,6 +1436,7 @@ This test server is ready for frontend integration testing!
         
         # Generate response
         effective_query = _maybe_add_comparison_hint(request.query, context)
+        effective_query = _maybe_add_temporal_filter_hint(effective_query)
         response = llm_engine.generate(
             query=effective_query,
             context=context,
