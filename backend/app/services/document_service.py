@@ -9,6 +9,7 @@ from typing import Optional, Tuple
 
 from fastapi import UploadFile, HTTPException, BackgroundTasks
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app import crud
@@ -469,6 +470,12 @@ class DocumentService:
         if doc.status == DocumentStatus.ACTIVE:
             await self._call_ai_delete(document_id)
 
+        # Nullify FK references in chat_message_sources before deleting the document
+        await db.execute(
+            text("UPDATE chat_message_sources SET document_id = NULL WHERE document_id = :doc_id"),
+            {"doc_id": document_id},
+        )
+
         try:
             await crud.document.delete(db, id=document_id)
         except IntegrityError:
@@ -476,7 +483,8 @@ class DocumentService:
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    "Gagal Menghapus Dokumen ini, Hapus terlebih dahulu versi terbaru yang menggantikan versi yang akan dihapus."
+                    "Gagal menghapus dokumen. Dokumen ini masih direferensikan oleh dokumen lain "
+                    "(supersession). Hapus terlebih dahulu versi terbaru yang menggantikannya."
                 ),
             )
         return {"id": document_id, "message": "Document successfully deleted"}
