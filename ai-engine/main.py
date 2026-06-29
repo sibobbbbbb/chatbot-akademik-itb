@@ -213,15 +213,58 @@ _DOCUMENT_LIST_PHRASES = [
 
 
 def _detect_meta_query(query: str) -> str | None:
-    """Return 'identity' or 'doclist' if query is a chatbot meta question, else None."""
+    """Return 'identity' or 'doclist' if query is purely a chatbot meta question, else None.
+
+    For mixed queries (e.g. "kapan wisuda? ini chatbot apa?"), returns None so the
+    full RAG pipeline handles the substantive question instead of short-circuiting.
+    """
     q = query.lower().strip()
+
+    meta_type = None
     for phrase in _DOCUMENT_LIST_PHRASES:
         if phrase in q:
-            return "doclist"
-    for phrase in _IDENTITY_PHRASES:
-        if phrase in q:
-            return "identity"
-    return None
+            meta_type = "doclist"
+            break
+    if not meta_type:
+        for phrase in _IDENTITY_PHRASES:
+            if phrase in q:
+                meta_type = "identity"
+                break
+
+    if not meta_type:
+        return None
+
+    # Split into individual sentences/clauses and check whether any non-meta
+    # substantive content exists. If so, skip the fast-path.
+    all_meta_phrases = list(_DOCUMENT_LIST_PHRASES) + list(_IDENTITY_PHRASES)
+    parts = re.split(r'[?!.\n،,]', q)
+    for part in parts:
+        part = part.strip()
+        if len(part) < 4:
+            continue
+        if not any(phrase in part for phrase in all_meta_phrases):
+            # Found a clause that is NOT a meta phrase → mixed query, use RAG
+            return None
+
+    return meta_type
+
+
+def _extract_retrieval_query(query: str) -> str:
+    """For mixed queries, strip meta-only clauses so retrieval stays focused.
+
+    Example: "kapan wisuda? ini chatbot apa?" → "kapan wisuda"
+    If nothing is stripped (query is purely substantive), returns original query.
+    """
+    all_meta_phrases = list(_DOCUMENT_LIST_PHRASES) + list(_IDENTITY_PHRASES)
+    parts = re.split(r'[?!.\n،,]', query)
+    substantive = []
+    for part in parts:
+        stripped = part.strip()
+        if len(stripped) < 4:
+            continue
+        if not any(phrase in stripped.lower() for phrase in all_meta_phrases):
+            substantive.append(stripped)
+    return " ".join(substantive) if substantive else query
 
 
 def _build_meta_response(meta_type: str) -> str:
@@ -818,7 +861,8 @@ class ChatRequest(BaseModel):
     query: str
     top_k: int = TOP_K_RERANKED
     temperature: float = 0.7
-    
+    retrieval_mode: str = "hybrid"  # "hybrid", "vector", or "bm25"
+
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -1250,9 +1294,10 @@ async def chat_stream(request: ChatRequest):
             t_total = time.time()
             logger.info(f"Processing query: {request.query}")
 
-            # Step 0: Query Rewriting
+            # Step 0: Query Rewriting + meta-clause stripping
             t0 = time.time()
             retrieval_query = await asyncio.to_thread(_rewrite_query, request.query, llm_engine)
+            retrieval_query = _extract_retrieval_query(retrieval_query)
             t_rewrite = time.time() - t0
             if retrieval_query != request.query:
                 logger.info(f"[timing] query_rewrite={t_rewrite:.2f}s | '{request.query}' → '{retrieval_query}'")
@@ -1404,15 +1449,27 @@ This test server is ready for frontend integration testing!
         )
 
     try:
-        logger.info(f"Processing sync query: {request.query}")
+        logger.info(f"Processing sync query: {request.query} [mode={request.retrieval_mode}]")
 
-        # Retrieve and re-rank
-        retrieved_docs = retriever.retrieve(
-            query=request.query,
-            top_k_vector=TOP_K_VECTOR,
-            top_k_lexical=TOP_K_LEXICAL
-        )
-        
+        # Strip meta clauses so mixed queries like "kapan wisuda? ini chatbot apa?"
+        # retrieve on the substantive part only. LLM still receives the full query.
+        retrieval_query = _extract_retrieval_query(request.query)
+        if retrieval_query != request.query:
+            logger.info(f"Retrieval query stripped: '{request.query}' → '{retrieval_query}'")
+
+        # Retrieve based on mode
+        mode = request.retrieval_mode.lower()
+        if mode == "bm25":
+            retrieved_docs = retriever.lexical_search(retrieval_query, top_k=TOP_K_LEXICAL)
+        elif mode == "vector":
+            retrieved_docs = retriever.vector_search(retrieval_query, top_k=TOP_K_VECTOR)
+        else:
+            retrieved_docs = retriever.retrieve(
+                query=retrieval_query,
+                top_k_vector=TOP_K_VECTOR,
+                top_k_lexical=TOP_K_LEXICAL
+            )
+
         if not retrieved_docs:
             return ChatResponse(
                 query=request.query,
@@ -1420,14 +1477,14 @@ This test server is ready for frontend integration testing!
                 sources=[],
                 contexts=[]
             )
-        
+
         reranked_docs = reranker.rerank(
-            query=request.query,
+            query=retrieval_query,
             documents=retrieved_docs,
             top_k=request.top_k
         )
-        reranked_docs = _apply_recency_boost(reranked_docs, query=request.query, all_docs=retrieved_docs)
-        reranked_docs = _apply_topic_boost(reranked_docs, query=request.query, all_docs=retrieved_docs)
+        reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
+        reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
 
         from datetime import date as _date
         _today = _date.today()
