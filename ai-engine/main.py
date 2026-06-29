@@ -268,26 +268,28 @@ def _extract_retrieval_query(query: str) -> str:
 
 
 def _build_meta_response(meta_type: str) -> str:
-    """Return instant hardcoded response for meta queries."""
+    """Return response for meta queries. Document list is always dynamic."""
+    titles = _get_indexed_doc_titles()
+
     if meta_type == "doclist":
-        titles = _get_indexed_doc_titles()
         if titles:
             numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(titles))
             return f"Dokumen resmi yang tersedia di sistem ini:\n\n{numbered}"
         return "Belum ada dokumen yang ter-index. Silakan hubungi admin untuk mengunggah dokumen."
 
-    return (
+    # Identity response — topic list dibuat dinamis dari dokumen yang ter-index
+    intro = (
         "Saya adalah Asisten Akademik ITB — chatbot berbasis AI yang menjawab "
         "pertanyaan seputar peraturan dan informasi akademik Institut Teknologi Bandung "
         "berdasarkan dokumen resmi.\n\n"
-        "Topik yang dapat saya bantu:\n"
-        "- Peraturan akademik (SKS, IPK, evaluasi studi, cuti)\n"
-        "- Biaya pendidikan (UKT/IPI)\n"
-        "- Jadwal dan kalender akademik\n"
-        "- Panduan Program Sarjana, Magister (S2), dan Doktor (S3)\n"
-        "- Peraturan kemahasiswaan\n\n"
-        "Silakan ajukan pertanyaan Anda!"
     )
+    if titles:
+        numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(titles))
+        doc_section = f"Dokumen yang dapat saya jadikan referensi:\n{numbered}"
+    else:
+        doc_section = "Belum ada dokumen yang ter-index di sistem ini."
+
+    return intro + doc_section + "\n\nSilakan ajukan pertanyaan Anda!"
 
 
 def _find_last_ayat_in_text(text: str) -> str:
