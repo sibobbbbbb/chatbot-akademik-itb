@@ -850,6 +850,65 @@ def _rewrite_query(query: str, engine) -> str:
     return query
 
 
+# ── Domain Classifier ────────────────────────────────────────────────────────
+
+_OUT_OF_SCOPE_RESPONSE = (
+    "Maaf, saya hanya dapat menjawab pertanyaan seputar akademik "
+    "Institut Teknologi Bandung (ITB), seperti:\n"
+    "- Peraturan akademik (SKS, IPK, evaluasi studi, cuti)\n"
+    "- Biaya pendidikan (UKT/IPI)\n"
+    "- Jadwal dan kalender akademik\n"
+    "- Panduan Program Sarjana, Magister (S2), dan Doktor (S3)\n"
+    "- Peraturan kemahasiswaan\n\n"
+    "Silakan ajukan pertanyaan yang berkaitan dengan akademik ITB."
+)
+
+_DOMAIN_CLASSIFIER_PROMPT = (
+    "Kamu adalah classifier untuk chatbot akademik ITB. "
+    "Tentukan apakah pertanyaan berikut termasuk dalam domain akademik ITB, yaitu: "
+    "peraturan akademik, SKS, IPK, biaya pendidikan (UKT/IPI), kalender akademik, "
+    "program studi, wisuda, yudisium, mahasiswa ITB, dosen, cuti, evaluasi studi, "
+    "beasiswa, atau informasi kampus ITB.\n\n"
+    "Jawab HANYA dengan satu kata: 'ya' jika relevan, 'tidak' jika tidak relevan.\n\n"
+    "Pertanyaan: {query}"
+)
+
+
+def _is_academic_query(query: str, engine) -> bool:
+    """Return True if the query is within the academic ITB domain, False otherwise.
+    Fails open (returns True) if the classifier call fails, so no query is silently dropped.
+    """
+    prompt = _DOMAIN_CLASSIFIER_PROMPT.format(query=query)
+    try:
+        if engine.backend == "openrouter":
+            resp = engine.openrouter_client.post(
+                "/chat/completions",
+                json={
+                    "model": engine.openrouter_model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": 5,
+                    "temperature": 0,
+                },
+            )
+            resp.raise_for_status()
+            answer = resp.json()["choices"][0]["message"]["content"].strip().lower()
+            return not answer.startswith("tidak")
+
+        if engine.backend == "gemini":
+            import google.generativeai as genai
+            response = engine.gemini_model.generate_content(
+                prompt,
+                generation_config=genai.GenerationConfig(max_output_tokens=5, temperature=0),
+            )
+            answer = response.text.strip().lower()
+            return not answer.startswith("tidak")
+
+    except Exception as e:
+        logger.warning(f"Domain classifier failed ({e}). Allowing query through.")
+
+    return True  # fail open
+
+
 # ── Pydantic models ───────────────────────────────────────────────────────────
 
 # Pydantic models
@@ -1288,6 +1347,19 @@ async def chat_stream(request: ChatRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    # Domain filter: reject out-of-scope queries before entering RAG pipeline
+    if llm_engine and not await asyncio.to_thread(_is_academic_query, request.query, llm_engine):
+        logger.info(f"Query rejected by domain classifier: '{request.query}'")
+        async def out_of_scope_stream():
+            yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "token", "content": _OUT_OF_SCOPE_RESPONSE}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "done"}) + "\n\n"
+        return StreamingResponse(
+            out_of_scope_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     async def generate_stream():
         """Generator function for SSE stream."""
         try:
@@ -1444,6 +1516,16 @@ This test server is ready for frontend integration testing!
         return ChatResponse(
             query=request.query,
             response=_build_meta_response(meta_type),
+            sources=[],
+            contexts=[],
+        )
+
+    # Domain filter: reject out-of-scope queries before entering RAG pipeline
+    if llm_engine and not _is_academic_query(request.query, llm_engine):
+        logger.info(f"Query rejected by domain classifier: '{request.query}'")
+        return ChatResponse(
+            query=request.query,
+            response=_OUT_OF_SCOPE_RESPONSE,
             sources=[],
             contexts=[],
         )
