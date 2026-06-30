@@ -292,6 +292,78 @@ def _build_meta_response(meta_type: str) -> str:
     return intro + doc_section + "\n\nSilakan ajukan pertanyaan Anda!"
 
 
+# Keywords that strongly indicate an academic (non-meta) query.
+# If any of these appear, skip the LLM classifier entirely.
+_ACADEMIC_KEYWORDS = {
+    "sks", "ipk", "ukt", "ipi", "semester", "pasal", "mahasiswa", "program",
+    "nilai", "cuti", "yudisium", "peraturan", "kalender", "biaya", "toefl",
+    "cumlaude", "cum laude", "sarjana", "magister", "doktor", "fakultas",
+    "wisuda", "sidang", "skripsi", "tesis", "disertasi", "kurikulum",
+    "beasiswa", "bab", "ayat", "rektor", "itb", "akademik", "kuliah",
+    "mata kuliah", "ujian", "uas", "uts", "krs", "frs", "sp", "ta",
+}
+
+
+def _should_run_meta_classifier(query: str) -> bool:
+    """Return True if the LLM classifier should be invoked for this query.
+
+    Only runs for short queries that contain no obvious academic keywords,
+    to avoid adding latency to normal academic questions.
+    """
+    q = query.lower()
+    if len(q) > 120:
+        return False
+    return not any(kw in q for kw in _ACADEMIC_KEYWORDS)
+
+
+def _llm_classify_meta(query: str, engine) -> str | None:
+    """Ask the LLM whether this is a chatbot identity/capability question.
+
+    Returns 'identity' if yes, None otherwise. Designed to be run via
+    asyncio.to_thread so it doesn't block the event loop.
+    """
+    prompt = (
+        "Apakah pertanyaan berikut HANYA bertanya tentang identitas atau kemampuan "
+        "chatbot/aplikasi ini sendiri?\n"
+        "Contoh yang harus dijawab 'ya': 'lo siapa?', 'apaan ini?', 'ini buat apa?', "
+        "'gimana cara pakainya?', 'kamu itu apa?'\n"
+        "Contoh yang harus dijawab 'tidak': pertanyaan apa pun tentang akademik, "
+        "pendidikan, peraturan, kurikulum, tesis, disertasi, SKS, wisuda, atau topik "
+        "lain — meskipun tidak spesifik tentang ITB.\n"
+        "Jawab HANYA dengan satu kata: 'ya' atau 'tidak'.\n\n"
+        f"Pertanyaan: {query}"
+    )
+    try:
+        if engine.backend == "openrouter":
+            resp = engine.openrouter_client.post(
+                "/chat/completions",
+                json={
+                    "model": engine.openrouter_model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "max_tokens": 5,
+                    "temperature": 0,
+                },
+            )
+            resp.raise_for_status()
+            answer = resp.json()["choices"][0]["message"]["content"].strip().lower()
+        elif engine.backend == "gemini":
+            import google.generativeai as genai
+            response = engine.gemini_model.generate_content(
+                prompt,
+                generation_config=genai.GenerationConfig(max_output_tokens=5, temperature=0),
+            )
+            answer = response.text.strip().lower()
+        else:
+            return None
+
+        if answer.startswith("ya"):
+            logger.info(f"[meta-classifier] '{query}' → identity (LLM classified)")
+            return "identity"
+    except Exception as e:
+        logger.warning(f"Meta classifier LLM call failed ({e}). Treating as non-meta.")
+    return None
+
+
 def _find_last_ayat_in_text(text: str) -> str:
     """Return the last (N) ayat marker that appears at LINE START in the chunk body."""
     body = _STRUCT_HEADER_RE.sub('', text, count=1)
@@ -1337,6 +1409,8 @@ async def chat_stream(request: ChatRequest):
     
     # Fast-path: meta questions answered instantly without touching RAG pipeline
     meta_type = _detect_meta_query(request.query)
+    if not meta_type and _should_run_meta_classifier(request.query):
+        meta_type = await asyncio.to_thread(_llm_classify_meta, request.query, llm_engine)
     if meta_type:
         meta_text = _build_meta_response(meta_type)
         async def meta_stream():
@@ -1514,6 +1588,8 @@ This test server is ready for frontend integration testing!
     
     # Fast-path: meta questions answered instantly without touching RAG pipeline
     meta_type = _detect_meta_query(request.query)
+    if not meta_type and _should_run_meta_classifier(request.query):
+        meta_type = await asyncio.to_thread(_llm_classify_meta, request.query, llm_engine)
     if meta_type:
         return ChatResponse(
             query=request.query,
