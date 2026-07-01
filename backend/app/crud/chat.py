@@ -29,9 +29,21 @@ class CRUDChat:
         return result.all()
 
     async def create_message(
-        self, session: AsyncSession, session_id: str, sender: str, content: str
+        self,
+        session: AsyncSession,
+        session_id: str,
+        sender: str,
+        content: str,
+        commit: bool = True,
     ) -> ChatMessage:
-        """Create a new chat message in the database linked to a specific session."""
+        """Create a new chat message in the database linked to a specific session.
+
+        When ``commit=False`` the message (and the session ``updated_at`` bump) is
+        flushed into the current transaction but NOT committed, so the caller can
+        persist it atomically together with related rows (e.g. source snapshots)
+        in a single transaction. ``ChatMessage.id`` is generated client-side, so
+        it is already available after ``flush()`` without a ``refresh()``.
+        """
         # Create the message
         db_msg = ChatMessage(session_id=session_id, sender=sender, content=content)
         session.add(db_msg)
@@ -44,8 +56,11 @@ class CRUDChat:
             chat_session.updated_at = datetime.now(timezone.utc)
             session.add(chat_session)
 
-        await session.commit()
-        await session.refresh(db_msg)
+        if commit:
+            await session.commit()
+            await session.refresh(db_msg)
+        else:
+            await session.flush()
 
         return db_msg
 
@@ -55,10 +70,14 @@ class CRUDChat:
         message_id: str,
         sources: list[dict],
         retrieved_at: datetime,
+        commit: bool = True,
     ) -> None:
         """
         Persist ChatMessageSource snapshot records for a bot message.
-        Called after the Core AI response is received, before SSE streaming.
+
+        When ``commit=False`` the rows are added to the current transaction but
+        not committed, letting the caller commit message + sources atomically in
+        one transaction.
         """
         for source in sources:
             record = ChatMessageSource(
@@ -75,7 +94,7 @@ class CRUDChat:
                 retrieved_at=retrieved_at,
             )
             session.add(record)
-        if sources:
+        if sources and commit:
             await session.commit()
 
     async def get_session_messages(

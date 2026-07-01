@@ -1,23 +1,28 @@
 import json
 import logging
+import os as _os
+import time as _time
+import uuid as _uuid
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api import deps
 from app.core.config import settings
-from app.core.db import engine
 from app.models.user import User
 from app.schemas.chat import ChatRequest, CreateSessionRequest
 from app import crud
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# Latency instrumentation — aktif hanya jika LATENCY_LOG=1 (default mati di prod)
+_LATENCY_LOG_ENABLED = _os.getenv("LATENCY_LOG", "0") == "1"
+_lat_logger = logging.getLogger("latency")
 
 _NOT_FOUND_PHRASES = [
     "tidak ditemukan di dalam dokumen",
@@ -54,6 +59,10 @@ async def _proxy_ai_stream(
       event: sources  data: [...]
       event: token    data: "..."
       event: done     data: {}
+
+    NOTE: the final `done` event is emitted by the endpoint wrapper
+    (`chat_stream`) AFTER the bot message + source snapshot have been
+    persisted atomically — see `chat_stream` for the full contract.
     """
     ai_url = f"{settings.CORE_AI_URL.rstrip('/')}/api/chat"
     try:
@@ -94,12 +103,16 @@ async def _proxy_ai_stream(
                         content = payload.get("content", [])
                         if isinstance(content, list):
                             state["raw_sources"] = content
+                        if _LATENCY_LOG_ENABLED and state.get("_t_sources") is None:
+                            state["_t_sources"] = _time.perf_counter()
                         yield f"event: sources\ndata: {json.dumps(content, ensure_ascii=False)}\n\n"
 
                     elif event_type == "token":
                         token = str(payload.get("content", ""))
                         if token:
                             state["answer_parts"].append(token)
+                            if _LATENCY_LOG_ENABLED and state.get("_t_first_token") is None:
+                                state["_t_first_token"] = _time.perf_counter()
                             yield f"event: token\ndata: {json.dumps(token, ensure_ascii=False)}\n\n"
 
                     elif event_type == "error":
@@ -116,6 +129,8 @@ async def _proxy_ai_stream(
         yield f"event: error\ndata: {json.dumps('Terjadi error saat menghubungkan ke AI engine.')}\n\n"
         return
 
+    if _LATENCY_LOG_ENABLED:
+        state["_t_done"] = _time.perf_counter()
     yield "event: done\ndata: {}\n\n"
 
 
@@ -126,7 +141,6 @@ async def _proxy_ai_stream(
 @router.post("/stream")
 async def chat_stream(
     request: ChatRequest,
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(deps.get_session),
     current_user: User = Depends(deps.get_current_user),
 ):
@@ -135,7 +149,17 @@ async def chat_stream(
 
     1. Save user ChatMessage synchronously (needed for session context).
     2. Proxy the AI engine stream token-by-token to the client.
-    3. Save bot ChatMessage + sources via BackgroundTask after stream ends.
+    3. Persist bot ChatMessage + source snapshots ATOMICALLY (single
+       transaction, single commit) on the request's own DB session, BEFORE
+       emitting the final `done` event.
+
+    SSE contract: sources → token(s) → [snapshot persisted] → done.
+    The `done` event therefore signals that the answer has been durably
+    recorded server-side. If persistence fails, the failure is logged
+    explicitly (sentinel `SNAPSHOT_PERSIST_FAILURE`) and recorded in the
+    latency metric (`save_ok=false`) — it is NOT surfaced to the user, since
+    the answer itself was already delivered correctly and the gap is an
+    internal accountability concern, not a user-actionable error.
     """
     logger.info("chat stream session=%s qlen=%d", request.session_id or "none", len(request.message))
 
@@ -148,42 +172,97 @@ async def chat_stream(
             content=request.message,
         )
 
+    _now = datetime.now(timezone.utc)
     state: dict = {
         "answer_parts": [],
         "raw_sources": [],
-        "retrieved_at": datetime.now(timezone.utc),
+        "retrieved_at": _now,
+        "_req_id": _uuid.uuid4().hex[:8] if _LATENCY_LOG_ENABLED else "",
+        "_wall_start": _now.strftime("%Y-%m-%dT%H:%M:%S") if _LATENCY_LOG_ENABLED else "",
+        "_t_start": _time.perf_counter() if _LATENCY_LOG_ENABLED else 0.0,
+        "_t_sources": None,
+        "_t_first_token": None,
+        "_t_done": None,
     }
 
     async def _save_bot_msg() -> None:
-        """Persist bot message + source snapshots after the stream completes."""
+        """Persist bot message + source snapshots atomically (one transaction).
+
+        Runs inline in the request flow (on the request's own ``db`` session)
+        before the final ``done`` event is sent — guaranteeing the answer is
+        durably recorded server-side before the user is told the stream is
+        complete. Message and sources commit together: either both rows land
+        or neither does (no half-saved "message without sources" state).
+
+        The fallback "not found" answer legitimately has no sources; that path
+        commits the bot message with zero source rows and is NOT a failure.
+        """
         answer = "".join(state["answer_parts"])
         if not (request.session_id and answer):
             return
-        async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-        async with async_session() as new_db:
-            try:
-                bot_msg = await crud.chat.create_message(
-                    session=new_db,
-                    session_id=request.session_id,
-                    sender="bot",
-                    content=answer,
+        t_snap_start = _time.perf_counter() if _LATENCY_LOG_ENABLED else 0.0
+        save_ok = False
+        try:
+            bot_msg = await crud.chat.create_message(
+                session=db,
+                session_id=request.session_id,
+                sender="bot",
+                content=answer,
+                commit=False,
+            )
+            raw_sources = state["raw_sources"]
+            if bot_msg and raw_sources and not _is_not_found_answer(answer):
+                await crud.chat.create_message_sources(
+                    session=db,
+                    message_id=bot_msg.id,
+                    sources=raw_sources,
+                    retrieved_at=state["retrieved_at"],
+                    commit=False,
                 )
-                raw_sources = state["raw_sources"]
-                if bot_msg and raw_sources and not _is_not_found_answer(answer):
-                    await crud.chat.create_message_sources(
-                        session=new_db,
-                        message_id=bot_msg.id,
-                        sources=raw_sources,
-                        retrieved_at=state["retrieved_at"],
-                    )
-                logger.info("saved bot msg session=%s sources=%d", request.session_id, len(raw_sources) if raw_sources else 0)
-            except Exception:
-                logger.exception("BackgroundTask: failed to save bot message")
+            # Single atomic commit for message + sources.
+            await db.commit()
+            save_ok = True
+            logger.info("saved bot msg session=%s sources=%d", request.session_id, len(raw_sources) if raw_sources else 0)
+        except Exception:
+            await db.rollback()
+            # Explicit, greppable sentinel — failure must never be silent.
+            logger.exception(
+                "SNAPSHOT_PERSIST_FAILURE: failed to atomically save bot message+sources session=%s",
+                request.session_id,
+            )
+        if _LATENCY_LOG_ENABLED:
+            t0 = state["_t_start"]
+            _lat_logger.info(json.dumps({
+                "type": "latency",
+                "ts": state["_wall_start"],
+                "req_id": state["_req_id"],
+                "session_id": request.session_id,
+                "t_to_sources_s": round(state["_t_sources"] - t0, 4) if state["_t_sources"] else None,
+                "t_ttft_s": round(state["_t_first_token"] - t0, 4) if state["_t_first_token"] else None,
+                "t_stream_s": round(state["_t_done"] - t0, 4) if state["_t_done"] else None,
+                "t_snapshot_s": round(_time.perf_counter() - t_snap_start, 4),
+                "n_sources": len(state["raw_sources"]),
+                "save_ok": save_ok,
+            }))
 
-    background_tasks.add_task(_save_bot_msg)
+    async def _stream_and_persist() -> AsyncGenerator[str, None]:
+        """Forward proxy events, persisting the snapshot just before `done`.
+
+        Both the real proxy and the test stub emit the `done` event
+        themselves, so we intercept it: persist first, then forward `done`.
+        """
+        persisted = False
+        async for chunk in _proxy_ai_stream(request.message, state):
+            if not persisted and chunk.startswith("event: done"):
+                await _save_bot_msg()
+                persisted = True
+            yield chunk
+        # Safety net: if the stream ended without a `done` event, still persist.
+        if not persisted:
+            await _save_bot_msg()
 
     return StreamingResponse(
-        _proxy_ai_stream(request.message, state),
+        _stream_and_persist(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -1,0 +1,40 @@
+# docker-compose override untuk load testing lokal (Konfigurasi 1 — Sistem Utuh + Mock LLM)
+#
+# Cara pakai:
+#   docker compose -f docker-compose.yml -f loadtest/docker-compose.loadtest.yml up -d --build
+#
+# Menambahkan service llm-mock ke stack dan mengarahkan core-ai ke mock via env var.
+# Tidak ada perubahan kode — hanya konfigurasi.
+
+services:
+  llm-mock:
+    build: ./loadtest/mock_llm
+    container_name: chatbot-llm-mock
+    ports:
+      - "9999:9999"
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9999/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  ai-engine:
+    environment:
+      # Arahkan ke mock — tanpa ubah kode core-ai sama sekali
+      - LLM_PROVIDER=openrouter
+      - OPENROUTER_BASE_URL=http://llm-mock:9999/v1
+      - OPENROUTER_API_KEY=mock-key-loadtest
+      - OPENROUTER_MODEL=mock-model
+      - OPENROUTER_TIMEOUT=30
+    depends_on:
+      llm-mock:
+        condition: service_healthy
+
+  backend:
+    environment:
+      # Aktifkan latency logging (Langkah 2) — default mati di prod
+      - LATENCY_LOG=1

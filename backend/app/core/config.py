@@ -22,7 +22,14 @@ class Settings(BaseSettings):
     POSTGRES_DB: str
     POSTGRES_HOST: str
     POSTGRES_PORT: str
-    
+
+    # Database connection pool (env-overridable; safe defaults above
+    # SQLAlchemy's 5/10/30). Mitigation only — NOT a substitute for the
+    # atomic, inline snapshot persistence that closes the accountability gap.
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+
     # Super Admins
     SUPER_ADMINS: str = ""
     
