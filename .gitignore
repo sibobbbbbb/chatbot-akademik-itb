@@ -19,7 +19,10 @@ npm-debug.log
 # Postgres Data
 postgres_data/
 
-docs
+docs/input
+docs/md
+docs/testing
+docs/documentation
 .claude
 CLAUDE.md
 todo.md

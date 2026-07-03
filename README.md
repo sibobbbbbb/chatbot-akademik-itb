@@ -1,6 +1,6 @@
 # Chatbot Akademik ITB
 
-> AI-powered academic assistant for Institut Teknologi Bandung — answers questions about official academic regulations using a local RAG pipeline.
+> AI-powered academic assistant for Institut Teknologi Bandung — answers questions about official academic regulations using a retrieval-augmented generation (RAG) pipeline with a cloud LLM.
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)
@@ -12,7 +12,7 @@
 
 ## What It Does
 
-Students and staff can ask questions in natural language about documents like the Academic Regulation Book, Master's Program Guide (P3M), and Doctoral Guide. The system retrieves the most relevant passages, re-ranks them, and generates a cited answer — all using a locally-hosted LLM.
+Students and staff can ask questions in natural language about documents like the Academic Regulation Book, Master's Program Guide (P3M), and Doctoral Guide. The system retrieves the most relevant passages, re-ranks them, and generates a cited answer using a cloud LLM (OpenRouter or Google Gemini — configurable via `LLM_PROVIDER`; a fully local model is also supported as a fallback).
 
 Admins can upload new documents, monitor indexing jobs, manage user roles, and review a full audit trail — all from a web dashboard.
 
@@ -23,7 +23,7 @@ Admins can upload new documents, monitor indexing jobs, manage user roles, and r
 ```
 ┌─────────────┐     ┌─────────────┐     ┌──────────────────────┐
 │   Frontend  │────▶│   Backend   │────▶│      AI Engine       │
-│  React + TS │     │   FastAPI   │     │  RAG + Local LLM     │
+│  React + TS │     │   FastAPI   │     │  RAG + Cloud LLM     │
 └─────────────┘     └──────┬──────┘     └──────────────────────┘
                            │
                     ┌──────▼──────┐
@@ -35,8 +35,8 @@ Admins can upload new documents, monitor indexing jobs, manage user roles, and r
 |---------|-------|------|
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS | `5173` dev / `80` prod |
 | Backend | FastAPI, SQLModel, Alembic, asyncpg | `8000` |
-| AI Engine | FastAPI, ChromaDB, HuggingFace | `8001` |
-| Database | PostgreSQL | `5434` |
+| AI Engine | FastAPI, ChromaDB + BM25, sentence-transformers, OpenRouter/Gemini | `8001` |
+| Database | PostgreSQL | `5435` dev / `5434` test |
 
 ---
 
@@ -46,7 +46,7 @@ The AI Engine runs a three-stage retrieval pipeline optimized for Indonesian aca
 
 1. **Hybrid Retrieval** — semantic search (ChromaDB + dense embeddings) combined with BM25 keyword search, fused via Reciprocal Rank Fusion (RRF)
 2. **Cross-Encoder Re-Ranking** — results re-ranked with `mmarco-mMiniLMv2-L12-H384-v1` for precision
-3. **LLM Generation** — structured answer generated from top-ranked context with source citations
+3. **LLM Generation** — structured answer generated from top-ranked context with source citations, streamed token-by-token via SSE. The LLM runs through a configurable provider (`LLM_PROVIDER`): OpenRouter (default), Google Gemini, or a local HuggingFace/GGUF model
 
 **Notable details:**
 - Chunking preserves document hierarchy: Chapter → Article → Clause
@@ -70,11 +70,11 @@ Layered clean architecture: `Models → CRUD → Schemas → Endpoints`
 
 ### Prerequisites
 - Docker & Docker Compose
-- Source PDFs placed in `ai-engine/data/`
+- Source PDFs placed in `ai-engine/uploads/`
 
 ### Step 1 — Ingest Documents
 
-Index your PDFs into ChromaDB (run once):
+Index your PDFs (from `ai-engine/uploads/`) into ChromaDB + BM25 (run once; wipes and rebuilds the index):
 
 ```bash
 cd ai-engine && python ingest_local.py && cd ..
@@ -91,14 +91,16 @@ Key variables:
 
 ```env
 # backend/.env
-DATABASE_URL=postgresql+asyncpg://...
+POSTGRES_URL=postgresql://postgres:secretpostgres@db:5432/postgres
 MICROSOFT_CLIENT_ID=...
 MICROSOFT_CLIENT_SECRET=...
-MICROSOFT_TENANT_ID=...
+MICROSOFT_TENANT=common
 CORE_AI_URL=http://ai-engine:8001
 
-# ai-engine/.env
-OPENAI_API_KEY=...
+# ai-engine/.env — cloud LLM provider (choose one)
+LLM_PROVIDER=openrouter        # openrouter | gemini | local | auto
+OPENROUTER_API_KEY=...         # required when LLM_PROVIDER=openrouter
+# GOOGLE_API_KEY=...           # required when LLM_PROVIDER=gemini
 ```
 
 ### Step 3 — Start All Services
@@ -157,7 +159,6 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 Full guides:
 - [DEPLOYMENT.md](DEPLOYMENT.md) — server setup from scratch
-- [DEPLOYMENT-AZURE-TESTING.md](DEPLOYMENT-AZURE-TESTING.md) — Azure VM deployment
 
 ---
 
