@@ -722,9 +722,9 @@ def _build_rag_context(reranked_docs: list, current_yr_start: int) -> str:
         raw_src = meta.get('source', 'Unknown')
         stem = raw_src.lower().removesuffix('.pdf')
         official_title = (
-            meta.get('document_title')
-            or _DOCUMENT_TITLES.get(stem)
+            _DOCUMENT_TITLES.get(stem)
             or _DOCUMENT_TITLES.get(stem.replace('_', ' '))
+            or meta.get('document_title')
         )
         display_name = official_title or clean_filename(raw_src)
 

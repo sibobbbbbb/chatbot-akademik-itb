@@ -27,6 +27,59 @@ _DOC_TITLES_CACHE: Optional[Dict[str, str]] = None
 # Words that signal the start of contact/address info — stop title extraction here
 _COVER_STOP_WORDS = {"jalan", "jl.", "telepon", "telp", "fax", "email", "www.", "http"}
 
+# Known OCR word misreads (e.g. from PDFs pre-OCR'd outside this pipeline) -> correct spelling.
+# Static dictionary 
+_OCR_WORD_CORRECTIONS: Dict[str, str] = {
+    "insidut": "institut",
+}
+
+_OCR_WORD_RE = (
+    re.compile(r"\b(" + "|".join(re.escape(k) for k in _OCR_WORD_CORRECTIONS) + r")\b",
+               re.IGNORECASE)
+    if _OCR_WORD_CORRECTIONS else None
+)
+
+
+def _match_case(src: str, repl: str) -> str:
+    if src.isupper():
+        return repl.upper()
+    if src.istitle():
+        return repl.title()
+    if src.islower():
+        return repl.lower()
+    return repl
+
+
+def _normalize_ocr_words(text: str) -> str:
+    """Fix known OCR word misreads (e.g. 'INSIDUT' -> 'INSTITUT'). Static dict only."""
+    if not text or _OCR_WORD_RE is None:
+        return text
+
+    def fix(m):
+        matched = m.group(0)
+        return _match_case(matched, _OCR_WORD_CORRECTIONS[matched.lower()])
+
+    return _OCR_WORD_RE.sub(fix, text)
+
+
+def _flag_title_for_review(source_file: str, auto_title: str) -> None:
+    """Append source_file -> auto title to titles_needs_review.json. Dedupes; never raises."""
+    try:
+        import json as _json
+        review_path = Path(__file__).parent.parent.parent / "titles_needs_review.json"
+        data: Dict[str, str] = {}
+        if review_path.exists():
+            try:
+                data = _json.loads(review_path.read_text(encoding="utf-8")) or {}
+            except Exception:
+                data = {}
+        if data.get(source_file) == auto_title:
+            return
+        data[source_file] = auto_title
+        review_path.write_text(_json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as e:
+        logger.debug(f"Could not update titles_needs_review.json: {e}")
+
 
 def _extract_pdf_title(file_path: str) -> str:
     """
@@ -37,14 +90,14 @@ def _extract_pdf_title(file_path: str) -> str:
     try:
         with pdfplumber.open(file_path) as pdf:
             # 1. PDF metadata Title field
-            meta_title = (pdf.metadata or {}).get("Title", "").strip()
+            meta_title = _normalize_ocr_words((pdf.metadata or {}).get("Title", "").strip())
             if meta_title and 5 < len(meta_title) < 200:
                 return meta_title
 
             # 2. First page text — take first meaningful lines as title
             if not pdf.pages:
                 return ""
-            text = (pdf.pages[0].extract_text() or "").strip()
+            text = _normalize_ocr_words((pdf.pages[0].extract_text() or "").strip())
             if not text:
                 return ""
 
@@ -108,6 +161,7 @@ def _resolve_document_title(source_file: str, file_path: Optional[str] = None) -
         auto = _extract_pdf_title(str(file_path))
         if auto:
             logger.info(f"Auto-extracted title for '{source_file}': {auto}")
+            _flag_title_for_review(source_file, auto)
             return auto
 
     # 3. Fallback: cleaned filename
@@ -171,7 +225,8 @@ class DocumentParser:
                     text += f"\n--- Page {logical_page} ---\n"
                     page_text = page.extract_text()
                     if page_text:
-                        text += DocumentParser._normalize_ocr_numbers(page_text) + "\n"
+                        page_text = DocumentParser._normalize_ocr_numbers(page_text)
+                        text += _normalize_ocr_words(page_text) + "\n"
             logger.info(f"Successfully parsed PDF: {file_path}")
             return text
         except Exception as e:

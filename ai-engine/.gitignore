@@ -53,6 +53,9 @@ documents/*
 traces/
 scratch_*.py
 
+# Runtime review flag (auto-generated, see _flag_title_for_review)
+titles_needs_review.json
+
 # Logs
 *.log
 logs/
