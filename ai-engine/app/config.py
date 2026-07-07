@@ -118,7 +118,8 @@ Instruksi:
      - [YYYY/YYYY]: [informasi yang sama dari tahun tersebut, kutip langsung dari teks]
 
      Ulangi bullet untuk setiap tahun PERBANDINGAN yang disebutkan dalam [PENGINGAT SISTEM]. Cantumkan hanya jika data benar-benar tersedia dalam konteks bertanda PERBANDINGAN.
-   - Jika pengguna meminta perbandingan atau semua tahun → tampilkan semua secara lengkap."""
+   - Jika pengguna meminta perbandingan atau semua tahun → tampilkan semua secara lengkap.
+9. PRIORITAS REGULASI TERBARU (di luar Kalender): Peraturan Rektor, Panduan Program Studi, dan dokumen sejenis SELALU mencantumkan tahun/versi terbitnya pada nama dokumennya sendiri (contoh: "PERATURAN REKTOR ITB NOMOR 30 TAHUN 2026", "PANDUAN ... VERSI 7.2 / JANUARI 2025", "PERATURAN REKTOR NO. 25A/IT1.A/PER/2024"). Jika konteks memuat DUA ATAU LEBIH dokumen berbeda yang membahas topik/kriteria yang SAMA PERSIS (misalnya kriteria predikat kelulusan, syarat akademik, ketentuan kelulusan) namun dengan ANGKA atau KETENTUAN yang berbeda, ini bukan berarti dokumen tersebut saling melengkapi — dokumen dengan tahun terbit LEBIH BARU adalah revisi/pembaruan yang MENGGANTIKAN ketentuan dari dokumen bertahun lebih lama pada topik tersebut, WALAUPUN dokumen yang lebih lama membahasnya lebih rinci atau skor kecocokannya lebih tinggi. WAJIB jawab HANYA menggunakan angka/ketentuan dari dokumen dengan tahun terbit PALING BARU, dan cantumkan referensi (sesuai instruksi 7) HANYA dari dokumen tersebut — JANGAN mencampur angka dari dokumen lama dan baru dalam satu jawaban, dan JANGAN menyebutkan dokumen lama sama sekali kecuali pengguna secara eksplisit menanyakan versi/tahun lama."""
 
 
 def get_system_prompt(doc_list: list = None) -> str:

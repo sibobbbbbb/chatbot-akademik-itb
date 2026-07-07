@@ -835,6 +835,35 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
     return docs
 
 
+def _apply_pasal_completeness(docs: list, all_docs: list) -> list:
+    """
+    If any ayat of a given (document_id, pasal) made it into the reranked
+    top-k, pull in the sibling ayat of that SAME pasal too — a pasal's ayat
+    are one coherent legal unit, and a short/generic catch-all ayat (e.g.
+    "tidak memenuhi ayat sebelumnya, namun tetap lulus") often scores too
+    low on semantic/lexical relevance to survive re-ranking on its own, even
+    when its sibling ayat clearly did. Missing ayat are pulled from the
+    larger pre-rerank candidate pool (all_docs), not fabricated.
+    """
+    def _key(doc):
+        pasal = doc.get("metadata", {}).get("pasal")
+        return (doc.get("document_id"), pasal) if pasal else None
+
+    present_keys = {_key(d) for d in docs if _key(d)}
+    if not present_keys:
+        return docs
+
+    existing_texts = {d["text"] for d in docs}
+    seen = set()
+    to_add = []
+    for d in all_docs:
+        if _key(d) in present_keys and d["text"] not in existing_texts and d["text"] not in seen:
+            seen.add(d["text"])
+            to_add.append(d)
+
+    return docs + to_add if to_add else docs
+
+
 def _maybe_add_comparison_hint(query: str, context: str) -> str:
     """
     If the context contains both TAHUN AKTIF and PERBANDINGAN year data,
@@ -1479,6 +1508,7 @@ async def chat_stream(request: ChatRequest):
 
             reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
             reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
+            reranked_docs = _apply_pasal_completeness(reranked_docs, all_docs=retrieved_docs)
 
             from datetime import date as _date
             _today = _date.today()
@@ -1645,6 +1675,7 @@ This test server is ready for frontend integration testing!
         )
         reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
         reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
+        reranked_docs = _apply_pasal_completeness(reranked_docs, all_docs=retrieved_docs)
 
         from datetime import date as _date
         _today = _date.today()
