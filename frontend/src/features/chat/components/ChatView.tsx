@@ -56,6 +56,13 @@ export const ChatView = () => {
       return;
     }
 
+    // Already synced this session locally — a background refetch (e.g. the
+    // invalidateQueries call that fires right after a stream finishes) must
+    // never clobber messages we already streamed/loaded for it.
+    if (previousSessionIdRef.current === sessionId) {
+      return;
+    }
+
     // Existing Session
     if (historyData) {
       const isJustCreatedFromNewChat =
