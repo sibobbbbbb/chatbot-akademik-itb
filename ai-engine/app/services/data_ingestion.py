@@ -331,59 +331,14 @@ class StructureAwareChunker:
         source_name = re.sub(r"\s*\(\d+\)\s*$", "", source_name).strip()
 
         chunks: List[Dict] = []
-        current_chunk_lines: List[str] = []
-        current_tokens = 0
-
-        current_bab = ""
-        current_pasal = ""
-        current_ayat = ""
-        current_page = ""
-
-        for line in lines:
-            line = line.strip()
-            if not line:
-                continue
-
-            # Update structural state
-            # Skip TOC lines (usually contain many dots like '....')
-            is_toc = "...." in line or "...." in line or re.search(r"\.{3,}\s*\d+$", line)
-            
-            page_match = self.page_pattern.match(line)
-            if page_match:
-                current_page = f"Halaman {page_match.group(1)}"
-            elif not is_toc and self.force_bab_pattern.match(line) and not line.rstrip().endswith('.') and not line.rstrip().endswith(';'):
-                _bab_line = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
-                _bab_line = re.sub(r"(?i)^(Bab)([IVXLCDM])", r"\1 \2", _bab_line)
-                _num_m = re.match(r'^(\d+)\.(\d+)\s+', _bab_line) or re.match(r'^(\d+)\.\s+', _bab_line)
-                current_bab = f"Bagian {_num_m.group(0).strip().rstrip()}" if _num_m else _bab_line
-                if _num_m:
-                    current_bab = "Bagian " + re.match(r'^([\d.]+)', _bab_line).group(1).rstrip('.')
-                current_pasal = ""
-                current_ayat = ""
-            elif not is_toc and self.pasal_pattern.match(line):
-                current_pasal = re.sub(r"\s*\.+\s*\d*$", "", line).strip()
-                current_ayat = ""
-            elif not is_toc and self.ayat_pattern.match(line):
-                # Extract only the ayat number, not the full sentence.
-                # PDF text may have "(6)Teks" (no space) so regex is more reliable than split.
-                m = re.match(r'^(\(\d+\))', line)
-                if m:
-                    current_ayat = f"Ayat {m.group(1)}"
-                elif re.match(r'^Ayat\s+\d+', line, re.IGNORECASE):
-                    current_ayat = " ".join(line.split()[:2])
-                else:
-                    current_ayat = line
-
-            line_tokens = count_tokens(line)
-
         current_chunk_data = []
         current_tokens = 0
-        # Reset structural state so the first loop's end-of-document state does not
-        # contaminate the start of the second (chunking) pass.
+
         current_bab = ""
         current_pasal = ""
         current_ayat = ""
         current_page = ""
+        expecting_bab_title = False
 
         for line in lines:
             line = line.strip()
@@ -393,6 +348,16 @@ class StructureAwareChunker:
             # Skip TOC
             if self.toc_pattern.search(line):
                 continue
+
+            if expecting_bab_title:
+                expecting_bab_title = False
+                if len(line) <= 120 and not self.page_pattern.match(line) and not self.pasal_pattern.match(line) and not self.ayat_pattern.match(line) and not self.force_bab_pattern.match(line):
+                    old_bab = current_bab
+                    current_bab = f"{current_bab} {line}"
+                    current_chunk_data = [
+                        (t[0], current_bab if t[1] == old_bab else t[1], t[2], t[3], t[4], t[5])
+                        for t in current_chunk_data
+                    ]
 
             # Track structure updates
             force_ayat_split = False
@@ -410,6 +375,7 @@ class StructureAwareChunker:
                     if new_bab != current_bab and current_bab and current_chunk_data:
                         force_bab_split = True
                     current_bab = new_bab
+                    expecting_bab_title = True
                     current_pasal = None
                     current_ayat = None
                 elif self.pasal_pattern.match(line):

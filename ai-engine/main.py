@@ -835,33 +835,61 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
     return docs
 
 
-def _apply_pasal_completeness(docs: list, all_docs: list) -> list:
+def _apply_pasal_completeness(docs: list, retriever) -> list:
     """
-    If any ayat of a given (document_id, pasal) made it into the reranked
-    top-k, pull in the sibling ayat of that SAME pasal too — a pasal's ayat
-    are one coherent legal unit, and a short/generic catch-all ayat (e.g.
-    "tidak memenuhi ayat sebelumnya, namun tetap lulus") often scores too
-    low on semantic/lexical relevance to survive re-ranking on its own, even
-    when its sibling ayat clearly did. Missing ayat are pulled from the
-    larger pre-rerank candidate pool (all_docs), not fabricated.
+    If any chunk of a given (document_id, pasal) made it into the reranked
+    top-k, pull in ALL chunks of that SAME pasal directly from ChromaDB.
+    
+    The chunks are injected as a contiguous block, sorted by chunk_index,
+    replacing the highest-ranked chunk of that pasal in the list. This ensures
+    the LLM reads the complete, unbroken text of the pasal in the correct order,
+    even if some chunks scored too low to make the initial retrieval top-k.
     """
     def _key(doc):
         pasal = doc.get("metadata", {}).get("pasal")
-        return (doc.get("document_id"), pasal) if pasal else None
+        src = doc.get("metadata", {}).get("source") or doc.get("document_name")
+        return (src, pasal) if pasal and src else None
 
     present_keys = {_key(d) for d in docs if _key(d)}
     if not present_keys:
         return docs
 
-    existing_texts = {d["text"] for d in docs}
-    seen = set()
-    to_add = []
-    for d in all_docs:
-        if _key(d) in present_keys and d["text"] not in existing_texts and d["text"] not in seen:
-            seen.add(d["text"])
-            to_add.append(d)
+    # Fetch complete chunks for each pasal from DB
+    key_to_all_chunks = {}
+    for k in present_keys:
+        src, pasal = k
+        chunks = retriever.get_chunks_by_pasal(src, pasal)
+        if chunks:
+            # Sort by chunk_index to ensure continuity
+            chunks.sort(key=lambda x: x.get("metadata", {}).get("chunk_index", 0))
+            
+            # Deduplicate by text (safety measure)
+            unique_chunks = []
+            seen_texts = set()
+            for c in chunks:
+                if c["text"] not in seen_texts:
+                    seen_texts.add(c["text"])
+                    unique_chunks.append(c)
+            
+            key_to_all_chunks[k] = unique_chunks
 
-    return docs + to_add if to_add else docs
+    new_docs = []
+    seen_keys = set()
+    for d in docs:
+        k = _key(d)
+        if k:
+            if k not in seen_keys:
+                if k in key_to_all_chunks:
+                    new_docs.extend(key_to_all_chunks[k])
+                else:
+                    new_docs.append(d)  # fallback
+                seen_keys.add(k)
+        else:
+            # If doc has no pasal metadata, just keep it as is
+            if not any(d["text"] == nd["text"] for nd in new_docs):
+                new_docs.append(d)
+
+    return new_docs
 
 
 def _maybe_add_comparison_hint(query: str, context: str) -> str:
@@ -1508,7 +1536,7 @@ async def chat_stream(request: ChatRequest):
 
             reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
             reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
-            reranked_docs = _apply_pasal_completeness(reranked_docs, all_docs=retrieved_docs)
+            reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
 
             from datetime import date as _date
             _today = _date.today()
@@ -1675,7 +1703,7 @@ This test server is ready for frontend integration testing!
         )
         reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
         reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
-        reranked_docs = _apply_pasal_completeness(reranked_docs, all_docs=retrieved_docs)
+        reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
 
         from datetime import date as _date
         _today = _date.today()
