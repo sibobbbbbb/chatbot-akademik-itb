@@ -11,8 +11,8 @@ interface EditModalProps {
 }
 
 const INPUT_BASE =
-  "w-full px-3 py-2.5 bg-[#162030] border text-[#c8c0b4] placeholder:text-[#5a7080] rounded-lg outline-none transition-colors focus:ring-2 focus:ring-[#2d9596]/40 focus:border-[#2d9596]";
-const INPUT_NORMAL = "border-[#1e2d3d]";
+  "w-full px-3 py-2.5 bg-[#f4f4f4] border text-[#0d0d0d] placeholder:text-[#9ca3af] rounded-lg outline-none transition-colors focus:ring-2 focus:ring-black/10 focus:border-[#171717]";
+const INPUT_NORMAL = "border-[#e3e3e3]";
 
 export const EditDocumentModal = ({
   isOpen,
@@ -64,17 +64,17 @@ export const EditDocumentModal = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-modal-title"
-        className="bg-[#111822] border border-[#1e2d3d] rounded-2xl w-full max-w-sm shadow-xl animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white border border-[#e3e3e3] rounded-2xl w-full max-w-sm shadow-xl animate-in fade-in zoom-in-95 duration-200"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#192435]">
-          <h2 id="edit-modal-title" className="text-lg font-semibold text-white">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#ececec]">
+          <h2 id="edit-modal-title" className="text-lg font-semibold text-[#0d0d0d]">
             Edit Metadata Dokumen
           </h2>
           <button
             onClick={handleClose}
             disabled={updateMutation.isPending}
-            className="p-1.5 text-[#5a7080] hover:text-[#8a9bb0] rounded-lg hover:bg-[#162030] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-1.5 text-[#9ca3af] hover:text-[#6b7280] rounded-lg hover:bg-[#f4f4f4] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <X size={20} />
           </button>
@@ -82,24 +82,24 @@ export const EditDocumentModal = ({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
-          <div className="p-3 bg-[#162030] border border-[#1e2d3d] rounded-xl mb-2">
-            <p className="text-xs text-[#5a7080] mb-1">Dokumen:</p>
-            <p className="text-sm font-semibold text-white truncate">
+          <div className="p-3 bg-[#f4f4f4] border border-[#e3e3e3] rounded-xl mb-2">
+            <p className="text-xs text-[#6b7280] mb-1">Dokumen:</p>
+            <p className="text-sm font-semibold text-[#0d0d0d] truncate">
               {document.name}
             </p>
           </div>
 
           {errorMsg && (
             <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-2">
-              <AlertTriangle size={14} className="text-red-300 mt-0.5 shrink-0" />
-              <p className="text-sm text-red-300">{errorMsg}</p>
+              <AlertTriangle size={14} className="text-red-600 mt-0.5 shrink-0" />
+              <p className="text-sm text-red-600">{errorMsg}</p>
             </div>
           )}
 
           <div className="space-y-4">
             <div>
-              <label htmlFor="edit-version" className="block text-sm font-medium text-zinc-200 mb-1.5">
-                Versi <span className="text-[#5a7080] font-normal text-xs">(Opsional)</span>
+              <label htmlFor="edit-version" className="block text-sm font-medium text-[#374151] mb-1.5">
+                Versi <span className="text-[#9ca3af] font-normal text-xs">(Opsional)</span>
               </label>
               <input
                 id="edit-version"
@@ -111,8 +111,8 @@ export const EditDocumentModal = ({
               />
             </div>
             <div>
-              <label htmlFor="edit-year" className="block text-sm font-medium text-zinc-200 mb-1.5">
-                Tahun <span className="text-[#5a7080] font-normal text-xs">(Opsional)</span>
+              <label htmlFor="edit-year" className="block text-sm font-medium text-[#374151] mb-1.5">
+                Tahun <span className="text-[#9ca3af] font-normal text-xs">(Opsional)</span>
               </label>
               <input
                 id="edit-year"
@@ -124,8 +124,8 @@ export const EditDocumentModal = ({
               />
             </div>
             <div>
-              <label htmlFor="edit-category" className="block text-sm font-medium text-zinc-200 mb-1.5">
-                Kategori <span className="text-[#5a7080] font-normal text-xs">(Opsional)</span>
+              <label htmlFor="edit-category" className="block text-sm font-medium text-[#374151] mb-1.5">
+                Kategori <span className="text-[#9ca3af] font-normal text-xs">(Opsional)</span>
               </label>
               <input
                 id="edit-category"
@@ -139,19 +139,19 @@ export const EditDocumentModal = ({
           </div>
 
           {/* Actions */}
-          <div className="pt-4 flex gap-3 border-t border-[#192435] mt-6">
+          <div className="pt-4 flex gap-3 border-t border-[#ececec] mt-6">
             <button
               type="button"
               onClick={handleClose}
               disabled={updateMutation.isPending}
-              className="flex-1 px-4 py-2 bg-[#162030] border border-[#1e2d3d] text-[#8a9bb0] rounded-xl hover:bg-[#192435] font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="flex-1 px-4 py-2 bg-[#f4f4f4] border border-[#e3e3e3] text-[#6b7280] rounded-xl hover:bg-[#ececec] font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={updateMutation.isPending}
-              className="flex-1 px-4 py-2 bg-[#1e3a5f] hover:bg-[#1e3a5f]/80 text-white rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 flex justify-center items-center gap-2"
+              className="flex-1 px-4 py-2 bg-[#171717] hover:bg-[#2a2a2a] text-white rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 flex justify-center items-center gap-2"
             >
               {updateMutation.isPending ? (
                 <>

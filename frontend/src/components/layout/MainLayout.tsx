@@ -45,7 +45,7 @@ export const MainLayout = () => {
   }, []);
 
   return (
-    <div className="flex h-screen bg-[#0a0a0a] overflow-hidden">
+    <div className="flex h-screen bg-white overflow-hidden">
       {/* Sidebar */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -62,15 +62,15 @@ export const MainLayout = () => {
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Mobile Header — only for non-chat pages (admin, etc.) that have no own header */}
         {!location.pathname.startsWith("/chat") && (
-          <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-[#111111] border-b border-[#222222]">
+          <header className="lg:hidden flex items-center gap-3 px-4 py-3 bg-[#f9f9f9] border-b border-[#e3e3e3]">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="p-2 rounded-lg hover:bg-[#1a1a1a] transition-colors"
+              className="p-2 rounded-lg hover:bg-black/5 transition-colors"
               aria-label="Open menu"
             >
-              <Menu size={24} className="text-[#a1a1aa]" />
+              <Menu size={24} className="text-[#6b7280]" />
             </button>
-            <h1 className="font-bold text-lg text-white">ITB Chatbot</h1>
+            <h1 className="font-semibold text-lg text-[#0d0d0d]">ITB Chatbot</h1>
           </header>
         )}
 

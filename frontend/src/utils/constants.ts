@@ -4,13 +4,21 @@ export const APP_COLORS = {
   CYAN: '#2d9596',
 } as const;
 
-export const DARK = {
-  BG_BASE:     '#0f1419',
-  BG_SURFACE:  '#111822',
-  BG_ELEVATED: '#162030',
-  BORDER_SUBTLE:   '#192435',
-  BORDER_VISIBLE:  '#1e2d3d',
-  TEXT_PRIMARY:    '#ffffff',
-  TEXT_MUTED:      '#8a9bb0',
-  TEXT_PLACEHOLDER:'#5a7080',
+// ChatGPT-style neutral light shell, ITB gold as the single accent.
+export const LIGHT = {
+  BG_APP:      '#ffffff',
+  BG_SIDEBAR:  '#f9f9f9',
+  BG_SURFACE:  '#f4f4f4',
+  BG_ELEVATED: '#ececec',
+  BORDER_SUBTLE:   '#ececec',
+  BORDER_VISIBLE:  '#e3e3e3',
+  TEXT_PRIMARY:    '#0d0d0d',
+  TEXT_MUTED:      '#6b7280',
+  TEXT_PLACEHOLDER:'#9ca3af',
+  // Darkened for AA text contrast on white; ACCENT_GOLD_RING/STRONG stay
+  // closer to true ITB gold for non-text/decorative use.
+  ACCENT_GOLD:       '#8a6d1f',
+  ACCENT_GOLD_RING:  '#b8860b',
+  ACCENT_GOLD_STRONG:'#F3C20C',
+  ACCENT_GOLD_SOFT:  'rgba(138,109,31,0.10)',
 } as const;

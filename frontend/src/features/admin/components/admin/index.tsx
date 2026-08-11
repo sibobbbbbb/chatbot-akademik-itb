@@ -95,8 +95,8 @@ export const AdminManagementView = () => {
       <div className="p-6 flex flex-col h-full overflow-hidden">
         {/* Page Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">Manajemen Admin</h1>
-          <p className="text-sm text-[#5a7080] mt-1">
+          <h1 className="text-2xl font-bold text-[#0d0d0d]">Manajemen Admin</h1>
+          <p className="text-sm text-[#6b7280] mt-1">
             Kelola hak akses pengguna. Jadikan pengguna sebagai Admin, atau kembalikan Admin menjadi pengguna biasa.
           </p>
         </div>
@@ -122,7 +122,7 @@ export const AdminManagementView = () => {
           errorText="Gagal memuat data pengguna."
           emptyText="Belum ada pengguna terdaftar."
           emptyFilterText="Tidak ada pengguna yang cocok dengan pencarian."
-          EmptyIcon={<Users size={36} className="text-[#2a3d50]" />}
+          EmptyIcon={<Users size={36} className="text-[#d1d5db]" />}
           renderCard={(row) => (
             <AdminMobileCard
               key={row.original.id}
@@ -146,7 +146,7 @@ export const AdminManagementView = () => {
           errorText="Gagal memuat data pengguna. Silakan coba lagi."
           emptyText="Belum ada pengguna terdaftar."
           emptyFilterText="Tidak ada pengguna yang cocok dengan pencarian."
-          EmptyIcon={<Users size={36} className="text-[#2a3d50]" />}
+          EmptyIcon={<Users size={36} className="text-[#d1d5db]" />}
           colgroup={
             <colgroup>
               <col style={{ width: "40%" }} />
@@ -177,7 +177,7 @@ export const AdminManagementView = () => {
           confirmState?.currentIsAdmin ? (
             <>
               Cabut akses admin dari{" "}
-              <span className="font-medium text-white">
+              <span className="font-medium text-[#0d0d0d]">
                 {confirmState.userName}
               </span>
               ? Mereka akan menjadi pengguna biasa.
@@ -185,7 +185,7 @@ export const AdminManagementView = () => {
           ) : (
             <>
               Berikan akses admin kepada{" "}
-              <span className="font-medium text-[#8a9bb0]">
+              <span className="font-medium text-[#6b7280]">
                 {confirmState?.userName}
               </span>
               ? Mereka bisa mengelola dokumen dan pengguna.

@@ -8,7 +8,7 @@ import {
 import { Send } from "lucide-react";
 import type { ChatInputProps } from "@/features/chat/types";
 
-const MIN_HEIGHT = 48;
+const MIN_HEIGHT = 24;
 const MAX_HEIGHT = 200;
 
 /**
@@ -66,44 +66,42 @@ export const ChatInput = ({
   const isDisabled = disabled || isLoading;
 
   return (
-    <div className="flex items-end gap-3 w-full">
-      <div className="relative flex-1">
-        <textarea
-          ref={textareaRef}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          disabled={isDisabled}
-          rows={1}
-          data-testid="chat-input"
-          className="w-full resize-none border border-[#1e2d3d] rounded-xl px-4 py-3 pr-12
-                     bg-[#162030] text-[#c8c0b4] placeholder:text-[#5a7080]
-                     focus:outline-none focus:ring-2 focus:ring-[#2d9596]/40 focus:border-[#2d9596]
-                     disabled:opacity-50 disabled:cursor-not-allowed
-                     transition-all duration-150"
-          style={{ minHeight: MIN_HEIGHT, maxHeight: MAX_HEIGHT }}
-        />
-      </div>
+    <div
+      className="flex items-end gap-2 w-full bg-[#f4f4f4] rounded-3xl pl-5 pr-2.5 py-2.5
+                 border border-transparent focus-within:border-[#d1d5db] focus-within:bg-white
+                 focus-within:shadow-sm transition-colors"
+    >
+      <textarea
+        ref={textareaRef}
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+        disabled={isDisabled}
+        rows={1}
+        data-testid="chat-input"
+        className="chat-textarea flex-1 resize-none bg-transparent text-[15px] text-[#0d0d0d] placeholder:text-[#9ca3af]
+                   focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed
+                   py-1.5 leading-6"
+        style={{ minHeight: MIN_HEIGHT, maxHeight: MAX_HEIGHT }}
+      />
 
       <button
         type="button"
         onClick={handleSubmit}
         disabled={isDisabled || isInputEmpty}
         data-testid="chat-submit-button"
-        className="shrink-0 w-12 h-12 rounded-xl bg-[#1e3a5f] text-white
-                   flex items-center justify-center
-                   hover:bg-[#1e3a5f]/80 active:scale-95
-                   disabled:opacity-40 disabled:cursor-not-allowed
-                   transition-all duration-150"
+        className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center
+                   disabled:bg-black/10 disabled:text-[#9ca3af]
+                   active:scale-95 transition-all duration-150"
+        style={
+          !isDisabled && !isInputEmpty
+            ? { backgroundColor: "#171717", color: "#ffffff" }
+            : undefined
+        }
         aria-label="Kirim pesan"
       >
-        <Send
-          size={20}
-          className={`transition-transform duration-150 ${
-            !isDisabled && !isInputEmpty ? "group-hover:translate-x-0.5" : ""
-          }`}
-        />
+        <Send size={17} strokeWidth={2.25} />
       </button>
     </div>
   );

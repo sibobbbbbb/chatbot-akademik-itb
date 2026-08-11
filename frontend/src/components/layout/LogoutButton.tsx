@@ -13,11 +13,11 @@ export const LogoutButton = ({ iconOnly = false }: { iconOnly?: boolean }) => {
         onClick={() => setOpen(true)}
         disabled={isPending}
         title={iconOnly ? "Keluar" : undefined}
-        className={`flex items-center justify-center gap-2 rounded-xl bg-red-500/10 text-red-400 font-medium
-                   hover:bg-red-500/20 active:bg-red-500/30
+        className={`flex items-center gap-2.5 rounded-lg text-[#6b7280] font-medium text-sm
+                   hover:bg-black/5 hover:text-red-500
                    disabled:opacity-50 disabled:cursor-not-allowed
                    transition-colors duration-150
-                   ${iconOnly ? "w-10 h-10" : "w-full mt-2 px-4 py-2.5"}`}
+                   ${iconOnly ? "w-10 h-10 justify-center" : "w-full px-2.5 py-2"}`}
       >
         <LogOut size={16} />
         {!iconOnly && <span>{isPending ? "Sedang keluar..." : "Keluar"}</span>}

@@ -24,10 +24,10 @@ const formatFileSize = (bytes: number) => {
 };
 
 const INPUT_BASE =
-  "w-full px-3 py-2.5 bg-[#162030] border text-[#c8c0b4] placeholder:text-[#5a7080] rounded-lg outline-none transition-colors focus:ring-2 focus:ring-[#2d9596]/40 focus:border-[#2d9596]";
+  "w-full px-3 py-2.5 bg-[#f4f4f4] border text-[#0d0d0d] placeholder:text-[#9ca3af] rounded-lg outline-none transition-colors focus:ring-2 focus:ring-black/10 focus:border-[#171717]";
 const INPUT_ERROR =
   "border-red-500/60 focus:ring-red-500/20 focus:border-red-500/80";
-const INPUT_NORMAL = "border-[#1e2d3d]";
+const INPUT_NORMAL = "border-[#e3e3e3]";
 
 export const UploadDocumentModal = ({
   isOpen,
@@ -240,18 +240,18 @@ export const UploadDocumentModal = ({
           role="dialog"
           aria-modal="true"
           aria-label="Upload berhasil"
-          className="bg-[#111822] border border-[#1e2d3d] rounded-2xl w-full max-w-sm shadow-xl animate-in fade-in zoom-in-95 duration-200"
+          className="bg-white border border-[#e3e3e3] rounded-2xl w-full max-w-sm shadow-xl animate-in fade-in zoom-in-95 duration-200"
         >
           <div className="p-10 flex flex-col items-center gap-5 text-center">
             <div className="relative">
               <div className="w-20 h-20 rounded-full bg-emerald-500/15 flex items-center justify-center animate-in zoom-in-50 duration-300">
-                <CheckCircle2 size={40} className="text-emerald-400" />
+                <CheckCircle2 size={40} className="text-emerald-600" />
               </div>
               <span className="absolute inset-0 rounded-full bg-emerald-500/10 animate-ping" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">Upload Berhasil!</h2>
-              <p className="text-sm text-[#8a9bb0] mt-1.5">
+              <h2 className="text-xl font-bold text-[#0d0d0d]">Upload Berhasil!</h2>
+              <p className="text-sm text-[#6b7280] mt-1.5">
                 Dokumen masuk antrian pengindeksan.
               </p>
             </div>
@@ -269,31 +269,31 @@ export const UploadDocumentModal = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-title"
-          className="bg-[#111822] border border-[#1e2d3d] rounded-2xl w-full max-w-md shadow-xl animate-in fade-in zoom-in-95 duration-200"
+          className="bg-white border border-[#e3e3e3] rounded-2xl w-full max-w-md shadow-xl animate-in fade-in zoom-in-95 duration-200"
         >
           <div className="p-6 flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-amber-500/20 rounded-xl shrink-0">
-                <AlertTriangle size={22} className="text-amber-300" />
+              <div className="p-2.5 bg-amber-500/10 rounded-xl shrink-0">
+                <AlertTriangle size={22} className="text-amber-700" />
               </div>
-              <h2 id="confirm-title" className="text-lg font-semibold text-white">
+              <h2 id="confirm-title" className="text-lg font-semibold text-[#0d0d0d]">
                 Konfirmasi Penggantian Dokumen
               </h2>
             </div>
 
-            <div className="p-3.5 bg-[#162030] border border-[#1e2d3d] rounded-xl">
-              <p className="text-xs text-[#5a7080] mb-1">Dokumen yang akan digantikan:</p>
-              <p className="text-sm font-semibold text-white">
+            <div className="p-3.5 bg-[#f4f4f4] border border-[#e3e3e3] rounded-xl">
+              <p className="text-xs text-[#6b7280] mb-1">Dokumen yang akan digantikan:</p>
+              <p className="text-sm font-semibold text-[#0d0d0d]">
                 {replacesDoc.name}
-                <span className="font-normal text-[#5a7080] ml-1">
+                <span className="font-normal text-[#6b7280] ml-1">
                   ({replacesDoc.version ?? "-"})
                 </span>
               </p>
             </div>
 
-            <p className="text-xs text-[#5a7080]">
+            <p className="text-xs text-[#6b7280]">
               Dokumen lama akan ditandai{" "}
-              <span className="font-semibold text-amber-300/80">DIGANTIKAN</span> dan
+              <span className="font-semibold text-amber-700/90">DIGANTIKAN</span> dan
               tidak bisa diakses pengguna. Tindakan ini tidak dapat dibatalkan.
             </p>
 
@@ -302,8 +302,8 @@ export const UploadDocumentModal = ({
                 role="alert"
                 className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-2"
               >
-                <AlertTriangle size={14} className="text-red-300 mt-0.5 shrink-0" />
-                <p className="text-sm text-red-300">{errorMsg}</p>
+                <AlertTriangle size={14} className="text-red-600 mt-0.5 shrink-0" />
+                <p className="text-sm text-red-600">{errorMsg}</p>
               </div>
             )}
 
@@ -312,7 +312,7 @@ export const UploadDocumentModal = ({
                 type="button"
                 onClick={() => setShowConfirm(false)}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-[#162030] border border-[#1e2d3d] text-[#8a9bb0] rounded-xl hover:bg-[#192435] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-4 py-2.5 bg-[#f4f4f4] border border-[#e3e3e3] text-[#6b7280] rounded-xl hover:bg-[#ececec] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Kembali
               </button>
@@ -320,7 +320,7 @@ export const UploadDocumentModal = ({
                 type="button"
                 onClick={submitForm}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-[#1e3a5f] hover:bg-[#1e3a5f]/80 text-white rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                className="flex-1 px-4 py-2.5 bg-[#171717] hover:bg-[#2a2a2a] text-white rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <>
@@ -333,7 +333,7 @@ export const UploadDocumentModal = ({
               </button>
             </div>
             {uploadMutation.isPending && (
-              <p className="text-xs text-center text-[#5a7080]">
+              <p className="text-xs text-center text-[#6b7280]">
                 Mohon tunggu, proses upload sedang berjalan...
               </p>
             )}
@@ -350,20 +350,20 @@ export const UploadDocumentModal = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="upload-modal-title"
-        className="bg-[#111822] border border-[#1e2d3d] rounded-2xl w-full max-w-md shadow-xl animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white border border-[#e3e3e3] rounded-2xl w-full max-w-md shadow-xl animate-in fade-in zoom-in-95 duration-200"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#192435]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#ececec]">
           <div>
-            <h2 id="upload-modal-title" className="text-lg font-semibold text-white">
+            <h2 id="upload-modal-title" className="text-lg font-semibold text-[#0d0d0d]">
               Upload Dokumen Baru
             </h2>
             <div className="flex items-center gap-1.5 mt-1">
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[#1e3a5f] text-[#2d9596]">
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-black/5 text-[#374151]">
                 1 Isi Form
               </span>
-              <span className="text-[#3a4d5e] text-xs">→</span>
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full text-[#5a7080]">
+              <span className="text-[#d1d5db] text-xs">→</span>
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full text-[#9ca3af]">
                 2 Konfirmasi
               </span>
             </div>
@@ -372,7 +372,7 @@ export const UploadDocumentModal = ({
             onClick={handleClose}
             disabled={uploadMutation.isPending}
             aria-label="Tutup modal"
-            className="p-1.5 text-[#5a7080] hover:text-[#8a9bb0] rounded-lg hover:bg-[#162030] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-1.5 text-[#9ca3af] hover:text-[#6b7280] rounded-lg hover:bg-[#f4f4f4] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <X size={20} />
           </button>
@@ -386,8 +386,8 @@ export const UploadDocumentModal = ({
               role="alert"
               className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg flex items-start gap-2"
             >
-              <AlertTriangle size={14} className="text-red-300 mt-0.5 shrink-0" />
-              <p className="text-sm text-red-300">{errorMsg}</p>
+              <AlertTriangle size={14} className="text-red-600 mt-0.5 shrink-0" />
+              <p className="text-sm text-red-600">{errorMsg}</p>
             </div>
           )}
 
@@ -395,27 +395,27 @@ export const UploadDocumentModal = ({
           <div>
             <label
               htmlFor="file-upload"
-              className="block text-sm font-medium text-zinc-200 mb-1.5"
+              className="block text-sm font-medium text-[#374151] mb-1.5"
             >
               File Dokumen (PDF/XLSX){" "}
-              <span className="text-red-400" aria-hidden="true">*</span>
+              <span className="text-red-500" aria-hidden="true">*</span>
             </label>
 
             {file ? (
               /* Selected file card */
-              <div className="flex items-center gap-3 px-4 py-3 bg-[#162030] border border-[#2d9596]/40 rounded-xl">
-                <div className="p-2 rounded-lg bg-[#2d9596]/15 shrink-0">
+              <div className="flex items-center gap-3 px-4 py-3 bg-[#f4f4f4] border border-black/15 rounded-xl">
+                <div className="p-2 rounded-lg bg-black/8 shrink-0">
                   {file.name.endsWith(".xlsx") ? (
-                    <FileSpreadsheet size={20} className="text-[#2d9596]" />
+                    <FileSpreadsheet size={20} className="text-[#374151]" />
                   ) : (
-                    <FileText size={20} className="text-[#2d9596]" />
+                    <FileText size={20} className="text-[#374151]" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-white truncate">
+                  <p className="text-sm font-semibold text-[#0d0d0d] truncate">
                     {file.name}
                   </p>
-                  <p className="text-xs text-[#5a7080] mt-0.5">
+                  <p className="text-xs text-[#6b7280] mt-0.5">
                     {formatFileSize(file.size)} ·{" "}
                     {file.name.split(".").pop()?.toUpperCase()}
                   </p>
@@ -424,7 +424,7 @@ export const UploadDocumentModal = ({
                   type="button"
                   onClick={() => { setFile(null); setErrorMsg(null); }}
                   aria-label="Hapus file yang dipilih"
-                  className="p-1.5 rounded-lg text-[#5a7080] hover:text-red-300 hover:bg-red-500/10 cursor-pointer transition-colors shrink-0"
+                  className="p-1.5 rounded-lg text-[#9ca3af] hover:text-red-600 hover:bg-red-500/10 cursor-pointer transition-colors shrink-0"
                 >
                   <X size={15} />
                 </button>
@@ -438,36 +438,36 @@ export const UploadDocumentModal = ({
                 onDrop={handleDrop}
                 className={`flex flex-col items-center gap-3 px-6 py-7 border-2 border-dashed rounded-xl cursor-pointer transition-all duration-200 select-none ${
                   isDragging
-                    ? "border-[#2d9596] bg-[#2d9596]/8 scale-[1.015]"
-                    : "border-[#1e2d3d] bg-[#162030] hover:border-[#2d9596]/50 hover:bg-[#162030]"
+                    ? "border-[#171717] bg-black/5 scale-[1.015]"
+                    : "border-[#e3e3e3] bg-[#f4f4f4] hover:border-black/30 hover:bg-[#f4f4f4]"
                 }`}
               >
                 <div
                   className={`p-3 rounded-2xl transition-all duration-200 ${
-                    isDragging ? "bg-[#2d9596]/20 scale-110" : "bg-[#1e3a5f]/30"
+                    isDragging ? "bg-black/10 scale-110" : "bg-black/5"
                   }`}
                 >
                   <Upload
                     size={22}
                     className={`transition-colors duration-200 ${
-                      isDragging ? "text-[#2d9596]" : "text-[#5a7080]"
+                      isDragging ? "text-[#171717]" : "text-[#9ca3af]"
                     }`}
                   />
                 </div>
                 <div className="text-center">
                   {isDragging ? (
-                    <p className="text-sm font-semibold text-[#2d9596]">
+                    <p className="text-sm font-semibold text-[#0d0d0d]">
                       Lepaskan file di sini
                     </p>
                   ) : (
-                    <p className="text-sm text-[#8a9bb0]">
-                      <span className="font-semibold text-[#2d9596]">
+                    <p className="text-sm text-[#6b7280]">
+                      <span className="font-semibold text-[#0d0d0d]">
                         Klik untuk pilih
                       </span>{" "}
                       atau seret file ke sini
                     </p>
                   )}
-                  <p className="text-xs text-[#5a7080] mt-1">PDF, XLSX · Maks 10MB</p>
+                  <p className="text-xs text-[#6b7280] mt-1">PDF, XLSX · Maks 10MB</p>
                 </div>
                 <input
                   id="file-upload"
@@ -489,10 +489,10 @@ export const UploadDocumentModal = ({
             <div>
               <label
                 htmlFor="doc-name"
-                className="block text-sm font-medium text-zinc-200 mb-1.5"
+                className="block text-sm font-medium text-[#374151] mb-1.5"
               >
                 Nama / Judul{" "}
-                <span className="text-red-400" aria-hidden="true">*</span>
+                <span className="text-red-500" aria-hidden="true">*</span>
               </label>
               <input
                 id="doc-name"
@@ -514,7 +514,7 @@ export const UploadDocumentModal = ({
                 <p
                   id="name-error"
                   role="alert"
-                  className="mt-1 text-xs text-red-400 flex items-center gap-1"
+                  className="mt-1 text-xs text-red-600 flex items-center gap-1"
                 >
                   <AlertTriangle size={11} className="shrink-0" />
                   {nameError}
@@ -524,10 +524,10 @@ export const UploadDocumentModal = ({
             <div>
               <label
                 htmlFor="doc-version"
-                className="block text-sm font-medium text-zinc-200 mb-1.5"
+                className="block text-sm font-medium text-[#374151] mb-1.5"
               >
                 Versi{" "}
-                <span className="text-red-400" aria-hidden="true">*</span>
+                <span className="text-red-500" aria-hidden="true">*</span>
               </label>
               <input
                 id="doc-version"
@@ -548,7 +548,7 @@ export const UploadDocumentModal = ({
                 <p
                   id="version-error"
                   role="alert"
-                  className="mt-1 text-xs text-red-400 flex items-center gap-1"
+                  className="mt-1 text-xs text-red-600 flex items-center gap-1"
                 >
                   <AlertTriangle size={11} className="shrink-0" />
                   {versionError}
@@ -562,10 +562,10 @@ export const UploadDocumentModal = ({
             <div>
               <label
                 htmlFor="doc-year"
-                className="block text-sm font-medium text-zinc-200 mb-1.5"
+                className="block text-sm font-medium text-[#374151] mb-1.5"
               >
                 Tahun{" "}
-                <span className="text-[#5a7080] font-normal text-xs">(Opsional)</span>
+                <span className="text-[#9ca3af] font-normal text-xs">(Opsional)</span>
               </label>
               <input
                 id="doc-year"
@@ -579,10 +579,10 @@ export const UploadDocumentModal = ({
             <div>
               <label
                 htmlFor="doc-category"
-                className="block text-sm font-medium text-zinc-200 mb-1.5"
+                className="block text-sm font-medium text-[#374151] mb-1.5"
               >
                 Kategori{" "}
-                <span className="text-[#5a7080] font-normal text-xs">(Opsional)</span>
+                <span className="text-[#9ca3af] font-normal text-xs">(Opsional)</span>
               </label>
               <input
                 id="doc-category"
@@ -599,10 +599,10 @@ export const UploadDocumentModal = ({
           <div>
             <label
               htmlFor="replaces-trigger"
-              className="block text-sm font-medium text-zinc-200 mb-1.5"
+              className="block text-sm font-medium text-[#374151] mb-1.5"
             >
               Menggantikan Dokumen{" "}
-              <span className="text-[#5a7080] font-normal text-xs">(Opsional)</span>
+              <span className="text-[#9ca3af] font-normal text-xs">(Opsional)</span>
             </label>
             <div className="relative" ref={dropdownRef}>
               <button
@@ -640,11 +640,11 @@ export const UploadDocumentModal = ({
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setDropdownOpen(false);
                 }}
-                className="w-full flex items-center justify-between px-3 py-2.5 bg-[#162030] border border-[#1e2d3d] text-left rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-[#2d9596]/40 focus:border-[#2d9596] transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2.5 bg-[#f4f4f4] border border-[#e3e3e3] text-left rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-black/10 focus:border-[#171717] transition-colors"
               >
                 <span
                   className={
-                    replacesDoc ? "text-[#c8c0b4] truncate pr-2 text-sm" : "text-[#5a7080] text-sm"
+                    replacesDoc ? "text-[#0d0d0d] truncate pr-2 text-sm" : "text-[#9ca3af] text-sm"
                   }
                 >
                   {replacesDoc
@@ -653,7 +653,7 @@ export const UploadDocumentModal = ({
                 </span>
                 <ChevronDown
                   size={16}
-                  className={`text-[#5a7080] shrink-0 transition-transform duration-200 ${dropdownOpen ? "rotate-180" : ""}`}
+                  className={`text-[#9ca3af] shrink-0 transition-transform duration-200 ${dropdownOpen ? "rotate-180" : ""}`}
                 />
               </button>
 
@@ -661,7 +661,7 @@ export const UploadDocumentModal = ({
                 <div
                   role="listbox"
                   aria-label="Pilih dokumen yang digantikan"
-                  className={`fixed z-[9999] bg-[#111822] border border-[#1e2d3d] rounded-xl shadow-2xl overflow-hidden animate-in fade-in duration-150 ${
+                  className={`fixed z-9999 bg-white border border-[#e3e3e3] rounded-xl shadow-2xl overflow-hidden animate-in fade-in duration-150 ${
                     dropdownPos.openUpward
                       ? "slide-in-from-bottom-1"
                       : "slide-in-from-top-1"
@@ -674,7 +674,7 @@ export const UploadDocumentModal = ({
                   }}
                 >
                   {/* Search */}
-                  <div className="p-2 border-b border-[#192435]">
+                  <div className="p-2 border-b border-[#ececec]">
                     <input
                       type="text"
                       autoFocus
@@ -685,7 +685,7 @@ export const UploadDocumentModal = ({
                       }}
                       placeholder="Cari dokumen..."
                       aria-label="Cari dokumen"
-                      className="w-full px-3 py-1.5 bg-[#162030] border border-[#1e2d3d] text-[#c8c0b4] placeholder:text-[#5a7080] rounded-lg text-sm outline-none focus:ring-1 focus:ring-[#2d9596]/40 focus:border-[#2d9596] transition-colors"
+                      className="w-full px-3 py-1.5 bg-[#f4f4f4] border border-[#e3e3e3] text-[#0d0d0d] placeholder:text-[#9ca3af] rounded-lg text-sm outline-none focus:ring-1 focus:ring-black/10 focus:border-[#171717] transition-colors"
                     />
                   </div>
                   {/* Options */}
@@ -698,16 +698,16 @@ export const UploadDocumentModal = ({
                         setReplacesId(null);
                         setDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2.5 text-sm cursor-pointer transition-colors hover:bg-[#162030] ${
+                      className={`w-full text-left px-3 py-2.5 text-sm cursor-pointer transition-colors hover:bg-[#f4f4f4] ${
                         !replacesId
-                          ? "text-[#2d9596] bg-[#162030]"
-                          : "text-[#8a9bb0]"
+                          ? "text-[#0d0d0d] font-semibold bg-[#f4f4f4]"
+                          : "text-[#6b7280]"
                       }`}
                     >
                       Dokumen Baru
                     </button>
                     {filteredDocs.length === 0 ? (
-                      <p className="px-3 py-4 text-sm text-[#5a7080] text-center">
+                      <p className="px-3 py-4 text-sm text-[#6b7280] text-center">
                         Tidak ada dokumen ditemukan
                       </p>
                     ) : (
@@ -721,20 +721,14 @@ export const UploadDocumentModal = ({
                             setReplacesId(doc.id);
                             setDropdownOpen(false);
                           }}
-                          className={`w-full text-left px-3 py-2.5 cursor-pointer transition-colors hover:bg-[#162030] ${
-                            replacesId === doc.id ? "bg-[#162030]" : ""
+                          className={`w-full text-left px-3 py-2.5 cursor-pointer transition-colors hover:bg-[#f4f4f4] ${
+                            replacesId === doc.id ? "bg-[#f4f4f4]" : ""
                           }`}
                         >
-                          <p
-                            className={`text-sm font-medium truncate ${
-                              replacesId === doc.id
-                                ? "text-[#2d9596]"
-                                : "text-[#c8c0b4]"
-                            }`}
-                          >
+                          <p className="text-sm font-medium truncate text-[#0d0d0d]">
                             {doc.name}
                           </p>
-                          <p className="text-xs text-[#5a7080] mt-0.5">
+                          <p className="text-xs text-[#6b7280] mt-0.5">
                             {doc.version ?? "-"}
                             {doc.year ? ` · ${doc.year}` : ""}
                           </p>
@@ -751,9 +745,9 @@ export const UploadDocumentModal = ({
               <div className="mt-2 flex items-start gap-2 p-3 bg-amber-500/8 border border-amber-500/25 rounded-xl">
                 <AlertTriangle
                   size={14}
-                  className="text-amber-300 mt-0.5 shrink-0"
+                  className="text-amber-700 mt-0.5 shrink-0"
                 />
-                <p className="text-xs text-amber-300/90 leading-relaxed">
+                <p className="text-xs text-amber-700/90 leading-relaxed">
                   <span className="font-semibold">{replacesDoc.name}</span> akan
                   ditandai sebagai digantikan dan tidak bisa diakses pengguna.
                 </p>
@@ -762,20 +756,20 @@ export const UploadDocumentModal = ({
           </div>
 
           {/* ── Actions ── */}
-          <div className="pt-2 flex flex-col gap-2 border-t border-[#192435]">
+          <div className="pt-2 flex flex-col gap-2 border-t border-[#ececec]">
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
                 onClick={handleClose}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-[#162030] border border-[#1e2d3d] text-[#8a9bb0] rounded-xl hover:bg-[#192435] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-4 py-2.5 bg-[#f4f4f4] border border-[#e3e3e3] text-[#6b7280] rounded-xl hover:bg-[#ececec] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={uploadMutation.isPending || !file}
-                className="flex-1 px-4 py-2.5 bg-[#1e3a5f] hover:bg-[#1e3a5f]/80 text-white rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                className="flex-1 px-4 py-2.5 bg-[#171717] hover:bg-[#2a2a2a] text-white rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <>
@@ -791,7 +785,7 @@ export const UploadDocumentModal = ({
               </button>
             </div>
             {uploadMutation.isPending && (
-              <p className="text-xs text-center text-[#5a7080]">
+              <p className="text-xs text-center text-[#6b7280]">
                 Mohon tunggu, pengindeksan sedang berjalan...
               </p>
             )}

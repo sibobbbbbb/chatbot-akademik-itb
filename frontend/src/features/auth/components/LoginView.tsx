@@ -1,7 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { useAuthUser } from "@/features/auth/api/auth";
-import { Loader2, BookOpen, Users, Zap, GraduationCap,Bot, ChevronDown } from "lucide-react";
-import itbLogo from "@/assets/itb.svg";
+import { Loader2, BookOpen, Users, Zap, GraduationCap, Bot, ChevronDown, Sparkles } from "lucide-react";
+import itbLogo from "@/assets/itb-hitam.svg";
 
 const FEATURES = [
   { icon: <BookOpen size={14} />, label: "Dokumen Resmi ITB" },
@@ -20,46 +20,42 @@ const MicrosoftIcon = () => (
 
 const ChatPreview = () => (
   <div className="relative w-full max-w-95 mx-auto login-float">
-    <div className="relative bg-[#111822] border border-[#1e2d3d] rounded-2xl overflow-hidden shadow-2xl">
+    <div className="relative bg-white border border-[#e3e3e3] rounded-2xl overflow-hidden shadow-2xl shadow-black/10">
       {/* Header */}
-      <div className="px-4 py-3 bg-[#0d1420] border-b border-[#192435] flex items-center gap-3">
-        <div className="w-7 h-7 rounded-full bg-[#1e3a5f]/60 border border-[#1e3a5f]/80 flex items-center justify-center shrink-0">
-          <Bot size={13} className="text-[#7ab8c8]" />
+      <div className="px-4 py-3 bg-[#f9f9f9] border-b border-[#e3e3e3] flex items-center gap-3">
+        <div className="w-7 h-7 rounded-full bg-black/5 border border-black/10 flex items-center justify-center shrink-0">
+          <Bot size={13} className="text-[#374151]" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-[#e8e0d4]">ITB Chatbot</p>
-          <p className="text-[10px] text-emerald-500 flex items-center gap-1">
+          <p className="text-xs font-semibold text-[#0d0d0d]">ITB Chatbot</p>
+          <p className="text-[10px] text-emerald-600 flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
             Online
           </p>
         </div>
-        <ChevronDown size={14} className="text-[#3a4d5e]" />
+        <ChevronDown size={14} className="text-[#9ca3af]" />
       </div>
 
       {/* Messages */}
       <div className="p-4 space-y-4 text-[13px]">
         {/* User */}
         <div className="flex justify-end">
-          <div className="bg-[#1e3a5f] text-[#e8e0d4] px-3.5 py-2.5 rounded-2xl rounded-tr-sm max-w-[78%] leading-relaxed">
+          <div className="bg-[#ececec] text-[#0d0d0d] px-3.5 py-2.5 rounded-2xl max-w-[78%] leading-relaxed">
             Berapa maks SKS yang bisa diambil per semester?
           </div>
         </div>
 
-        {/* Bot */}
+        {/* Bot — plain text, matches real chat styling */}
         <div className="flex gap-2.5">
-          <div className="w-6 h-6 rounded-full bg-[#1e3a5f]/40 border border-[#1e3a5f]/60 flex items-center justify-center shrink-0 mt-0.5">
-            <Bot size={11} className="text-[#7ab8c8]" />
-          </div>
-          <div className="bg-[#162030] border border-[#1e2d3d] text-[#c8c0b4] px-3.5 py-3 rounded-2xl rounded-tl-sm max-w-[82%] leading-relaxed">
-            <p>
+          <Sparkles size={14} strokeWidth={1.75} className="shrink-0 mt-0.5" style={{ color: "#8a6d1f" }} />
+          <div className="min-w-0">
+            <p className="text-[#0d0d0d]">
               Maks SKS per semester adalah{" "}
-              <span className="text-[#e8e0d4] font-semibold">24 SKS</span> untuk IPK ≥ 3.00, dan{" "}
-              <span className="text-[#e8e0d4] font-semibold">20 SKS</span> untuk IPK di bawahnya.
+              <span className="font-semibold">24 SKS</span> untuk IPK ≥ 3.00, dan{" "}
+              <span className="font-semibold">20 SKS</span> untuk IPK di bawahnya.
             </p>
-            <div className="mt-3 pt-2.5 border-t border-[#1e2d3d] flex items-center gap-1.5 text-[11px] text-[#5a7080]">
-              <div className="w-4 h-4 rounded bg-[#1e3a5f]/40 flex items-center justify-center shrink-0">
-                <BookOpen size={9} className="text-[#7ab8c8]" />
-              </div>
+            <div className="mt-2.5 pt-2 border-t border-[#e3e3e3] flex items-center gap-1.5 text-[11px] text-[#374151]">
+              <BookOpen size={11} />
               <span className="truncate">Peraturan Akademik ITB</span>
             </div>
           </div>
@@ -67,23 +63,21 @@ const ChatPreview = () => (
 
         {/* Typing */}
         <div className="flex gap-2.5 items-center">
-          <div className="w-6 h-6 rounded-full bg-[#1e3a5f]/40 border border-[#1e3a5f]/60 flex items-center justify-center shrink-0">
-            <Bot size={11} className="text-[#7ab8c8]" />
-          </div>
-          <div className="bg-[#162030] border border-[#1e2d3d] px-3.5 py-3 rounded-2xl rounded-tl-sm flex gap-1 items-center">
-            <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#2d9596]/80" />
-            <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#2d9596]/80" />
-            <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#2d9596]/80" />
+          <Sparkles size={14} strokeWidth={1.75} className="shrink-0" style={{ color: "#8a6d1f" }} />
+          <div className="flex gap-1 items-center">
+            <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#8a6d1f]/80" />
+            <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#8a6d1f]/80" />
+            <span className="typing-dot w-1.5 h-1.5 rounded-full bg-[#8a6d1f]/80" />
           </div>
         </div>
       </div>
 
       {/* Input bar */}
-      <div className="px-4 py-3 border-t border-[#192435] bg-[#0d1420]">
-        <div className="flex items-center gap-2 px-3 py-2 bg-[#111822] border border-[#1e2d3d] rounded-xl">
-          <span className="text-[12px] text-[#3a4d5e] flex-1">Tanyakan sesuatu...</span>
-          <div className="w-6 h-6 rounded-lg bg-[#1e3a5f] flex items-center justify-center shrink-0">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#7ab8c8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <div className="px-4 py-3 border-t border-[#e3e3e3] bg-[#f9f9f9]">
+        <div className="flex items-center gap-2 px-3 py-2 bg-[#f4f4f4] rounded-xl">
+          <span className="text-[12px] text-[#9ca3af] flex-1">Tanyakan sesuatu...</span>
+          <div className="w-6 h-6 rounded-lg bg-[#171717] flex items-center justify-center shrink-0">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="22" y1="2" x2="11" y2="13" />
               <polygon points="22 2 15 22 11 13 2 9 22 2" />
             </svg>
@@ -92,7 +86,7 @@ const ChatPreview = () => (
       </div>
     </div>
 
-    <div className="absolute -top-3 -right-3 bg-[#1e3a5f] text-[#a8c8d8] text-[10px] font-bold px-2.5 py-1 rounded-full border border-[#2d5070] select-none">
+    <div className="absolute -top-3 -right-3 bg-[#171717] text-white text-[10px] font-bold px-2.5 py-1 rounded-full select-none shadow-lg shadow-black/20">
       LIVE PREVIEW
     </div>
   </div>
@@ -107,8 +101,8 @@ export const LoginView = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#0f1419]">
-        <Loader2 size={28} className="animate-spin text-[#2d9596]" />
+      <div className="min-h-dvh flex items-center justify-center bg-white">
+        <Loader2 size={28} className="animate-spin text-[#0d0d0d]" />
       </div>
     );
   }
@@ -116,28 +110,24 @@ export const LoginView = () => {
   if (user) return <Navigate to="/chat" replace />;
 
   return (
-    <div className="min-h-dvh bg-[#0f1419] text-[#e8e0d4] overflow-x-hidden relative flex flex-col">
+    <div className="min-h-dvh bg-white text-[#0d0d0d] overflow-x-hidden relative flex flex-col">
       {/* Subtle dot grid texture */}
       <div className="absolute inset-0 bg-dot-grid pointer-events-none" />
 
       {/* Very subtle top vignette — no animated orbs */}
-      <div className="absolute top-0 inset-x-0 h-64 bg-linear-to-b from-[#1e3a5f]/8 to-transparent pointer-events-none" />
+      <div className="absolute top-0 inset-x-0 h-64 bg-linear-to-b from-black/3 to-transparent pointer-events-none" />
 
       {/* ── Top nav ── */}
-      <header className="relative z-10 px-6 md:px-12 py-5 flex items-center justify-between border-b border-[#192435]">
+      <header className="relative z-10 px-6 md:px-12 py-5 flex items-center justify-between border-b border-[#e3e3e3]">
         <div className="flex items-center gap-3">
-          <img src={itbLogo} alt="ITB Logo" className="w-9 h-9 object-contain" />
+          <img src={itbLogo} alt="ITB Logo" className="w-12 h-12 object-contain" />
           <div className="hidden sm:block">
-            <p className="text-sm font-semibold text-[#e8e0d4] leading-none">
+            <p className="text-sm font-semibold text-[#0d0d0d] leading-none">
               Institut Teknologi Bandung
             </p>
-            <p className="text-[11px] text-[#5a7080] mt-0.5">Sistem Informasi Akademik</p>
+            <p className="text-[11px] text-[#6b7280] mt-0.5">Sistem Informasi Akademik</p>
           </div>
         </div>
-        {/* <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-900/30 border border-emerald-800/40 rounded-full">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-          <span className="text-xs text-emerald-500 font-medium">Sistem Online</span>
-        </div> */}
       </header>
 
       {/* ── Hero ── */}
@@ -149,21 +139,24 @@ export const LoginView = () => {
             <div className="flex flex-col gap-7 animate-in fade-in slide-in-from-bottom-4 duration-700">
 
               {/* Badge */}
-              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 bg-[#1e3a5f]/25 border border-[#1e3a5f]/50 rounded-full">
-                <GraduationCap size={13} className="text-[#a8c8d8]" />
-                <span className="text-xs font-medium text-[#a8c8d8]">
+              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 bg-black/5 border border-black/10 rounded-full">
+                <GraduationCap size={13} className="text-[#374151]" />
+                <span className="text-xs font-medium text-[#374151]">
                   Sistem Informasi Akademik ITB
                 </span>
               </div>
 
               {/* Headline */}
               <div>
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-[4.25rem] font-black leading-[1.05] tracking-tight text-[#f0ebe4]">
-                  Chatbot
-                  <br />
-                  <span className="login-gradient-text">Akademik ITB</span>
+                <h1 className="flex items-start gap-3 text-4xl sm:text-5xl lg:text-6xl xl:text-[4.25rem] font-black leading-[1.05] tracking-tight text-[#0d0d0d]">
+                  <Sparkles size={40} strokeWidth={1.75} className="shrink-0 mt-2 sm:mt-3" style={{ color: "#8a6d1f" }} />
+                  <span>
+                    Chatbot
+                    <br />
+                    Akademik ITB
+                  </span>
                 </h1>
-                <p className="mt-5 text-base sm:text-lg text-[#8a9bb0] max-w-lg leading-relaxed">
+                <p className="mt-5 text-base sm:text-lg text-[#4b5563] max-w-lg leading-relaxed">
                   Jawab pertanyaan seputar peraturan, panduan, dan regulasi akademik ITB
                   berdasarkan dokumen resmi.
                 </p>
@@ -174,9 +167,9 @@ export const LoginView = () => {
                 {FEATURES.map((f) => (
                   <div
                     key={f.label}
-                    className="flex items-center gap-2 px-3.5 py-2 bg-[#111822] border border-[#1e2d3d] rounded-xl text-sm text-[#8a9bb0] hover:border-[#2d4060] hover:text-[#a8c8d8] transition-colors"
+                    className="flex items-center gap-2 px-3.5 py-2 bg-white border border-[#e3e3e3] rounded-xl text-sm text-[#3f3f46] hover:border-[#d1d5db] hover:bg-[#f9f9f9] transition-colors"
                   >
-                    <span className="text-[#2d9596]">{f.icon}</span>
+                    <span className="text-[#374151]">{f.icon}</span>
                     {f.label}
                   </div>
                 ))}
@@ -187,14 +180,14 @@ export const LoginView = () => {
                 <button
                   onClick={handleLogin}
                   className="flex items-center justify-center gap-3 w-full sm:w-auto sm:self-start
-                             px-8 py-4 bg-[#f0ebe4] text-[#0f1419] font-bold rounded-2xl text-base
-                             hover:bg-white active:scale-[0.98] transition-all duration-200
-                             shadow-lg shadow-black/30"
+                             px-8 py-4 bg-[#171717] text-white font-bold rounded-2xl text-base
+                             hover:bg-[#2a2a2a] active:scale-[0.98] transition-all duration-200
+                             shadow-lg shadow-black/20"
                 >
                   <MicrosoftIcon />
                   Masuk dengan Microsoft SSO
                 </button>
-                <p className="text-xs text-[#5a7080]">
+                <p className="text-xs text-[#9ca3af]">
                   Tersedia untuk mahasiswa, dosen, dan tenaga kependidikan ITB
                 </p>
               </div>
@@ -209,8 +202,8 @@ export const LoginView = () => {
       </main>
 
       {/* ── Footer ── */}
-      <footer className="relative z-10 px-6 md:px-12 py-4 border-t border-[#192435] flex items-center justify-center">
-        <p className="text-xs text-[#5a7080] ">© 2026 Institut Teknologi Bandung</p>
+      <footer className="relative z-10 px-6 md:px-12 py-4 border-t border-[#e3e3e3] flex items-center justify-center">
+        <p className="text-xs text-[#9ca3af]">© 2026 Institut Teknologi Bandung</p>
       </footer>
     </div>
   );

@@ -8,20 +8,20 @@ interface RoleBadgeProps {
 export const RoleBadge = ({ isAdmin, isSuperAdmin }: RoleBadgeProps) => {
   if (isSuperAdmin) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-xs font-semibold">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-xs font-semibold">
         <ShieldAlert size={14} /> Super Admin
       </span>
     );
   }
   if (isAdmin) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/40 text-xs font-semibold">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">
         <Shield size={14} /> Admin
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-500/20 text-zinc-400 border border-zinc-500/40 text-xs font-semibold">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-300 text-xs font-semibold">
       Pengguna Biasa
     </span>
   );

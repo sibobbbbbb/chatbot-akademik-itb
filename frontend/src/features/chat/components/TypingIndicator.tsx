@@ -9,9 +9,9 @@ export const TypingIndicator = ({ className = '' }: TypingIndicatorProps) => {
       className={`inline-flex items-center gap-1 px-1 ${className}`}
       aria-label="Bot is typing"
     >
-      <span className="w-2 h-2 bg-[#06b6d4] rounded-full typing-dot" />
-      <span className="w-2 h-2 bg-[#06b6d4] rounded-full typing-dot" />
-      <span className="w-2 h-2 bg-[#06b6d4] rounded-full typing-dot" />
+      <span className="w-2 h-2 bg-[#8a6d1f] rounded-full typing-dot" />
+      <span className="w-2 h-2 bg-[#8a6d1f] rounded-full typing-dot" />
+      <span className="w-2 h-2 bg-[#8a6d1f] rounded-full typing-dot" />
     </div>
   );
 };

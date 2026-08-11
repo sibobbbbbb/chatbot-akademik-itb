@@ -24,22 +24,22 @@ export const AdminMobileCard = ({
   const isSelf = currentUserIdentity === user.identity_number;
 
   return (
-    <div className="bg-[#111822] rounded-2xl border border-[#192435] p-4 flex flex-col gap-3">
+    <div className="bg-white rounded-2xl border border-[#ececec] p-4 flex flex-col gap-3">
       {/* Header: avatar + name + role badge */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div
             className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 ${
-              user.is_admin ? "bg-[#1e3a5f]" : "bg-[#1e2d3d]"
+              user.is_admin ? "bg-[#171717]" : "bg-[#6b7280]"
             }`}
           >
             {user.full_name?.charAt(0) || "U"}
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-white truncate text-sm">
+            <p className="font-semibold text-[#0d0d0d] truncate text-sm">
               {user.full_name}
             </p>
-            <p className="text-xs text-[#5a7080] truncate">
+            <p className="text-xs text-[#6b7280] truncate">
               {user.identity_number} • {user.email}
             </p>
           </div>
@@ -49,12 +49,12 @@ export const AdminMobileCard = ({
 
       {/* Footer: system role + action */}
       <div className="flex items-center justify-between">
-        <span className="text-xs text-[#5a7080] capitalize bg-[#162030] border border-[#1e2d3d] px-2 py-1 rounded-md">
+        <span className="text-xs text-[#6b7280] capitalize bg-[#f4f4f4] border border-[#e3e3e3] px-2 py-1 rounded-md">
           {user.role?.toLowerCase() || "student"}
         </span>
 
         {isSelf || user.is_super_admin ? (
-          <span className="text-xs text-[#5a7080] italic">Tidak dapat diubah</span>
+          <span className="text-xs text-[#6b7280] italic">Tidak dapat diubah</span>
         ) : (
           <button
             onClick={() =>
@@ -63,8 +63,8 @@ export const AdminMobileCard = ({
             disabled={isMutating}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 ${
               user.is_admin
-                ? "bg-red-500/10 text-red-300 hover:bg-red-500/20"
-                : "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                ? "bg-red-500/10 text-red-600 hover:bg-red-500/20"
+                : "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
             }`}
           >
             {user.is_admin ? (

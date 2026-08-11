@@ -27,29 +27,29 @@ export const TableToolbar = <T extends string = string>({
     <div className="relative flex-1">
       <Search
         size={15}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5a7080] pointer-events-none"
+        className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9ca3af] pointer-events-none"
       />
       <input
         type="text"
         placeholder={searchPlaceholder}
         value={globalFilter}
         onChange={(e) => onGlobalFilterChange(e.target.value)}
-        className="w-full pl-9 pr-4 py-2 text-sm border border-[#1e2d3d] rounded-xl bg-[#162030] text-[#c8c0b4] placeholder:text-[#5a7080] outline-none focus:ring-2 focus:ring-[#2d9596]/30 focus:border-[#2d9596] transition-all"
+        className="w-full pl-9 pr-4 py-2 text-sm border border-[#e3e3e3] rounded-xl bg-[#f4f4f4] text-[#0d0d0d] placeholder:text-[#9ca3af] outline-none focus:ring-2 focus:ring-black/10 focus:border-[#171717] transition-all"
       />
     </div>
 
     {/* Filter Pills — horizontally scrollable on mobile */}
     {filterOptions && onFilterChange && filterValue !== undefined && (
       <div className="overflow-x-auto shrink-0 mx-0 sm:mx-0">
-        <div className="flex items-center gap-1 bg-[#162030] border border-[#1e2d3d] p-1 rounded-xl min-w-max sm:min-w-0">
+        <div className="flex items-center gap-1 bg-[#f4f4f4] border border-[#e3e3e3] p-1 rounded-xl min-w-max sm:min-w-0">
           {filterOptions.map(({ value, label }) => (
             <button
               key={value}
               onClick={() => onFilterChange(value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
                 filterValue === value
-                  ? "bg-[#1e3a5f]/40 text-[#2d9596] border border-[#1e3a5f]/50"
-                  : "text-[#5a7080] hover:text-[#8a9bb0]"
+                  ? "bg-white text-[#0d0d0d] border border-[#e3e3e3] shadow-sm"
+                  : "text-[#6b7280] hover:text-[#0d0d0d]"
               }`}
             >
               {label}

@@ -1,5 +1,4 @@
 import type { ChatSession } from '@/features/chat/types';
-import { formatSessionDate } from './formatSessionDate';
 
 export const SessionItem = ({
   session,
@@ -14,25 +13,20 @@ export const SessionItem = ({
     <button
       onClick={onClick}
       data-testid="chat-history-item"
-      className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-colors
+      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors
                   ${
                     isActive
-                      ? 'bg-[#1e3a5f]/25 border border-[#1e3a5f]/40'
-                      : 'hover:bg-[#162030] border border-transparent'
+                      ? 'bg-[#ececec]'
+                      : 'hover:bg-black/5'
                   }`}
     >
-      <div className="flex-1 min-w-0">
-        <p
-          className={`text-sm font-medium truncate ${
-            isActive ? 'text-[#2d9596]' : 'text-[#8a9bb0]'
-          }`}
-        >
-          {session.title}
-        </p>
-        <p className="text-xs text-[#5a7080] mt-0.5">
-          {formatSessionDate(session.updated_at)}
-        </p>
-      </div>
+      <p
+        className={`text-sm truncate ${
+          isActive ? 'text-[#0d0d0d] font-medium' : 'text-[#3f3f46]'
+        }`}
+      >
+        {session.title}
+      </p>
     </button>
   );
 };

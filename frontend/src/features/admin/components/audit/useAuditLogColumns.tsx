@@ -12,7 +12,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         accessorFn: (row) => row.timestamp,
         header: "Waktu (UTC)",
         cell: ({ row }) => (
-          <span className="text-xs text-[#5a7080]">
+          <span className="text-xs text-[#6b7280]">
             {new Date(row.original.timestamp).toLocaleString("id-ID", {
               year: "numeric",
               month: "short",
@@ -30,7 +30,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         accessorFn: (row) => row.user_identity,
         header: "Pengguna (NIM/Email)",
         cell: ({ row }) => (
-          <span className="font-medium text-white text-sm">
+          <span className="font-medium text-[#0d0d0d] text-sm">
             {row.original.user_identity}
           </span>
         ),
@@ -44,7 +44,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
           <div className="flex items-center gap-2">
             <MethodBadge method={row.original.action} />
             <span
-              className="text-[#8a9bb0] font-mono text-xs"
+              className="text-[#6b7280] font-mono text-xs"
               title={row.original.endpoint}
             >
               {row.original.endpoint.length > 35
@@ -69,13 +69,13 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         cell: ({ row }) =>
           row.original.details ? (
             <p
-              className="text-xs text-[#5a7080] truncate max-w-xs"
+              className="text-xs text-[#6b7280] truncate max-w-xs"
               title={row.original.details}
             >
               {row.original.details}
             </p>
           ) : (
-            <span className="text-xs text-[#3a4d5e]">—</span>
+            <span className="text-xs text-[#d1d5db]">—</span>
           ),
         enableSorting: false,
       },

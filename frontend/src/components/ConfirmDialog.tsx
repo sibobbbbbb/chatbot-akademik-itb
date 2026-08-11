@@ -27,9 +27,9 @@ const VARIANT_STYLES = {
     btn: "bg-amber-500 hover:bg-amber-600",
   },
   info: {
-    bg: "bg-[#1e3a5f]/30",
-    icon: "text-[#2d9596]",
-    btn: "bg-[#1e3a5f] hover:bg-[#1e3a5f]/80",
+    bg: "bg-black/5",
+    icon: "text-[#374151]",
+    btn: "bg-[#171717] hover:bg-[#2a2a2a]",
   },
 };
 
@@ -55,7 +55,7 @@ export const ConfirmDialog = ({
       onClick={onCancel}
     >
       <div
-        className="bg-[#111822] border border-[#1e2d3d] rounded-2xl w-full max-w-sm shadow-xl p-6 flex flex-col gap-4"
+        className="bg-white border border-[#e3e3e3] rounded-2xl w-full max-w-sm shadow-xl p-6 flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Icon */}
@@ -69,8 +69,8 @@ export const ConfirmDialog = ({
 
         {/* Text */}
         <div className="text-center">
-          <p className="font-semibold text-white">{title}</p>
-          <div className="text-sm text-[#8a9bb0] mt-1">{description}</div>
+          <p className="font-semibold text-[#0d0d0d]">{title}</p>
+          <div className="text-sm text-[#6b7280] mt-1">{description}</div>
         </div>
 
         {/* Actions */}
@@ -78,7 +78,7 @@ export const ConfirmDialog = ({
           <button
             onClick={onCancel}
             disabled={isPending}
-            className="flex-1 px-4 py-2 rounded-xl bg-[#162030] border border-[#1e2d3d] text-[#8a9bb0] text-sm font-medium hover:bg-[#192435] transition-colors disabled:opacity-50"
+            className="flex-1 px-4 py-2 rounded-xl bg-white border border-[#e3e3e3] text-[#3f3f46] text-sm font-medium hover:bg-[#f9f9f9] transition-colors disabled:opacity-50"
           >
             {cancelLabel}
           </button>

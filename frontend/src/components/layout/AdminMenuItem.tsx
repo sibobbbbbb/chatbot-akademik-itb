@@ -14,15 +14,15 @@ export const AdminMenuItem = ({
   return (
     <Link
       to={to}
-      className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-colors
+      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors
                   ${
                     isActive
-                      ? "bg-[#1e3a5f]/25 border border-[#1e3a5f]/40 font-medium"
-                      : "text-[#8a9bb0] hover:bg-[#162030] border border-transparent"
+                      ? "bg-[#ececec] text-[#0d0d0d] font-medium"
+                      : "text-[#6b7280] hover:bg-black/5 hover:text-[#0d0d0d]"
                   }`}
     >
-      <div className={isActive ? "text-[#2d9596]" : "text-[#5a7080]"}>{icon}</div>
-      <p className={`text-sm truncate ${isActive ? "text-[#2d9596]" : ""}`}>{label}</p>
+      <div className={isActive ? "text-[#0d0d0d]" : "text-[#9ca3af]"}>{icon}</div>
+      <p className="text-sm truncate">{label}</p>
     </Link>
   );
 };

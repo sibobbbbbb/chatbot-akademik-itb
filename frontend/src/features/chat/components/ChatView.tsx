@@ -1,6 +1,7 @@
 import { useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
-import { Sparkles, Loader2, ArrowRight, Menu } from "lucide-react";
+import { Sparkles, Loader2, Menu } from "lucide-react";
+import { useAuthUser } from "@/features/auth/api/auth";
 
 const PROMPT_SUGGESTIONS = [
   "Tanya tentang peraturan akademik ITB",
@@ -8,11 +9,20 @@ const PROMPT_SUGGESTIONS = [
   "Bagaimana prosedur pengajuan cuti akademik?",
   "Apa sanksi bagi mahasiswa yang terbukti melakukan kecurangan akademik?",
 ];
+
+const getTimeGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 10) return "Selamat pagi";
+  if (hour < 15) return "Selamat siang";
+  if (hour < 18) return "Selamat sore";
+  return "Selamat malam";
+};
+
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
 import { useChatStream } from "../api/useChatStream";
 import { useChatMessages } from "../api/messages";
-import { useChatSessions, useCreateSession } from "../api/sessions";
+import { useCreateSession } from "../api/sessions";
 
 
 /**
@@ -24,26 +34,16 @@ export const ChatView = () => {
   const { openSidebar } = useOutletContext<{ openSidebar: () => void }>();
   const { messages, setMessages, isTyping, sendMessage } = useChatStream();
   const { mutateAsync: createSession } = useCreateSession();
+  const { data: user } = useAuthUser();
+  const firstName = user?.full_name?.split(" ")[0];
 
   // Load Messages
   const { data: historyData, isLoading: isHistoryLoading } =
     useChatMessages(sessionId);
 
-  // Load Sessions
-  const { data: sessionData } = useChatSessions();
-
   // Ref for auto-scrolling
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  // Get current session title for header
-  const currentSession = sessionData?.sessions.find((s) => s.id === sessionId);
-  const currentSessionTitle = sessionId
-    ? currentSession?.title || "Loading..."
-    : messages.length > 0
-      ? messages[0].content.substring(0, 50) +
-        (messages[0].content.length > 50 ? "..." : "")
-      : "New Chat";
 
   const previousSessionIdRef = useRef<string | undefined>(undefined);
 
@@ -109,63 +109,68 @@ export const ChatView = () => {
     [sessionId, createSession, navigate, sendMessage],
   );
 
+  const isEmpty = !isHistoryLoading && messages.length === 0;
+
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#0f1419]">
-      {/* Chat Header */}
-      <header className="px-4 py-3 border-b border-[#192435] bg-[#111822] shrink-0">
+    <div className="flex-1 flex flex-col h-full bg-white">
+      {/* Chat Header — minimal, blends with canvas */}
+      <header className="px-4 py-3 shrink-0">
         <div className="flex items-center gap-3">
           {/* Hamburger — mobile/tablet only */}
           <button
             onClick={openSidebar}
-            className="lg:hidden p-2 rounded-lg hover:bg-[#162030] transition-colors shrink-0"
+            className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-black/5 transition-colors shrink-0"
             aria-label="Open menu"
           >
-            <Menu size={20} className="text-[#8a9bb0]" />
+            <Menu size={20} className="text-[#6b7280]" />
           </button>
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-white truncate">
-              {currentSessionTitle}
-            </h2>
-            <p className="text-xs text-[#5a7080]">{messages.length} pesan</p>
-          </div>
         </div>
       </header>
 
       {/* Messages Area */}
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
-        {/* Empty State */}
         {isHistoryLoading ? (
           /* Loading State */
           <div className="flex-1 flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-[#5a7080]" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#9ca3af]" />
           </div>
-        ) : messages.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center py-16 px-4 h-full">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 bg-[#1e3a5f]/20">
-              <Sparkles size={28} className="text-[#2d9596]" />
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">
-              Chatbot Akademik ITB
-            </h3>
-            <p className="text-sm text-[#5a7080] text-center max-w-sm mb-6">
-              Asisten akademik berbasis AI. Tanya apa saja seputar informasi akademik ITB.
-            </p>
-            <div className="flex flex-wrap gap-2 justify-center max-w-md">
-              {PROMPT_SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  onClick={() => handleSendMessage(suggestion)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#162030] border border-[#1e2d3d] text-sm text-[#8a9bb0] hover:border-[#2d9596]/40 hover:text-[#2d9596] hover:bg-[#1e3a5f]/10 transition-all duration-200 text-left"
-                >
-                  <ArrowRight size={13} className="shrink-0 opacity-60" />
-                  {suggestion}
-                </button>
-              ))}
+        ) : isEmpty ? (
+          /* Empty State — centered greeting + hero composer */
+          <div className="flex-1 flex flex-col items-center justify-center h-full px-4">
+            <div className="w-full max-w-2xl">
+              <div className="flex items-center gap-3 mb-8 justify-center">
+                <Sparkles size={26} style={{ color: "#8a6d1f" }} strokeWidth={1.75} />
+                <h1 className="text-3xl sm:text-[2.25rem] font-medium text-[#0d0d0d] tracking-tight">
+                  {getTimeGreeting()}
+                  {firstName ? `, ${firstName}` : ""}
+                </h1>
+              </div>
+
+              <div className="mb-5">
+                <ChatInput
+                  key={sessionId ?? "new"}
+                  onSend={handleSendMessage}
+                  isLoading={isTyping}
+                  placeholder="Tanyakan seputar informasi akademik ITB..."
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 justify-center">
+                {PROMPT_SUGGESTIONS.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    onClick={() => handleSendMessage(suggestion)}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#e3e3e3] text-sm text-[#3f3f46] hover:bg-black/5 hover:border-[#d1d5db] transition-colors text-left"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
           /* Messages List */
-          <div className="py-6 px-4 space-y-6">
+          <div className="max-w-3xl mx-auto py-8 px-4 space-y-8">
             {messages.map((message) => {
               const isWaitingForStream =
                 isTyping && message.sender === "bot" && message.content === "";
@@ -183,20 +188,22 @@ export const ChatView = () => {
         )}
       </div>
 
-      {/* Input Area */}
-      <div className="p-4 bg-[#111822] border-t border-[#192435] shrink-0">
-        <div className="max-w-3xl mx-auto">
-          <ChatInput
-            key={sessionId ?? "new"}
-            onSend={handleSendMessage}
-            isLoading={isTyping}
-            placeholder="Tanyakan seputar informasi akademik ITB..."
-          />
-          <p className="text-xs text-[#5a7080] text-center mt-3">
-            Chatbot Akademik ITB mungkin menghasilkan informasi yang tidak akurat. Verifikasi hal penting sebelum mengambil keputusan.
-          </p>
+      {/* Input Area — hidden on empty state, composer already shown as hero above */}
+      {!isEmpty && (
+        <div className="px-4 pb-4 pt-2 shrink-0">
+          <div className="max-w-3xl mx-auto">
+            <ChatInput
+              key={sessionId ?? "new"}
+              onSend={handleSendMessage}
+              isLoading={isTyping}
+              placeholder="Tanyakan seputar informasi akademik ITB..."
+            />
+            <p className="text-xs text-[#9ca3af] text-center mt-2.5">
+              Chatbot Akademik ITB mungkin menghasilkan informasi yang tidak akurat. Verifikasi hal penting sebelum mengambil keputusan.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 import { type Table, type Row } from "@tanstack/react-table";
 import { Loader2, FileText, ChevronLeft, ChevronRight } from "lucide-react";
-import { APP_COLORS } from "@/utils/constants";
 
 interface GenericMobileCardListProps<T> {
   table: Table<T>;
@@ -41,9 +40,9 @@ export const GenericMobileCardList = <T,>({
           <Loader2
             className="animate-spin"
             size={22}
-            style={{ color: APP_COLORS.CYAN }}
+            style={{ color: "#171717" }}
           />
-          <p className="text-sm text-[#5a7080]">
+          <p className="text-sm text-[#6b7280]">
             {loadingText ?? `Loading ${entityLabel}s...`}
           </p>
         </div>
@@ -61,8 +60,8 @@ export const GenericMobileCardList = <T,>({
       {/* Empty */}
       {!isLoading && !isError && rows.length === 0 && (
         <div className="flex-1 flex flex-col items-center justify-center gap-2 py-20">
-          {EmptyIcon ?? <FileText size={36} className="text-[#2a3d50]" />}
-          <p className="text-sm text-[#5a7080] font-medium">
+          {EmptyIcon ?? <FileText size={36} className="text-[#d1d5db]" />}
+          <p className="text-sm text-[#6b7280] font-medium">
             {hasFilter
               ? (emptyFilterText ??
                 `No ${entityLabel}s match your search or filter.`)
@@ -77,12 +76,12 @@ export const GenericMobileCardList = <T,>({
       {/* Pagination */}
       {!isLoading && !isError && (
         <div className="flex items-center justify-between pt-1 pb-1">
-          <p className="text-xs text-[#5a7080]">
+          <p className="text-xs text-[#6b7280]">
             {totalRows} {entityLabel}
             {totalRows !== 1 ? "s" : ""}
           </p>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#5a7080]">
+            <span className="text-xs text-[#6b7280]">
               {table.getState().pagination.pageIndex + 1} /{" "}
               {table.getPageCount() || 1}
             </span>
@@ -90,14 +89,14 @@ export const GenericMobileCardList = <T,>({
               <button
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                className="p-1.5 rounded-lg border border-[#1e2d3d] bg-[#111822] text-[#8a9bb0] disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg border border-[#e3e3e3] bg-white text-[#6b7280] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronLeft size={14} />
               </button>
               <button
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                className="p-1.5 rounded-lg border border-[#1e2d3d] bg-[#111822] text-[#8a9bb0] disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg border border-[#e3e3e3] bg-white text-[#6b7280] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronRight size={14} />
               </button>
