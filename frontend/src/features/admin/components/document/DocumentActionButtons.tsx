@@ -33,7 +33,7 @@ export const DocumentActionButtons = ({
         <button
           onClick={() => onEdit(doc)}
           title="Edit metadata dokumen"
-          className="p-2 text-[#9ca3af] hover:text-[#0d0d0d] hover:bg-black/5 rounded-lg transition-colors"
+          className="p-2 text-faint-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-colors"
         >
           <Edit size={16} />
         </button>
@@ -42,7 +42,7 @@ export const DocumentActionButtons = ({
         onClick={() => onDelete(doc.id, doc.name)}
         disabled={isDeleting}
         title="Hapus dokumen"
-        className="p-2 text-[#9ca3af] hover:text-red-600 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-40"
+        className="p-2 text-faint-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/15 rounded-lg transition-colors disabled:opacity-40"
       >
         {isDeleting ? (
           <Loader2 size={16} className="animate-spin" />
@@ -51,7 +51,7 @@ export const DocumentActionButtons = ({
         )}
       </button>
       {status === "FAILED" && (
-        <p className="text-[10px] text-[#9ca3af] text-center leading-tight max-w-22.5">
+        <p className="text-[10px] text-faint-foreground text-center leading-tight max-w-22.5">
           Pengindeksan gagal. Hapus dan upload ulang untuk mencoba lagi.
         </p>
       )}

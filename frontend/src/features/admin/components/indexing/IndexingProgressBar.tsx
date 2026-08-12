@@ -22,13 +22,13 @@ export const IndexingProgressBar = ({
   return (
     <div>
       <div className="flex items-center gap-3">
-        <div className="flex-1 h-2 bg-[#ececec] rounded-full overflow-hidden">
+        <div className="flex-1 h-2 bg-bubble rounded-full overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-500 ease-out"
             style={{ width: `${progressPct}%`, backgroundColor: barColor }}
           />
         </div>
-        <span className="text-xs font-medium text-[#9ca3af] w-10 shrink-0">
+        <span className="text-xs font-medium text-faint-foreground w-10 shrink-0">
           {Math.round(progressPct)}%
         </span>
       </div>

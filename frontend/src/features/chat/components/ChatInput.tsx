@@ -67,8 +67,8 @@ export const ChatInput = ({
 
   return (
     <div
-      className="flex items-end gap-2 w-full bg-[#f4f4f4] rounded-3xl pl-5 pr-2.5 py-2.5
-                 border border-transparent focus-within:border-[#d1d5db] focus-within:bg-white
+      className="flex items-end gap-2 w-full bg-subtle rounded-3xl pl-5 pr-2.5 py-2.5
+                 border border-transparent focus-within:border-border-strong focus-within:bg-background
                  focus-within:shadow-sm transition-colors"
     >
       <textarea
@@ -80,7 +80,7 @@ export const ChatInput = ({
         disabled={isDisabled}
         rows={1}
         data-testid="chat-input"
-        className="chat-textarea flex-1 resize-none bg-transparent text-[15px] text-[#0d0d0d] placeholder:text-[#9ca3af]
+        className="chat-textarea flex-1 resize-none bg-transparent text-[15px] text-foreground placeholder:text-faint-foreground
                    focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed
                    py-1.5 leading-6"
         style={{ minHeight: MIN_HEIGHT, maxHeight: MAX_HEIGHT }}
@@ -92,11 +92,11 @@ export const ChatInput = ({
         disabled={isDisabled || isInputEmpty}
         data-testid="chat-submit-button"
         className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center
-                   disabled:bg-black/10 disabled:text-[#9ca3af]
+                   disabled:bg-black/10 dark:disabled:bg-white/10 disabled:text-faint-foreground
                    active:scale-95 transition-all duration-150"
         style={
           !isDisabled && !isInputEmpty
-            ? { backgroundColor: "#171717", color: "#ffffff" }
+            ? { backgroundColor: "var(--color-primary)", color: "var(--color-primary-foreground)" }
             : undefined
         }
         aria-label="Kirim pesan"

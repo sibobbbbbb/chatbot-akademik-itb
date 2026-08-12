@@ -31,17 +31,17 @@ export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
   const isRunning = RUNNING_STATUSES.has(job.status);
   const elapsed = useElapsedTime(job.created_at, isRunning);
   return (
-    <div className="bg-white rounded-2xl border border-[#ececec] p-4 flex flex-col gap-3">
+    <div className="bg-background rounded-2xl border border-bubble p-4 flex flex-col gap-3">
       {/* Document name + status badge */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p
-            className="font-semibold text-[#0d0d0d] text-sm truncate"
+            className="font-semibold text-foreground text-sm truncate"
             title={job.document_name}
           >
             {job.document_name || "Dokumen Tidak Diketahui"}
           </p>
-          <p className="text-xs text-[#6b7280] font-mono mt-0.5">
+          <p className="text-xs text-muted-foreground font-mono mt-0.5">
             Job #{job.id} • ID: {job.document_id.split("-")[0]}
           </p>
         </div>
@@ -56,9 +56,9 @@ export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
       />
 
       {/* Elapsed time (running) or timestamp */}
-      <p className="text-xs text-[#6b7280]">
+      <p className="text-xs text-muted-foreground">
         {isRunning ? (
-          <span className="text-blue-700">Berjalan selama {formatElapsed(elapsed)}</span>
+          <span className="text-blue-700 dark:text-blue-400">Berjalan selama {formatElapsed(elapsed)}</span>
         ) : job.created_at ? (
           new Date(job.created_at).toLocaleString("id-ID")
         ) : "—"}

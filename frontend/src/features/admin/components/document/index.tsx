@@ -158,17 +158,16 @@ export const DocumentManagementView = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[#0d0d0d]">
+            <h1 className="text-2xl font-bold text-foreground">
               Manajemen Dokumen RAG
             </h1>
-            <p className="text-sm text-[#6b7280] mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               Kelola pengetahuan Bot Chat Akademik ITB.
             </p>
           </div>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white font-medium hover:shadow-md transition-all active:scale-[0.98] shrink-0"
-            style={{ backgroundColor: "#171717" }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-primary-foreground bg-primary hover:bg-primary-hover font-medium hover:shadow-md transition-all active:scale-[0.98] shrink-0"
           >
             <Plus size={17} />
             Upload Dokumen
@@ -178,11 +177,11 @@ export const DocumentManagementView = () => {
         {/* Success Banner */}
         {successBanner && (
           <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
-            <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-            <p className="text-sm text-emerald-700 flex-1">
+            <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <p className="text-sm text-emerald-700 dark:text-emerald-400 flex-1">
               <span className="font-semibold">{successBanner}</span> berhasil diupload dan menunggu untuk diindeks.
             </p>
-            <button onClick={() => setSuccessBanner(null)} className="text-emerald-500/60 hover:text-emerald-600 transition-colors">
+            <button onClick={() => setSuccessBanner(null)} className="text-emerald-500/60 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
               <X size={16} />
             </button>
           </div>
@@ -191,9 +190,9 @@ export const DocumentManagementView = () => {
         {/* Error Banner */}
         {errorBanner && (
           <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
-            <AlertCircle size={18} className="text-red-600 shrink-0" />
-            <p className="text-sm text-red-600 flex-1">{errorBanner}</p>
-            <button onClick={() => setErrorBanner(null)} className="text-red-500/60 hover:text-red-600 transition-colors">
+            <AlertCircle size={18} className="text-red-600 dark:text-red-400 shrink-0" />
+            <p className="text-sm text-red-600 dark:text-red-400 flex-1">{errorBanner}</p>
+            <button onClick={() => setErrorBanner(null)} className="text-red-500/60 hover:text-red-600 dark:hover:text-red-400 transition-colors">
               <X size={16} />
             </button>
           </div>
@@ -220,24 +219,24 @@ export const DocumentManagementView = () => {
           errorText="Gagal memuat data dokumen."
           emptyText="Belum ada dokumen yang diupload."
           emptyFilterText="Tidak ada dokumen yang cocok dengan pencarian."
-          EmptyIcon={<FileText size={36} className="text-[#d1d5db]" />}
+          EmptyIcon={<FileText size={36} className="text-border-strong" />}
           renderCard={(row) => {
             const doc = row.original;
             return (
               <div
                 key={doc.id}
-                className={`bg-white rounded-2xl border border-[#ececec] p-4 flex flex-col gap-3 ${STATUS_LEFT_BORDER[doc.status] ?? ""}`}
+                className={`bg-background rounded-2xl border border-bubble p-4 flex flex-col gap-3 ${STATUS_LEFT_BORDER[doc.status] ?? ""}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 bg-black/5 text-[#374151] rounded-lg shrink-0">
+                    <div className="p-2 bg-black/5 dark:bg-white/5 text-foreground-secondary rounded-lg shrink-0">
                       <FileText size={16} />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#0d0d0d] truncate text-sm">
+                      <p className="font-semibold text-foreground truncate text-sm">
                         {doc.name}
                       </p>
-                      <p className="text-xs text-[#6b7280] truncate">
+                      <p className="text-xs text-muted-foreground truncate">
                         {doc.filename}
                       </p>
                     </div>
@@ -253,16 +252,16 @@ export const DocumentManagementView = () => {
                   </div>
                 </div>
                 <div className="flex items-center flex-wrap gap-2">
-                  <span className="inline-flex px-2 py-1 rounded-md bg-[#f4f4f4] text-[#6b7280] text-xs font-medium border border-[#e3e3e3]">
+                  <span className="inline-flex px-2 py-1 rounded-md bg-subtle text-muted-foreground text-xs font-medium border border-border">
                     {doc.version}
                   </span>
                   {doc.year && (
-                    <span className="inline-flex px-2 py-1 rounded-md bg-[#f4f4f4] text-[#6b7280] text-xs font-medium border border-[#e3e3e3]">
+                    <span className="inline-flex px-2 py-1 rounded-md bg-subtle text-muted-foreground text-xs font-medium border border-border">
                       {doc.year}
                     </span>
                   )}
                   {doc.category && (
-                    <span className="text-xs text-[#6b7280] bg-[#f4f4f4] border border-[#e3e3e3] px-2 py-1 rounded-md">
+                    <span className="text-xs text-muted-foreground bg-subtle border border-border px-2 py-1 rounded-md">
                       {doc.category}
                     </span>
                   )}
@@ -286,7 +285,7 @@ export const DocumentManagementView = () => {
           emptyText="Belum ada dokumen yang diupload."
           emptyFilterText="Tidak ada dokumen yang cocok dengan pencarian."
           emptyActionHint='Klik "Upload Dokumen" untuk menambahkan dokumen pertama.'
-          EmptyIcon={<FileText size={36} className="text-[#d1d5db]" />}
+          EmptyIcon={<FileText size={36} className="text-border-strong" />}
           colgroup={DOCUMENT_COLGROUP}
         />
 
@@ -302,7 +301,7 @@ export const DocumentManagementView = () => {
         {/* Mobile FAB */}
         <button
           onClick={() => setIsModalOpen(true)}
-          className="fixed bottom-6 right-6 z-30 sm:hidden w-14 h-14 rounded-full bg-[#171717] text-white flex items-center justify-center shadow-xl hover:bg-[#2a2a2a] active:scale-95 transition-all duration-200"
+          className="fixed bottom-6 right-6 z-30 sm:hidden w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xl hover:bg-primary-hover active:scale-95 transition-all duration-200"
           aria-label="Upload document"
         >
           <Plus size={24} />
@@ -317,7 +316,7 @@ export const DocumentManagementView = () => {
         description={
           <>
             Apakah anda yakin ingin menghapus dokumen{" "}
-            <span className="font-semibold text-[#0d0d0d]">
+            <span className="font-semibold text-foreground">
               {deleteConfirm?.name}
             </span>
             ? Dokumen ini akan dihapus dari pengetahuan bot dan tidak dapat dikembalikan.

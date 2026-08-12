@@ -29,17 +29,17 @@ export const useAdminColumns = ({
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
             <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 ${
-                row.original.is_admin ? "bg-[#171717]" : "bg-[#6b7280]"
+              className={`w-8 h-8 rounded-full flex items-center justify-center text-primary-foreground font-bold text-xs shrink-0 ${
+                row.original.is_admin ? "bg-neutral-800" : "bg-neutral-400"
               }`}
             >
               {row.original.full_name?.charAt(0) || "U"}
             </div>
             <div className="min-w-0">
-              <p className="font-medium text-[#0d0d0d] truncate">
+              <p className="font-medium text-foreground truncate">
                 {row.original.full_name}
               </p>
-              <p className="text-xs text-[#6b7280] truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {row.original.identity_number} • {row.original.email}
               </p>
             </div>
@@ -52,7 +52,7 @@ export const useAdminColumns = ({
         accessorFn: (row) => row.role,
         header: "Peran",
         cell: ({ row }) => (
-          <span className="text-sm text-[#6b7280] capitalize">
+          <span className="text-sm text-muted-foreground capitalize">
             {row.original.role?.toLowerCase() || "student"}
           </span>
         ),
@@ -83,7 +83,7 @@ export const useAdminColumns = ({
           if (isSelf || user.is_super_admin) {
             return (
               <div className="flex justify-end">
-                <span className="text-xs text-[#6b7280] italic">
+                <span className="text-xs text-muted-foreground italic">
                   Tidak dapat diubah
                 </span>
               </div>
@@ -102,8 +102,8 @@ export const useAdminColumns = ({
                 disabled={isMutating}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 ${
                   user.is_admin
-                    ? "bg-red-500/10 text-red-600 hover:bg-red-500/20"
-                    : "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20"
+                    ? "bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20"
+                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
                 }`}
               >
                 {user.is_admin ? (

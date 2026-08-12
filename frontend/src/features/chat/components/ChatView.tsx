@@ -112,17 +112,17 @@ export const ChatView = () => {
   const isEmpty = !isHistoryLoading && messages.length === 0;
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-white">
+    <div className="flex-1 flex flex-col h-full bg-background">
       {/* Chat Header — minimal, blends with canvas */}
       <header className="px-4 py-3 shrink-0">
         <div className="flex items-center gap-3">
           {/* Hamburger — mobile/tablet only */}
           <button
             onClick={openSidebar}
-            className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-black/5 transition-colors shrink-0"
+            className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0"
             aria-label="Open menu"
           >
-            <Menu size={20} className="text-[#6b7280]" />
+            <Menu size={20} className="text-muted-foreground" />
           </button>
         </div>
       </header>
@@ -132,15 +132,15 @@ export const ChatView = () => {
         {isHistoryLoading ? (
           /* Loading State */
           <div className="flex-1 flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-[#9ca3af]" />
+            <Loader2 className="w-8 h-8 animate-spin text-faint-foreground" />
           </div>
         ) : isEmpty ? (
           /* Empty State — centered greeting + hero composer */
           <div className="flex-1 flex flex-col items-center justify-center h-full px-4">
             <div className="w-full max-w-2xl">
               <div className="flex items-center gap-3 mb-8 justify-center">
-                <Sparkles size={26} style={{ color: "#8a6d1f" }} strokeWidth={1.75} />
-                <h1 className="text-3xl sm:text-[2.25rem] font-medium text-[#0d0d0d] tracking-tight">
+                <Sparkles size={26} style={{ color: "var(--color-accent)" }} strokeWidth={1.75} />
+                <h1 className="text-3xl sm:text-[2.25rem] font-medium text-foreground tracking-tight">
                   {getTimeGreeting()}
                   {firstName ? `, ${firstName}` : ""}
                 </h1>
@@ -160,7 +160,7 @@ export const ChatView = () => {
                   <button
                     key={suggestion}
                     onClick={() => handleSendMessage(suggestion)}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#e3e3e3] text-sm text-[#3f3f46] hover:bg-black/5 hover:border-[#d1d5db] transition-colors text-left"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border text-sm text-foreground-secondary hover:bg-black/5 dark:hover:bg-white/5 hover:border-border-strong transition-colors text-left"
                   >
                     {suggestion}
                   </button>
@@ -198,7 +198,7 @@ export const ChatView = () => {
               isLoading={isTyping}
               placeholder="Tanyakan seputar informasi akademik ITB..."
             />
-            <p className="text-xs text-[#9ca3af] text-center mt-2.5">
+            <p className="text-xs text-faint-foreground text-center mt-2.5">
               Chatbot Akademik ITB mungkin menghasilkan informasi yang tidak akurat. Verifikasi hal penting sebelum mengambil keputusan.
             </p>
           </div>

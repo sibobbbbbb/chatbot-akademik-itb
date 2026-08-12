@@ -16,13 +16,13 @@ export const SessionItem = ({
       className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors
                   ${
                     isActive
-                      ? 'bg-[#ececec]'
-                      : 'hover:bg-black/5'
+                      ? 'bg-bubble'
+                      : 'hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
     >
       <p
         className={`text-sm truncate ${
-          isActive ? 'text-[#0d0d0d] font-medium' : 'text-[#3f3f46]'
+          isActive ? 'text-foreground font-medium' : 'text-foreground-secondary'
         }`}
       >
         {session.title}

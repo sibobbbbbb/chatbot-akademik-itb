@@ -6,8 +6,8 @@ interface SortIconProps {
 
 export const SortIcon = ({ sorted }: SortIconProps) => {
   if (sorted === "asc")
-    return <ChevronUp size={13} className="text-[#0d0d0d]" />;
+    return <ChevronUp size={13} className="text-foreground" />;
   if (sorted === "desc")
-    return <ChevronDown size={13} className="text-[#0d0d0d]" />;
-  return <ChevronsUpDown size={13} className="text-[#9ca3af]" />;
+    return <ChevronDown size={13} className="text-foreground" />;
+  return <ChevronsUpDown size={13} className="text-faint-foreground" />;
 };

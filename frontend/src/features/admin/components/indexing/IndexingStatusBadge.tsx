@@ -5,23 +5,23 @@ import type { JobStatus } from "../../types";
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: ReactNode }> = {
   done: {
     label: "Selesai",
-    color: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    color: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30",
     icon: <CheckCircle2 size={15} />,
   },
   failed: {
     label: "Gagal",
-    color: "bg-red-50 text-red-700 border-red-200",
+    color: "bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30",
     icon: <XCircle size={15} />,
   },
   pending: {
     label: "Pending",
-    color: "bg-zinc-100 text-zinc-700 border-zinc-300",
+    color: "bg-zinc-100 dark:bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-300 dark:border-zinc-500/30",
     icon: <Clock size={15} />,
   },
 };
 
 const IN_PROGRESS_CONFIG = {
-  color: "bg-blue-50 text-blue-700 border-blue-200",
+  color: "bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30",
   icon: <Cpu size={15} className="animate-pulse" />,
 };
 

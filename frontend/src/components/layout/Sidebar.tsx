@@ -19,6 +19,7 @@ import { AdminMenuItem } from "./AdminMenuItem";
 import { SessionItem } from "./SessionItem";
 import { SidebarFooter } from "./SidebarFooter";
 import { LogoutButton } from "./LogoutButton";
+import { ThemeToggleIconButton } from "./ThemeToggle";
 
 const groupSessionsByDate = (sessions: ChatSession[]) => {
   const todayStart = new Date();
@@ -67,8 +68,8 @@ const AdminMenuIconItem = ({
     className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors
       ${
         isActive
-          ? "bg-[#ececec] text-[#0d0d0d]"
-          : "text-[#6b7280] hover:bg-black/5 hover:text-[#0d0d0d]"
+          ? "bg-bubble text-foreground"
+          : "text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground"
       }`}
   >
     {icon}
@@ -78,14 +79,14 @@ const AdminMenuIconItem = ({
 const CollapsedFooter = () => {
   const { data: user } = useAuthUser();
   return (
-    <div className="p-3 border-t border-[#e3e3e3] flex flex-col items-center gap-2 shrink-0">
+    <div className="p-3 border-t border-border flex flex-col items-center gap-2 shrink-0">
       <div
-        className="w-9 h-9 rounded-full flex items-center justify-center"
+        className="w-9 h-9 rounded-full flex items-center justify-center bg-bubble"
         title={user?.full_name}
-        style={{ backgroundColor: "#ececec" }}
       >
-        <User size={16} style={{ color: "#4b5563" }} />
+        <User size={16} className="text-foreground-secondary" />
       </div>
+      <ThemeToggleIconButton />
       <LogoutButton iconOnly />
     </div>
   );
@@ -125,7 +126,7 @@ export const Sidebar = ({
       {/* Sidebar */}
       <aside
         className={`fixed lg:static inset-y-0 left-0 z-50 flex flex-col
-                    bg-[#f9f9f9] border-r border-[#e3e3e3]
+                    bg-surface border-r border-border
                     transform transition-all duration-300 ease-in-out
                     ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
                     ${isCollapsed ? "lg:w-16 w-72" : "w-72"}`}
@@ -135,7 +136,7 @@ export const Sidebar = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               {!isCollapsed && (
-                <h1 className="font-semibold text-[15px] text-[#0d0d0d] whitespace-nowrap leading-tight px-1">
+                <h1 className="font-semibold text-[15px] text-foreground whitespace-nowrap leading-tight px-1">
                   Chatbot ITB
                 </h1>
               )}
@@ -146,14 +147,14 @@ export const Sidebar = ({
               {onToggleCollapse && (
                 <button
                   onClick={onToggleCollapse}
-                  className="hidden lg:flex p-1.5 rounded-lg hover:bg-black/5 transition-colors"
+                  className="hidden lg:flex p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                   aria-label={isCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
                   title={isCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
                 >
                   {isCollapsed ? (
-                    <PanelLeftOpen size={17} className="text-[#6b7280]" />
+                    <PanelLeftOpen size={17} className="text-muted-foreground" />
                   ) : (
-                    <PanelLeftClose size={17} className="text-[#6b7280]" />
+                    <PanelLeftClose size={17} className="text-muted-foreground" />
                   )}
                 </button>
               )}
@@ -161,10 +162,10 @@ export const Sidebar = ({
               {/* Mobile close button */}
               <button
                 onClick={onClose}
-                className="lg:hidden p-2 rounded-lg hover:bg-black/5 transition-colors"
+                className="lg:hidden p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                 aria-label="Tutup sidebar"
               >
-                <X size={20} className="text-[#6b7280]" />
+                <X size={20} className="text-muted-foreground" />
               </button>
             </div>
           </div>
@@ -175,12 +176,12 @@ export const Sidebar = ({
           <button
             onClick={onNewChat}
             title={isCollapsed ? "Chat Baru" : undefined}
-            className={`flex items-center gap-2.5 rounded-lg font-medium text-sm text-[#0d0d0d]
-                       transition-colors hover:bg-black/5 active:bg-black/8
+            className={`flex items-center gap-2.5 rounded-lg font-medium text-sm text-foreground
+                       transition-colors hover:bg-black/5 dark:hover:bg-white/5 active:bg-black/8 dark:active:bg-white/8
                        ${isCollapsed ? "w-10 h-10 justify-center mx-auto" : "w-full px-2.5 py-2.5"}`}
           >
             <span
-              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-black/6 text-[#0d0d0d]"
+              className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-black/6 dark:bg-white/10 text-foreground"
             >
               <Plus size={16} strokeWidth={2.5} />
             </span>
@@ -221,21 +222,21 @@ export const Sidebar = ({
                       isActive={location.pathname.startsWith("/super-admin")}
                     />
                   )}
-                  <div className="w-full border-t border-[#e3e3e3] my-1" />
+                  <div className="w-full border-t border-border my-1" />
                 </div>
               ) : (
                 <>
                   <button
                     onClick={() => setAdminPanelOpen((prev) => !prev)}
                     className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg
-                               hover:bg-black/5 transition-colors group"
+                               hover:bg-black/5 dark:hover:bg-white/5 transition-colors group"
                   >
-                    <p className="text-xs font-medium text-[#9ca3af] uppercase tracking-wide">
+                    <p className="text-xs font-medium text-faint-foreground uppercase tracking-wide">
                       Panel Admin
                     </p>
                     <ChevronDown
                       size={14}
-                      className={`text-[#9ca3af] transition-transform duration-200 group-hover:text-[#6b7280]
+                      className={`text-faint-foreground transition-transform duration-200 group-hover:text-muted-foreground
                         ${adminPanelOpen ? "rotate-180" : "rotate-0"}`}
                     />
                   </button>
@@ -290,14 +291,14 @@ export const Sidebar = ({
           {sessions.length === 0 ? (
             <div
               className={`flex flex-col items-center justify-center py-8 text-center
-                border-t border-[#e3e3e3] pt-8
+                border-t border-border pt-8
                 ${isCollapsed ? "hidden lg:flex" : ""}`}
             >
-              <MessageSquare size={28} className="text-[#d1d5db] mb-2" />
+              <MessageSquare size={28} className="text-border-strong mb-2" />
               {!isCollapsed && (
                 <>
-                  <p className="text-sm text-[#6b7280]">Belum ada percakapan</p>
-                  <p className="text-xs text-[#9ca3af] mt-1">
+                  <p className="text-sm text-muted-foreground">Belum ada percakapan</p>
+                  <p className="text-xs text-faint-foreground mt-1">
                     Mulai chat baru untuk memulai
                   </p>
                 </>
@@ -317,8 +318,8 @@ export const Sidebar = ({
                     className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors
                       ${
                         isActive
-                          ? "bg-[#ececec] text-[#0d0d0d]"
-                          : "text-[#6b7280] hover:bg-black/5 hover:text-[#0d0d0d]"
+                          ? "bg-bubble text-foreground"
+                          : "text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground"
                       }`}
                   >
                     <MessageSquare size={16} />
@@ -330,7 +331,7 @@ export const Sidebar = ({
             <div className="space-y-4">
               {sessionGroups.map((group) => (
                 <div key={group.label}>
-                  <p className="text-xs font-medium text-[#9ca3af] uppercase tracking-wide px-2.5 mb-1">
+                  <p className="text-xs font-medium text-faint-foreground uppercase tracking-wide px-2.5 mb-1">
                     {group.label}
                   </p>
                   <div className="space-y-0.5">

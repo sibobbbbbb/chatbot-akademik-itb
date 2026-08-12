@@ -65,10 +65,10 @@ export const AuditLogView = () => {
     <div className="p-6 flex flex-col h-full overflow-hidden">
       {/* Page Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-[#0d0d0d]">
+        <h1 className="text-2xl font-bold text-foreground">
           Riwayat Aktivitas
         </h1>
-        <p className="text-sm text-[#6b7280] mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           Pantau semua aktivitas admin, akses ke endpoint penting, dan error sistem.
         </p>
       </div>
@@ -94,7 +94,7 @@ export const AuditLogView = () => {
         errorText="Gagal memuat riwayat aktivitas."
         emptyText="Belum ada riwayat aktivitas."
         emptyFilterText="Tidak ada log yang cocok dengan pencarian."
-        EmptyIcon={<Shield size={36} className="text-[#d1d5db]" />}
+        EmptyIcon={<Shield size={36} className="text-border-strong" />}
         renderCard={(row) => (
           <AuditLogMobileCard key={row.original.id} row={row} />
         )}
@@ -112,7 +112,7 @@ export const AuditLogView = () => {
         errorText="Gagal memuat riwayat aktivitas. Silakan coba lagi."
         emptyText="Belum ada riwayat aktivitas."
         emptyFilterText="Tidak ada log yang cocok dengan pencarian."
-        EmptyIcon={<Shield size={36} className="text-[#d1d5db]" />}
+        EmptyIcon={<Shield size={36} className="text-border-strong" />}
         colgroup={
           <colgroup>
             <col style={{ width: "16%" }} />

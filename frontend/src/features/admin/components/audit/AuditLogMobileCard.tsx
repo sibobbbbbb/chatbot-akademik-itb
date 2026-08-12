@@ -6,10 +6,10 @@ import { MethodBadge } from "./MethodBadge";
 export const AuditLogMobileCard = ({ row }: { row: Row<AuditLog> }) => {
   const log = row.original;
   return (
-    <div className="bg-white rounded-2xl border border-[#ececec] p-4 flex flex-col gap-3">
+    <div className="bg-background rounded-2xl border border-bubble p-4 flex flex-col gap-3">
       {/* User + status */}
       <div className="flex items-start justify-between gap-2">
-        <span className="font-semibold text-[#0d0d0d] text-sm truncate">
+        <span className="font-semibold text-foreground text-sm truncate">
           {log.user_identity}
         </span>
         <AuditStatusBadge status={log.status} />
@@ -18,7 +18,7 @@ export const AuditLogMobileCard = ({ row }: { row: Row<AuditLog> }) => {
       {/* Method + endpoint */}
       <div className="flex items-center gap-2 flex-wrap">
         <MethodBadge method={log.action} />
-        <span className="text-[#6b7280] font-mono text-xs break-all">
+        <span className="text-muted-foreground font-mono text-xs break-all">
           {log.endpoint.length > 45
             ? log.endpoint.substring(0, 45) + "..."
             : log.endpoint}
@@ -27,13 +27,13 @@ export const AuditLogMobileCard = ({ row }: { row: Row<AuditLog> }) => {
 
       {/* Details */}
       {log.details && (
-        <p className="text-xs text-[#6b7280] truncate" title={log.details}>
+        <p className="text-xs text-muted-foreground truncate" title={log.details}>
           {log.details}
         </p>
       )}
 
       {/* Timestamp */}
-      <p className="text-xs text-[#6b7280]">
+      <p className="text-xs text-muted-foreground">
         {new Date(log.timestamp).toLocaleString("id-ID", {
           year: "numeric",
           month: "short",

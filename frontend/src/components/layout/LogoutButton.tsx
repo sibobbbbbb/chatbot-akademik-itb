@@ -13,8 +13,8 @@ export const LogoutButton = ({ iconOnly = false }: { iconOnly?: boolean }) => {
         onClick={() => setOpen(true)}
         disabled={isPending}
         title={iconOnly ? "Keluar" : undefined}
-        className={`flex items-center gap-2.5 rounded-lg text-[#6b7280] font-medium text-sm
-                   hover:bg-black/5 hover:text-red-500
+        className={`flex items-center gap-2.5 rounded-lg text-muted-foreground font-medium text-sm
+                   hover:bg-black/5 dark:hover:bg-white/5 hover:text-red-500
                    disabled:opacity-50 disabled:cursor-not-allowed
                    transition-colors duration-150
                    ${iconOnly ? "w-10 h-10 justify-center" : "w-full px-2.5 py-2"}`}

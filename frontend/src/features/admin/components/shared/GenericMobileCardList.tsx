@@ -40,9 +40,9 @@ export const GenericMobileCardList = <T,>({
           <Loader2
             className="animate-spin"
             size={22}
-            style={{ color: "#171717" }}
+            style={{ color: "var(--color-primary)" }}
           />
-          <p className="text-sm text-[#6b7280]">
+          <p className="text-sm text-muted-foreground">
             {loadingText ?? `Loading ${entityLabel}s...`}
           </p>
         </div>
@@ -60,8 +60,8 @@ export const GenericMobileCardList = <T,>({
       {/* Empty */}
       {!isLoading && !isError && rows.length === 0 && (
         <div className="flex-1 flex flex-col items-center justify-center gap-2 py-20">
-          {EmptyIcon ?? <FileText size={36} className="text-[#d1d5db]" />}
-          <p className="text-sm text-[#6b7280] font-medium">
+          {EmptyIcon ?? <FileText size={36} className="text-border-strong" />}
+          <p className="text-sm text-muted-foreground font-medium">
             {hasFilter
               ? (emptyFilterText ??
                 `No ${entityLabel}s match your search or filter.`)
@@ -76,12 +76,12 @@ export const GenericMobileCardList = <T,>({
       {/* Pagination */}
       {!isLoading && !isError && (
         <div className="flex items-center justify-between pt-1 pb-1">
-          <p className="text-xs text-[#6b7280]">
+          <p className="text-xs text-muted-foreground">
             {totalRows} {entityLabel}
             {totalRows !== 1 ? "s" : ""}
           </p>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#6b7280]">
+            <span className="text-xs text-muted-foreground">
               {table.getState().pagination.pageIndex + 1} /{" "}
               {table.getPageCount() || 1}
             </span>
@@ -89,14 +89,14 @@ export const GenericMobileCardList = <T,>({
               <button
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                className="p-1.5 rounded-lg border border-[#e3e3e3] bg-white text-[#6b7280] disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronLeft size={14} />
               </button>
               <button
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                className="p-1.5 rounded-lg border border-[#e3e3e3] bg-white text-[#6b7280] disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ChevronRight size={14} />
               </button>

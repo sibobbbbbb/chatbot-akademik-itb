@@ -27,14 +27,14 @@ export const useDocumentColumns = ({
         header: "Dokumen",
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-500/10 text-blue-700 rounded-lg shrink-0">
+            <div className="p-2 bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-lg shrink-0">
               <FileText size={15} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-[#0d0d0d] truncate">
+              <p className="font-medium text-foreground truncate">
                 {row.original.name}
               </p>
-              <p className="text-xs text-[#6b7280] truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {row.original.filename}
               </p>
             </div>
@@ -47,7 +47,7 @@ export const useDocumentColumns = ({
         accessorFn: (row) => row.version,
         header: "Versi",
         cell: ({ row }) => (
-          <span className="inline-flex px-2 py-1 rounded-md bg-[#f4f4f4] border border-[#e3e3e3] text-[#6b7280] text-xs font-medium">
+          <span className="inline-flex px-2 py-1 rounded-md bg-subtle border border-border text-muted-foreground text-xs font-medium">
             {row.original.version}
           </span>
         ),
@@ -59,9 +59,9 @@ export const useDocumentColumns = ({
         header: "Tahun",
         cell: ({ row }) =>
           row.original.year ? (
-            <span className="text-sm text-[#6b7280]">{row.original.year}</span>
+            <span className="text-sm text-muted-foreground">{row.original.year}</span>
           ) : (
-            <span className="text-[#d1d5db] text-sm">—</span>
+            <span className="text-border-strong text-sm">—</span>
           ),
         enableSorting: true,
       },
@@ -71,11 +71,11 @@ export const useDocumentColumns = ({
         header: "Kategori",
         cell: ({ row }) =>
           row.original.category ? (
-            <span className="text-sm text-[#6b7280]">
+            <span className="text-sm text-muted-foreground">
               {row.original.category}
             </span>
           ) : (
-            <span className="text-[#d1d5db] text-sm">—</span>
+            <span className="text-border-strong text-sm">—</span>
           ),
         enableSorting: true,
       },

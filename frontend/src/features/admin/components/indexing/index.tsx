@@ -85,12 +85,12 @@ export const IndexingMonitorView = () => {
       {/* Page Header */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#0d0d0d]">Monitor Pengindeksan</h1>
-          <p className="text-sm text-[#6b7280] mt-1">
+          <h1 className="text-2xl font-bold text-foreground">Monitor Pengindeksan</h1>
+          <p className="text-sm text-muted-foreground mt-1">
             Pantau proses chunking dan embedding dokumen ke Vector Database secara real-time.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-[#6b7280] shrink-0 mt-1">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 mt-1">
           <RefreshCw size={12} className={isLoading ? "animate-spin" : ""} />
           <span>
             {isLoading ? "Memperbarui..." : `Diperbarui ${secondsAgo}d lalu`}
@@ -119,7 +119,7 @@ export const IndexingMonitorView = () => {
         errorText="Gagal memuat data pengindeksan."
         emptyText="Belum ada riwayat pengindeksan."
         emptyFilterText="Tidak ada proses yang cocok dengan pencarian."
-        EmptyIcon={<Database size={36} className="text-[#d1d5db]" />}
+        EmptyIcon={<Database size={36} className="text-border-strong" />}
         renderCard={(row) => (
           <IndexingMobileCard key={row.original.id} row={row} />
         )}
@@ -137,7 +137,7 @@ export const IndexingMonitorView = () => {
         errorText="Gagal memuat data pengindeksan. Silakan coba lagi."
         emptyText="Belum ada riwayat pengindeksan."
         emptyFilterText="Tidak ada proses yang cocok dengan pencarian."
-        EmptyIcon={<Database size={36} className="text-[#d1d5db]" />}
+        EmptyIcon={<Database size={36} className="text-border-strong" />}
         colgroup={
           <colgroup>
             <col style={{ width: "8%" }} />
