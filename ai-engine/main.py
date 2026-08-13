@@ -275,6 +275,8 @@ _EN_MARKERS = {
     "the", "what", "how", "is", "are", "do", "does", "can", "could", "you",
     "your", "my", "of", "for", "and", "to", "with", "when", "where", "which",
     "why", "who", "please", "there", "about", "many", "much", "should", "i",
+    "this", "that", "it", "am", "was", "were", "will", "would", "have", "has",
+    "wht", "wat", "whats", "hw", "pls", "u", "ur", "thx",
 }
 _ID_MARKERS = {
     "apa", "bagaimana", "berapa", "kapan", "siapa", "yang", "dan", "untuk",
@@ -507,11 +509,12 @@ def _should_run_meta_classifier(query: str) -> bool:
     return not any(kw in q for kw in _ACADEMIC_KEYWORDS)
 
 
-def _llm_classify_meta(query: str, engine) -> str | None:
+def _llm_classify_meta(query: str, engine) -> tuple[str | None, str | None]:
     """Ask the LLM whether this is a chatbot identity/capability question.
 
-    Returns 'identity' if yes, None otherwise. Designed to be run via
-    asyncio.to_thread so it doesn't block the event loop.
+    Returns (meta_type, lang). The language comes back from the same call
+    because the model reads intent and language together and, unlike a keyword
+    heuristic, is not thrown by a typo such as "wht this?".
     """
     prompt = (
         "Apakah pertanyaan berikut HANYA bertanya tentang identitas atau kemampuan "
@@ -521,7 +524,9 @@ def _llm_classify_meta(query: str, engine) -> str | None:
         "Contoh yang harus dijawab 'tidak': pertanyaan apa pun tentang akademik, "
         "pendidikan, peraturan, kurikulum, tesis, disertasi, SKS, wisuda, atau topik "
         "lain — meskipun tidak spesifik tentang ITB.\n"
-        "Jawab HANYA dengan satu kata: 'ya' atau 'tidak'.\n\n"
+        "Jawab HANYA dengan format '<ya|tidak>|<id|en>', di mana bagian kedua "
+        "adalah bahasa pertanyaan tersebut (id = Indonesia, en = Inggris). "
+        "Contoh: 'ya|en' atau 'tidak|id'.\n\n"
         f"Pertanyaan: {query}"
     )
     try:
@@ -531,7 +536,7 @@ def _llm_classify_meta(query: str, engine) -> str | None:
                 json={
                     "model": engine.openrouter_model,
                     "messages": [{"role": "user", "content": prompt}],
-                    "max_tokens": 5,
+                    "max_tokens": 10,
                     "temperature": 0,
                 },
             )
@@ -541,18 +546,22 @@ def _llm_classify_meta(query: str, engine) -> str | None:
             import google.generativeai as genai
             response = engine.gemini_model.generate_content(
                 prompt,
-                generation_config=genai.GenerationConfig(max_output_tokens=5, temperature=0),
+                generation_config=genai.GenerationConfig(max_output_tokens=10, temperature=0),
             )
             answer = response.text.strip().lower()
         else:
-            return None
+            return None, None
 
-        if answer.startswith("ya"):
-            logger.info(f"[meta-classifier] '{query}' → identity (LLM classified)")
-            return "identity"
+        verdict, _, reported = answer.partition("|")
+        lang = reported.strip()[:2]
+        lang = lang if lang in ("id", "en") else None
+        if verdict.strip().startswith("ya"):
+            logger.info(f"[meta-classifier] '{query}' → identity (LLM, lang={lang})")
+            return "identity", lang
+        return None, lang
     except Exception as e:
         logger.warning(f"Meta classifier LLM call failed ({e}). Treating as non-meta.")
-    return None
+    return None, None
 
 
 def _find_last_ayat_in_text(text: str) -> str:
@@ -1083,6 +1092,27 @@ def _apply_pasal_completeness(docs: list, retriever) -> list:
     return new_docs
 
 
+_ANSWER_LANGUAGE_HINT = {
+    "en": (
+        "\n\n[Language] The user wrote in English. Answer entirely in English. "
+        "Keep document titles, and the BAB/Pasal/Ayat citation labels, exactly "
+        "as they appear in the source."
+    ),
+    "id": "",
+}
+
+
+def _with_language_hint(query: str, lang: str) -> str:
+    """Pin the answer language instead of leaving the model to infer it.
+
+    The system prompt says to answer in the user's language but then adds that
+    Indonesian is the default, which is contradictory enough that a terse or
+    misspelled English question came back in Indonesian. The classifier has
+    already established the language, so state it outright.
+    """
+    return query + _ANSWER_LANGUAGE_HINT.get(lang, "")
+
+
 def _maybe_add_comparison_hint(query: str, context: str) -> str:
     """
     If the context contains both TAHUN AKTIF and PERBANDINGAN year data,
@@ -1201,23 +1231,42 @@ _OUT_OF_SCOPE_RESPONSES = {
 def _build_out_of_scope_response(lang: str = "id") -> str:
     return _OUT_OF_SCOPE_RESPONSES.get(lang, _OUT_OF_SCOPE_RESPONSES["id"])
 
+# Written in English and carrying worked examples in both languages. The
+# Indonesian-only wording made the model unreliable on English questions:
+# "how many credits to graduate" came back as out-of-scope while the misspelled
+# "hw many credits to graduate" passed. It also ignored a format instruction
+# given only in prose, so the examples pin the shape down.
 _DOMAIN_CLASSIFIER_PROMPT = (
-    "Kamu adalah classifier untuk chatbot akademik ITB. "
-    "Klasifikasikan pesan pengguna ke dalam SATU kategori:\n"
-    "- 'sapaan' : sapaan, basa-basi, atau ucapan terima kasih tanpa pertanyaan "
-    "(contoh: 'halo', 'pagi', 'apa kabar', 'terima kasih').\n"
-    "- 'akademik' : berkaitan dengan akademik ITB, yaitu peraturan akademik, SKS, "
-    "IPK, biaya pendidikan (UKT/IPI), kalender akademik, program studi, wisuda, "
-    "yudisium, mahasiswa ITB, dosen, cuti, evaluasi studi, beasiswa, atau "
-    "informasi kampus ITB.\n"
-    "- 'lain' : selain kedua kategori di atas.\n\n"
-    "Jawab HANYA dengan satu kata: sapaan, akademik, atau lain.\n\n"
-    "Pesan: {query}"
+    "You classify messages for an ITB (Institut Teknologi Bandung) academic "
+    "chatbot. Messages may be in Indonesian or English.\n\n"
+    "Categories:\n"
+    "- sapaan : a greeting, small talk, or thanks with no question "
+    "(halo, pagi, apa kabar, terima kasih, hello, hi, good morning, thanks).\n"
+    "- akademik : anything about university study or campus administration — "
+    "academic regulations, credits/SKS, GPA/IPK, tuition/UKT/IPI, academic "
+    "calendar, study programmes, graduation/wisuda, students, lecturers, "
+    "leave/cuti, study evaluation, scholarships, thesis, admission, campus "
+    "information. Treat it as akademik even if ITB is not named and even if the "
+    "wording is terse or misspelled.\n"
+    "- lain : clearly unrelated to university study (politics, sport, weather, "
+    "celebrities, general trivia, coding help).\n\n"
+    "Answer with EXACTLY two fields separated by a pipe: "
+    "<sapaan|akademik|lain>|<id|en>. The second field is the language of the "
+    "message. No other text.\n\n"
+    "Examples:\n"
+    "berapa SKS minimal -> akademik|id\n"
+    "hw many credits to graduate -> akademik|en\n"
+    "how do I apply for leave -> akademik|en\n"
+    "halo -> sapaan|id\n"
+    "hello -> sapaan|en\n"
+    "siapa presiden Indonesia -> lain|id\n"
+    "what is the capital of France -> lain|en\n\n"
+    "Message: {query}"
 )
 
 
-def _classify_query(query: str, engine) -> str:
-    """Return 'greeting', 'academic', or 'out_of_scope'.
+def _classify_query(query: str, engine) -> tuple[str, str | None]:
+    """Return (kind, lang) where kind is 'greeting', 'academic', or 'out_of_scope'.
 
     Three categories rather than two: a greeting is neither an academic
     question nor a request worth refusing, and the binary version had no way
@@ -1228,13 +1277,16 @@ def _classify_query(query: str, engine) -> str:
     """
     prompt = _DOMAIN_CLASSIFIER_PROMPT.format(query=query)
 
-    def interpret(answer: str) -> str:
-        answer = answer.strip().lower()
-        if answer.startswith("sapaan"):
-            return "greeting"
-        if answer.startswith("lain"):
-            return "out_of_scope"
-        return "academic"
+    def interpret(answer: str) -> tuple[str, str | None]:
+        verdict, _, reported = answer.strip().lower().partition("|")
+        lang = reported.strip()[:2]
+        lang = lang if lang in ("id", "en") else None
+        verdict = verdict.strip()
+        if verdict.startswith("sapaan"):
+            return "greeting", lang
+        if verdict.startswith("lain"):
+            return "out_of_scope", lang
+        return "academic", lang
 
     try:
         if engine.backend == "openrouter":
@@ -1243,7 +1295,7 @@ def _classify_query(query: str, engine) -> str:
                 json={
                     "model": engine.openrouter_model,
                     "messages": [{"role": "user", "content": prompt}],
-                    "max_tokens": 5,
+                    "max_tokens": 10,
                     "temperature": 0,
                 },
             )
@@ -1254,14 +1306,14 @@ def _classify_query(query: str, engine) -> str:
             import google.generativeai as genai
             response = engine.gemini_model.generate_content(
                 prompt,
-                generation_config=genai.GenerationConfig(max_output_tokens=5, temperature=0),
+                generation_config=genai.GenerationConfig(max_output_tokens=10, temperature=0),
             )
             return interpret(response.text)
 
     except Exception as e:
         logger.warning(f"Domain classifier failed ({e}). Allowing query through.")
 
-    return "academic"  # fail open
+    return "academic", None  # fail open
 
 
 # ── Pydantic models ───────────────────────────────────────────────────────────
@@ -1713,7 +1765,8 @@ async def chat_stream(request: ChatRequest):
 
     meta_type = _detect_meta_query(query)
     if not meta_type and _should_run_meta_classifier(query):
-        meta_type = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
+        meta_type, meta_lang = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
+        lang = meta_lang or lang
     if meta_type:
         meta_text = _build_meta_response(meta_type, lang)
         async def meta_stream():
@@ -1729,7 +1782,8 @@ async def chat_stream(request: ChatRequest):
     # Domain filter. The classifier also catches greetings the phrase list
     # missed, so an unusual one still gets a greeting rather than a refusal.
     if llm_engine:
-        kind = await asyncio.to_thread(_classify_query, query, llm_engine)
+        kind, kind_lang = await asyncio.to_thread(_classify_query, query, llm_engine)
+        lang = kind_lang or lang
         if kind == "greeting":
             return smalltalk_response("greeting", lang)
         if kind == "out_of_scope":
@@ -1805,6 +1859,7 @@ async def chat_stream(request: ChatRequest):
             t3 = time.time()
             effective_query = _maybe_add_comparison_hint(query, context)
             effective_query = _maybe_add_temporal_filter_hint(effective_query)
+            effective_query = _with_language_hint(effective_query, lang)
             full_response = ""
             for token in llm_engine.generate_stream(
                 query=effective_query,
@@ -1907,7 +1962,8 @@ This test server is ready for frontend integration testing!
     # Fast-path: meta questions answered instantly without touching RAG pipeline
     meta_type = _detect_meta_query(query)
     if not meta_type and _should_run_meta_classifier(query):
-        meta_type = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
+        meta_type, meta_lang = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
+        lang = meta_lang or lang
     if meta_type:
         return ChatResponse(
             query=request.query,
@@ -1918,7 +1974,8 @@ This test server is ready for frontend integration testing!
 
     # Domain filter: reject out-of-scope queries before entering RAG pipeline
     if llm_engine:
-        kind = _classify_query(query, llm_engine)
+        kind, kind_lang = _classify_query(query, llm_engine)
+        lang = kind_lang or lang
         if kind == "greeting":
             return ChatResponse(
                 query=request.query,
@@ -1982,6 +2039,7 @@ This test server is ready for frontend integration testing!
         # Generate response
         effective_query = _maybe_add_comparison_hint(query, context)
         effective_query = _maybe_add_temporal_filter_hint(effective_query)
+        effective_query = _with_language_hint(effective_query, lang)
         response = llm_engine.generate(
             query=effective_query,
             context=context,
