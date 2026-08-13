@@ -212,6 +212,57 @@ _DOCUMENT_LIST_PHRASES = [
 ]
 
 
+_GREETING_PHRASES = {
+    "halo", "hallo", "helo", "hai", "hay", "hi", "hey", "hello",
+    "pagi", "siang", "sore", "malam",
+    "selamat pagi", "selamat siang", "selamat sore", "selamat malam",
+    "assalamualaikum", "assalamualaikum wr wb", "salam", "permisi",
+    "good morning", "good afternoon", "good evening",
+}
+_THANKS_PHRASES = {
+    "terima kasih", "terimakasih", "makasih", "makasi", "trims", "thanks",
+    "thank you", "thx", "tq",
+}
+# Trailing address terms that don't change a greeting's meaning: "halo bot".
+_SMALLTALK_FILLER = {"bot", "kak", "min", "admin", "gan", "ya", "dong", "nih", "wr", "wb"}
+
+
+def _detect_smalltalk(query: str) -> str | None:
+    """Return 'greeting' or 'thanks' when the message is nothing but a pleasantry.
+
+    A greeting is neither an academic question nor a genuine out-of-scope
+    request, so answering it with the full capability list reads as a rebuff.
+    Matching is deliberately strict — anything carrying a real question
+    ("halo, berapa SKS minimal?") falls through to the RAG pipeline.
+    """
+    normalised = re.sub(r"[^\w\s']", " ", query.lower())
+    words = [w for w in normalised.split() if w]
+    if not words:
+        return None
+
+    # Drop trailing address terms so "halo kak" still reads as a bare greeting.
+    while words and words[-1] in _SMALLTALK_FILLER:
+        words.pop()
+    if not words:
+        return None
+
+    phrase = " ".join(words)
+    if phrase in _THANKS_PHRASES:
+        return "thanks"
+    if phrase in _GREETING_PHRASES:
+        return "greeting"
+    return None
+
+
+def _build_smalltalk_response(kind: str) -> str:
+    if kind == "thanks":
+        return (
+            "Sama-sama! Kalau ada pertanyaan lain seputar akademik ITB, "
+            "silakan tanyakan."
+        )
+    return "Halo! Ada yang bisa saya bantu seputar akademik ITB?"
+
+
 def _detect_meta_query(query: str) -> str | None:
     """Return 'identity' or 'doclist' if query is purely a chatbot meta question, else None.
 
@@ -1465,6 +1516,21 @@ async def chat_stream(request: ChatRequest):
         )
     
     # Fast-path: meta questions answered instantly without touching RAG pipeline
+    # Pleasantries answer instantly, before the domain classifier can label a
+    # greeting "not academic" and reply with the whole capability list.
+    smalltalk = _detect_smalltalk(request.query)
+    if smalltalk:
+        smalltalk_text = _build_smalltalk_response(smalltalk)
+        async def smalltalk_stream():
+            yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "token", "content": smalltalk_text}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "done"}) + "\n\n"
+        return StreamingResponse(
+            smalltalk_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     meta_type = _detect_meta_query(request.query)
     if not meta_type and _should_run_meta_classifier(request.query):
         meta_type = await asyncio.to_thread(_llm_classify_meta, request.query, llm_engine)
@@ -1644,6 +1710,15 @@ This test server is ready for frontend integration testing!
             contexts=[]
         )
     
+    smalltalk = _detect_smalltalk(request.query)
+    if smalltalk:
+        return ChatResponse(
+            query=request.query,
+            response=_build_smalltalk_response(smalltalk),
+            sources=[],
+            contexts=[],
+        )
+
     # Fast-path: meta questions answered instantly without touching RAG pipeline
     meta_type = _detect_meta_query(request.query)
     if not meta_type and _should_run_meta_classifier(request.query):
