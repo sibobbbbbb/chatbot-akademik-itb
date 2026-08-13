@@ -275,6 +275,43 @@ class HybridRetriever:
             logger.warning(f"Error fetching surrounding context: {e}")
             return "", ""
 
+    def get_chunks_by_bab(self, source: str, bab: str) -> List[Dict]:
+        """Fetch every chunk of one chapter of a document, ignoring search rank.
+
+        Rules written once per programme level sit in consecutive articles of
+        the same chapter, and ranking will not surface the later ones from a
+        question that names no level — the Sarjana graduation-predicate article
+        sits around rank 92 for "how do I get cum laude". Reading the chapter
+        by metadata sidesteps ranking entirely.
+        """
+        if not self.collection or not source or not bab:
+            return []
+
+        try:
+            results = self.collection.get(
+                where={"$and": [{"source": source}, {"bab": bab}]},
+                include=["documents", "metadatas"],
+            )
+            chunks = []
+            if results and results["documents"]:
+                for i, doc_text in enumerate(results["documents"]):
+                    meta = results["metadatas"][i] if results["metadatas"] else {}
+                    chunks.append({
+                        "text": doc_text,
+                        "metadata": meta,
+                        "document_id": meta.get("document_id", ""),
+                        "document_name": meta.get("source", ""),
+                        "document_version": meta.get("document_version", ""),
+                        "chunk_index": meta.get("chunk_index", 0),
+                        "score": 0.0,
+                        "similarity_score": 0.0,
+                        "source": "level-coverage",
+                    })
+            return chunks
+        except Exception as e:
+            logger.error(f"Error fetching chunks by bab: {str(e)}")
+            return []
+
     def get_chunks_by_pasal(self, source: str, pasal: str) -> List[Dict]:
         """Fetch all chunks for a specific pasal in a document, regardless of search rank."""
         if not self.collection or not source or not pasal:

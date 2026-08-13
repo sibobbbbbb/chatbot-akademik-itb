@@ -1036,93 +1036,147 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
 
 
 _PROGRAM_LEVELS = ("Sarjana", "Magister", "Doktor", "Profesi")
-# Cosine similarity a per-level passage must reach before it counts as that
-# level's provision. Keeps weak matches from turning a non-level-split
-# question into a per-level answer.
-_LEVEL_COVERAGE_MIN_SCORE = 0.45
 # A question that already names a level should not be widened to the others.
 _LEVEL_MENTION_RE = re.compile(
     r"\b(sarjana|magister|doktor|profesi|s1|s2|s3|undergraduate|bachelor|"
     r"master|doctoral|phd)\b",
     re.I,
 )
+# How these per-level articles are phrased. Anchoring on "lulusan Program X"
+# distinguishes a rule *for* a level from a passing mention: the articles open
+# by listing every level ("predikat kelulusan Program Sarjana, Magister, dan
+# Doktor"), and tariff tables name programmes without ruling on them.
+_LEVEL_PROVISION_RE = {
+    lvl: re.compile(rf"lulusan\s+Program\s+{lvl}", re.I) for lvl in _PROGRAM_LEVELS
+}
+# Words too common to identify a topic.
+_TOPIC_STOPWORDS = {
+    "bagaimana", "cara", "untuk", "yang", "dengan", "adalah", "apakah", "apa",
+    "saya", "kita", "bisa", "dapat", "harus", "syarat", "berapa", "kapan",
+    "dimana", "mengapa", "kenapa", "tentang", "dalam", "pada", "dari", "agar",
+    "supaya", "mendapatkan", "mendapat", "memperoleh", "program", "mahasiswa",
+    "lulusan", "predikat", "ketentuan", "persyaratan",
+    "what", "how", "when", "where", "which", "does", "can", "could", "should",
+    "the", "and", "for", "with", "from", "about", "that", "this", "there",
+    "get", "getting", "obtain", "requirements", "requirement", "student",
+    "students", "programme",
+}
 
 
-def _apply_program_level_coverage(query: str, docs: list, retriever) -> list:
+def _compact(text: str) -> str:
+    """Lowercase and drop everything but letters and digits.
+
+    Comparing this way makes spelling variants equal. The corpus is not
+    consistent — the Magister guide writes "Cumlaude" where the academic
+    regulations write "Cum Laude" — and the query rewriter normalises the
+    user's wording only sometimes, so an exact match found one document and
+    missed the other depending on the run.
+    """
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def _apply_program_level_coverage(query: str, docs: list, retriever):
     """Make sure a level-agnostic question sees every level's provision.
 
     Many ITB rules — graduation predicates, study limits, credit loads — are
     written once per programme level. Ask "how do I get cum laude?" and the
-    ranking is happy to return four passages about the Doctoral programme,
-    because they are all excellent matches for the words in the query. The
-    reader then gets a confident answer that silently applies to one level.
+    ranking happily fills its budget with the Doctoral article, because every
+    one of those passages matches the wording equally well. The reader gets a
+    confident answer that silently applies to one level.
 
-    Vector rank bears this out: for that question the Sarjana provision sat at
-    rank 92 and Magister at 105, so the top-100 cut dropped one and reranking
-    dropped the other. A targeted search per missing level is the only
-    dependable way to surface them.
+    Ranking cannot be nudged into fixing this: for that question the Sarjana
+    article sits at vector rank 92 and Magister at 105, and probes aimed at a
+    specific level return neighbouring articles about course grades instead.
+    The levels do sit in consecutive articles of one chapter, though, so the
+    chapter is read directly by metadata and the missing articles taken from
+    there.
 
-    Runs only when the query names no level and the results already show one,
-    which is what marks the topic as level-split in the first place.
+    Returns (docs, levels_with_a_provision).
     """
     if _LEVEL_MENTION_RE.search(query):
         return docs, set()
 
-    def levels_of(text: str) -> set:
-        return {lvl for lvl in _PROGRAM_LEVELS if re.search(rf"Program {lvl}", text, re.I)}
+    key_terms = [
+        _compact(w)
+        for w in re.findall(r"\w{3,}", query.lower())
+        if w not in _TOPIC_STOPWORDS
+    ]
+    key_terms = [t for t in key_terms if t]
 
-    def specific_levels(items) -> set:
-        """Levels a chunk is actually *about*, not merely listed in.
+    def on_topic(text: str) -> bool:
+        if not key_terms:
+            return True
+        compact = _compact(text)
+        return any(term in compact for term in key_terms)
 
-        Provisions open with an enumeration — "predikat kelulusan Program
-        Sarjana, Magister, dan Doktor" — so a plain substring test reports
-        every level as covered while only one level's criteria are present. A
-        chunk naming exactly one level is the one describing that level.
-        """
-        found = set()
-        for d in items:
-            names = levels_of(d.get("text", ""))
-            if len(names) == 1:
-                found |= names
-        return found
+    def provisions_for(text: str) -> set:
+        return {lvl for lvl, rx in _LEVEL_PROVISION_RE.items() if rx.search(text)}
 
-    present = specific_levels(docs)
+    present, chapters = set(), set()
+    for d in docs:
+        text = d.get("text", "")
+        found = provisions_for(text)
+        if not found or not on_topic(text):
+            continue
+        present |= found
+        meta = d.get("metadata", {})
+        source = meta.get("source") or d.get("document_name")
+        bab = meta.get("bab")
+        if source and bab:
+            chapters.add((source, bab))
+
     if not present:
         return docs, set()  # not a level-split topic; leave the ranking alone
     missing = [lvl for lvl in _PROGRAM_LEVELS if lvl not in present]
-    if not missing:
+    if not missing or not chapters:
         return docs, present
 
-    seen_ids = {d.get("id") or d.get("text", "")[:80] for d in docs}
+    def topic_density(text: str) -> int:
+        """How squarely a passage is about the question.
+
+        Chapters open with an article that merely lists the predicates, and it
+        mentions the level and the topic, so taking the first match in document
+        order picked the list rather than the criteria. Counting occurrences
+        favours the article that actually rules on it.
+        """
+        compact = _compact(text)
+        return sum(compact.count(term) for term in key_terms)
+
+    seen = {d.get("text", "")[:120] for d in docs}
     added = []
-    for lvl in missing:
+    candidates: dict = {lvl: [] for lvl in missing}
+    for source, bab in chapters:
         try:
-            hits = retriever.vector_search(f"{query} Program {lvl}", top_k=15)
+            siblings = retriever.get_chunks_by_bab(source, bab)
         except Exception as e:
-            logger.warning(f"Level-coverage search failed for {lvl} ({e}).")
+            logger.warning(f"Level-coverage chapter lookup failed ({e}).")
             continue
-        for hit in hits:
-            text = hit.get("text", "")
-            # Must be about this level alone, and a genuine match rather than
-            # the best of a bad set — otherwise a question that isn't really
-            # level-split drags in weak passages and gets split up for nothing.
-            if levels_of(text) != {lvl}:
+        for chunk in siblings:
+            text = chunk.get("text", "")
+            if text[:120] in seen:
                 continue
-            if hit.get("similarity_score", 0) < _LEVEL_COVERAGE_MIN_SCORE:
+            for lvl in provisions_for(text) & set(missing):
+                density = topic_density(text)
+                if density:
+                    candidates[lvl].append((density, chunk))
+
+    for lvl in missing:
+        best = sorted(candidates[lvl], key=lambda pair: pair[0], reverse=True)[:1]
+        for _, chunk in best:
+            key = chunk.get("text", "")[:120]
+            if key in seen:
                 continue
-            key = hit.get("id") or text[:80]
-            if key in seen_ids:
-                continue
-            seen_ids.add(key)
-            added.append(hit)
-            break  # one provision per level is enough to answer for it
+            seen.add(key)
+            added.append(chunk)
+            present.add(lvl)
+    missing = [lvl for lvl in missing if lvl not in present]
 
     if added:
         logger.info(
-            f"[level-coverage] added {len(added)} chunk(s) for {missing} "
-            f"(already had {sorted(present)})"
+            f"[level-coverage] added {len(added)} chunk(s); "
+            f"levels now {sorted(present)}"
         )
-    return docs + added, present | {l for d in added for l in levels_of(d.get('text',''))}
+    return docs + added, present
 
 
 def _apply_pasal_completeness(docs: list, retriever) -> list:
