@@ -225,7 +225,7 @@ _GREETING_PHRASES = {
         "apa kabar", "gimana kabarnya",
     },
     "en": {
-        "hi", "hey", "hello", "greetings",
+        "hi", "hey", "hello", "greetings", "yo", "howdy",
         "good morning", "good afternoon", "good evening", "good day",
         "how are you", "how is it going", "whats up",
     },
@@ -242,9 +242,16 @@ _THANKS_PHRASES = {
     },
 }
 # Trailing address terms that don't change a greeting's meaning: "halo bot".
+# "there" earns its place here rather than in the phrase list: it covers "hi
+# there", "hey there" and "hello there" at once, and it is only ever stripped
+# from a message that is nothing but a pleasantry, so "is there a deadline?"
+# is untouched. Without it "hi there" missed the list and reached the meta
+# classifier, which read it as a question about the bot and answered every
+# greeting with the full capability blurb.
 _SMALLTALK_FILLER = {
     "bot", "kak", "min", "admin", "gan", "ya", "yaa", "dong", "nih", "deh",
     "wr", "wb", "wrwb", "semua", "banget", "bang", "pak", "bu", "mas", "mbak",
+    "there", "all", "everyone",
 }
 # Safe to strip from the front of a real question. Time-of-day words are
 # excluded on purpose: "pagi ini ada kuliah?" is a question, not a greeting.
