@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   ChevronDown,
 } from "lucide-react";
+import { Modal } from "@/components/Modal";
+import { useI18n } from "@/lib/i18n-context";
 import { useUploadDocument, useDocuments } from "../../api/useAdminQueries";
 import { type AccessLevel } from "../../types";
 
@@ -34,6 +36,7 @@ export const UploadDocumentModal = ({
   onClose,
   onSuccess,
 }: UploadModalProps) => {
+  const { t } = useI18n();
   const uploadMutation = useUploadDocument();
   const { data: docsResponse } = useDocuments();
   const activeDocs = (docsResponse?.data ?? []).filter(
@@ -110,16 +113,16 @@ export const UploadDocumentModal = ({
   const validateAndSetFile = useCallback((f: File) => {
     const ext = f.name.split(".").pop()?.toLowerCase();
     if (ext !== "pdf" && ext !== "xlsx") {
-      setErrorMsg("Format tidak didukung. Gunakan file PDF atau XLSX.");
+      setErrorMsg(t("upload.err.format"));
       return;
     }
     if (f.size > 10 * 1024 * 1024) {
-      setErrorMsg(`File terlalu besar (${formatFileSize(f.size)}). Maksimum 10MB.`);
+      setErrorMsg(t("upload.err.tooLarge", { size: formatFileSize(f.size) }));
       return;
     }
     setFile(f);
     setErrorMsg(null);
-  }, []);
+  }, [t]);
 
   // --- Drag handlers ---
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -155,11 +158,11 @@ export const UploadDocumentModal = ({
   // --- Inline field validation ---
   const validateName = () => {
     if (!name.trim()) {
-      setNameError("Nama dokumen wajib diisi.");
+      setNameError(t("upload.err.nameRequired"));
       return false;
     }
     if (name.trim().length < 3) {
-      setNameError("Nama minimal 3 karakter.");
+      setNameError(t("upload.err.nameShort"));
       return false;
     }
     setNameError(null);
@@ -168,7 +171,7 @@ export const UploadDocumentModal = ({
 
   const validateVersion = () => {
     if (!version.trim()) {
-      setVersionError("Versi wajib diisi.");
+      setVersionError(t("upload.err.versionRequired"));
       return false;
     }
     setVersionError(null);
@@ -213,7 +216,7 @@ export const UploadDocumentModal = ({
       },
       onError: (err: unknown) => {
         const msg =
-          err instanceof Error ? err.message : "Upload gagal. Silahkan coba lagi.";
+          err instanceof Error ? err.message : t("upload.err.failed");
         setErrorMsg(msg);
         setShowConfirm(false);
       },
@@ -235,49 +238,42 @@ export const UploadDocumentModal = ({
   // ── Success view ────────────────────────────────────────────────────────────
   if (showSuccess) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Upload berhasil"
-          className="bg-background border border-border rounded-2xl w-full max-w-sm shadow-xl animate-in fade-in zoom-in-95 duration-200"
-        >
-          <div className="p-10 flex flex-col items-center gap-5 text-center">
+      <Modal open onClose={handleClose} label={t("upload.successTitle")} size="sm">
+        <div className="p-10 flex flex-col items-center gap-5 text-center">
             <div className="relative">
               <div className="w-20 h-20 rounded-full bg-emerald-500/15 flex items-center justify-center animate-in zoom-in-50 duration-300">
                 <CheckCircle2 size={40} className="text-emerald-600 dark:text-emerald-400" />
               </div>
               <span className="absolute inset-0 rounded-full bg-emerald-500/10 animate-ping" />
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-foreground">Upload Berhasil!</h2>
-              <p className="text-sm text-muted-foreground mt-1.5">
-                Dokumen masuk antrian pengindeksan.
-              </p>
-            </div>
+          <div>
+            <h2 className="font-serif text-xl text-foreground">{t("upload.successTitle")}</h2>
+            <p className="text-sm text-muted-foreground mt-1.5">
+              {t("upload.successBody")}
+            </p>
           </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   // ── Confirmation view ───────────────────────────────────────────────────────
   if (showConfirm && replacesDoc) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-title"
-          className="bg-background border border-border rounded-2xl w-full max-w-md shadow-xl animate-in fade-in zoom-in-95 duration-200"
-        >
-          <div className="p-6 flex flex-col gap-4">
+      <Modal
+        open
+        onClose={() => setShowConfirm(false)}
+        dismissable={!uploadMutation.isPending}
+        labelledBy="confirm-title"
+        size="md"
+      >
+        <div className="p-6 flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-amber-500/10 rounded-xl shrink-0">
                 <AlertTriangle size={22} className="text-amber-700 dark:text-amber-400" />
               </div>
-              <h2 id="confirm-title" className="text-lg font-semibold text-foreground">
-                Konfirmasi Penggantian Dokumen
+              <h2 id="confirm-title" className="font-serif text-lg text-foreground">
+                {t("upload.replaceTitle")}
               </h2>
             </div>
 
@@ -307,56 +303,56 @@ export const UploadDocumentModal = ({
               </div>
             )}
 
-            <div className="flex gap-3 pt-1">
+            <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowConfirm(false)}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-subtle border border-border text-muted-foreground rounded-xl hover:bg-bubble font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2.5 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Kembali
+                {t("common.back")}
               </button>
               <button
                 type="button"
                 onClick={submitForm}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                className="px-4 py-2.5 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                    Mengupload...
+                    <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                    {t("upload.submitting")}
                   </>
                 ) : (
-                  "Ya, Gantikan"
+                  t("upload.replaceConfirm")
                 )}
               </button>
             </div>
             {uploadMutation.isPending && (
               <p className="text-xs text-center text-muted-foreground">
-                Mohon tunggu, proses upload sedang berjalan...
+                {t("upload.running")}
               </p>
             )}
-          </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   // ── Main form view ──────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="upload-modal-title"
-        className="bg-background border border-border rounded-2xl w-full max-w-md shadow-xl animate-in fade-in zoom-in-95 duration-200"
-      >
+    <Modal
+      open={isOpen}
+      onClose={handleClose}
+      dismissable={!uploadMutation.isPending}
+      labelledBy="upload-modal-title"
+      size="md"
+    >
+      <>
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-bubble">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
-            <h2 id="upload-modal-title" className="text-lg font-semibold text-foreground">
-              Upload Dokumen Baru
+            <h2 id="upload-modal-title" className="font-serif text-lg text-foreground">
+              {t("upload.title")}
             </h2>
             <div className="flex items-center gap-1.5 mt-1">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-foreground-secondary">
@@ -371,7 +367,7 @@ export const UploadDocumentModal = ({
           <button
             onClick={handleClose}
             disabled={uploadMutation.isPending}
-            aria-label="Tutup modal"
+            aria-label={t("upload.closeModal")}
             className="p-1.5 text-faint-foreground hover:text-muted-foreground rounded-lg hover:bg-subtle cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <X size={20} />
@@ -423,7 +419,7 @@ export const UploadDocumentModal = ({
                 <button
                   type="button"
                   onClick={() => { setFile(null); setErrorMsg(null); }}
-                  aria-label="Hapus file yang dipilih"
+                  aria-label={t("upload.removeFile")}
                   className="p-1.5 rounded-lg text-faint-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/15 cursor-pointer transition-colors shrink-0"
                 >
                   <X size={15} />
@@ -462,12 +458,12 @@ export const UploadDocumentModal = ({
                   ) : (
                     <p className="text-sm text-muted-foreground">
                       <span className="font-semibold text-foreground">
-                        Klik untuk pilih
+                        {t("upload.dropCta")}
                       </span>{" "}
-                      atau seret file ke sini
+                      {t("upload.dropRest")}
                     </p>
                   )}
-                  <p className="text-xs text-muted-foreground mt-1">PDF, XLSX · Maks 10MB</p>
+                  <p className="text-xs text-muted-foreground mt-1">{t("upload.dropHint")}</p>
                 </div>
                 <input
                   id="file-upload"
@@ -565,7 +561,7 @@ export const UploadDocumentModal = ({
                 className="block text-sm font-medium text-foreground-secondary mb-1.5"
               >
                 Tahun{" "}
-                <span className="text-faint-foreground font-normal text-xs">(Opsional)</span>
+                <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
                 id="doc-year"
@@ -582,7 +578,7 @@ export const UploadDocumentModal = ({
                 className="block text-sm font-medium text-foreground-secondary mb-1.5"
               >
                 Kategori{" "}
-                <span className="text-faint-foreground font-normal text-xs">(Opsional)</span>
+                <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
                 id="doc-category"
@@ -602,7 +598,7 @@ export const UploadDocumentModal = ({
               className="block text-sm font-medium text-foreground-secondary mb-1.5"
             >
               Menggantikan Dokumen{" "}
-              <span className="text-faint-foreground font-normal text-xs">(Opsional)</span>
+              <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
             </label>
             <div className="relative" ref={dropdownRef}>
               <button
@@ -660,7 +656,7 @@ export const UploadDocumentModal = ({
               {dropdownOpen && dropdownPos && (
                 <div
                   role="listbox"
-                  aria-label="Pilih dokumen yang digantikan"
+                  aria-label={t("upload.pickReplaced")}
                   className={`fixed z-9999 bg-background border border-border rounded-xl shadow-2xl overflow-hidden animate-in fade-in duration-150 ${
                     dropdownPos.openUpward
                       ? "slide-in-from-bottom-1"
@@ -674,7 +670,7 @@ export const UploadDocumentModal = ({
                   }}
                 >
                   {/* Search */}
-                  <div className="p-2 border-b border-bubble">
+                  <div className="p-2 border-b border-border">
                     <input
                       type="text"
                       autoFocus
@@ -683,8 +679,8 @@ export const UploadDocumentModal = ({
                       onKeyDown={(e) => {
                         if (e.key === "Escape") setDropdownOpen(false);
                       }}
-                      placeholder="Cari dokumen..."
-                      aria-label="Cari dokumen"
+                      placeholder={t("upload.searchDocument")}
+                      aria-label={t("upload.searchDocument")}
                       className="w-full px-3 py-1.5 bg-subtle border border-border text-foreground placeholder:text-faint-foreground rounded-lg text-sm outline-none focus:ring-1 focus:ring-black/10 dark:focus:ring-white/10 focus:border-primary transition-colors"
                     />
                   </div>
@@ -756,42 +752,42 @@ export const UploadDocumentModal = ({
           </div>
 
           {/* ── Actions ── */}
-          <div className="pt-2 flex flex-col gap-2 border-t border-bubble">
-            <div className="flex gap-3 pt-2">
+          <div className="pt-2 flex flex-col gap-2 border-t border-border">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={handleClose}
                 disabled={uploadMutation.isPending}
-                className="flex-1 px-4 py-2.5 bg-subtle border border-border text-muted-foreground rounded-xl hover:bg-bubble font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2.5 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Batal
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={uploadMutation.isPending || !file}
-                className="flex-1 px-4 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                className="px-4 py-2.5 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                    Mengupload...
+                    <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                    {t("upload.submitting")}
                   </>
                 ) : (
                   <>
                     <Upload size={16} />
-                    Upload & Indeks
+                    {t("upload.submit")}
                   </>
                 )}
               </button>
             </div>
             {uploadMutation.isPending && (
               <p className="text-xs text-center text-muted-foreground">
-                Mohon tunggu, pengindeksan sedang berjalan...
+                {t("upload.indexing")}
               </p>
             )}
           </div>
         </form>
-      </div>
-    </div>
+      </>
+    </Modal>
   );
 };

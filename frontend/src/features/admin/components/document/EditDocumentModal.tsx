@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { X, Save, AlertTriangle } from "lucide-react";
+import { Modal } from "@/components/Modal";
+import { useI18n } from "@/lib/i18n-context";
 import { useUpdateDocument } from "../../api/useAdminQueries";
 import type { DocumentData } from "../../types";
 
@@ -20,6 +22,7 @@ export const EditDocumentModal = ({
   document,
   onSuccess,
 }: EditModalProps) => {
+  const { t } = useI18n();
   const updateMutation = useUpdateDocument();
   const [version, setVersion] = useState<string>(document?.version || "");
   const [year, setYear] = useState<string>(document?.year ? document.year.toString() : "");
@@ -51,7 +54,7 @@ export const EditDocumentModal = ({
           onClose();
         },
         onError: (err: unknown) => {
-          const msg = err instanceof Error ? err.message : "Gagal mengupdate dokumen.";
+          const msg = err instanceof Error ? err.message : t("edit.failed");
           setErrorMsg(msg);
         },
       }
@@ -59,17 +62,18 @@ export const EditDocumentModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-modal-title"
-        className="bg-background border border-border rounded-2xl w-full max-w-sm shadow-xl animate-in fade-in zoom-in-95 duration-200"
-      >
+    <Modal
+      open={isOpen}
+      onClose={handleClose}
+      dismissable={!updateMutation.isPending}
+      labelledBy="edit-modal-title"
+      size="sm"
+    >
+      <>
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-bubble">
-          <h2 id="edit-modal-title" className="text-lg font-semibold text-foreground">
-            Edit Metadata Dokumen
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+          <h2 id="edit-modal-title" className="font-serif text-lg text-foreground">
+            {t("edit.title")}
           </h2>
           <button
             onClick={handleClose}
@@ -83,7 +87,7 @@ export const EditDocumentModal = ({
         {/* Form */}
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4">
           <div className="p-3 bg-subtle border border-border rounded-xl mb-2">
-            <p className="text-xs text-muted-foreground mb-1">Dokumen:</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("edit.documentLabel")}</p>
             <p className="text-sm font-semibold text-foreground truncate">
               {document.name}
             </p>
@@ -99,7 +103,7 @@ export const EditDocumentModal = ({
           <div className="space-y-4">
             <div>
               <label htmlFor="edit-version" className="block text-sm font-medium text-foreground-secondary mb-1.5">
-                Versi <span className="text-faint-foreground font-normal text-xs">(Opsional)</span>
+                {t("upload.version")} <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
                 id="edit-version"
@@ -112,7 +116,7 @@ export const EditDocumentModal = ({
             </div>
             <div>
               <label htmlFor="edit-year" className="block text-sm font-medium text-foreground-secondary mb-1.5">
-                Tahun <span className="text-faint-foreground font-normal text-xs">(Opsional)</span>
+                {t("upload.year")} <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
                 id="edit-year"
@@ -125,7 +129,7 @@ export const EditDocumentModal = ({
             </div>
             <div>
               <label htmlFor="edit-category" className="block text-sm font-medium text-foreground-secondary mb-1.5">
-                Kategori <span className="text-faint-foreground font-normal text-xs">(Opsional)</span>
+                {t("upload.category")} <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
                 id="edit-category"
@@ -139,35 +143,35 @@ export const EditDocumentModal = ({
           </div>
 
           {/* Actions */}
-          <div className="pt-4 flex gap-3 border-t border-bubble mt-6">
+          <div className="pt-4 flex justify-end gap-2 border-t border-border mt-6">
             <button
               type="button"
               onClick={handleClose}
               disabled={updateMutation.isPending}
-              className="flex-1 px-4 py-2 bg-subtle border border-border text-muted-foreground rounded-xl hover:bg-bubble font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
-              Batal
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={updateMutation.isPending}
-              className="flex-1 px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground rounded-xl font-medium transition-colors cursor-pointer disabled:opacity-50 flex justify-center items-center gap-2"
+              className="px-4 py-2 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 flex justify-center items-center gap-2"
             >
               {updateMutation.isPending ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                  Menyimpan...
+                  <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                  {t("common.saving")}
                 </>
               ) : (
                 <>
                   <Save size={16} />
-                  Simpan
+                  {t("common.save")}
                 </>
               )}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </>
+    </Modal>
   );
 };
