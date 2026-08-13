@@ -1035,6 +1035,96 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
     return docs
 
 
+_PROGRAM_LEVELS = ("Sarjana", "Magister", "Doktor", "Profesi")
+# Cosine similarity a per-level passage must reach before it counts as that
+# level's provision. Keeps weak matches from turning a non-level-split
+# question into a per-level answer.
+_LEVEL_COVERAGE_MIN_SCORE = 0.45
+# A question that already names a level should not be widened to the others.
+_LEVEL_MENTION_RE = re.compile(
+    r"\b(sarjana|magister|doktor|profesi|s1|s2|s3|undergraduate|bachelor|"
+    r"master|doctoral|phd)\b",
+    re.I,
+)
+
+
+def _apply_program_level_coverage(query: str, docs: list, retriever) -> list:
+    """Make sure a level-agnostic question sees every level's provision.
+
+    Many ITB rules — graduation predicates, study limits, credit loads — are
+    written once per programme level. Ask "how do I get cum laude?" and the
+    ranking is happy to return four passages about the Doctoral programme,
+    because they are all excellent matches for the words in the query. The
+    reader then gets a confident answer that silently applies to one level.
+
+    Vector rank bears this out: for that question the Sarjana provision sat at
+    rank 92 and Magister at 105, so the top-100 cut dropped one and reranking
+    dropped the other. A targeted search per missing level is the only
+    dependable way to surface them.
+
+    Runs only when the query names no level and the results already show one,
+    which is what marks the topic as level-split in the first place.
+    """
+    if _LEVEL_MENTION_RE.search(query):
+        return docs, set()
+
+    def levels_of(text: str) -> set:
+        return {lvl for lvl in _PROGRAM_LEVELS if re.search(rf"Program {lvl}", text, re.I)}
+
+    def specific_levels(items) -> set:
+        """Levels a chunk is actually *about*, not merely listed in.
+
+        Provisions open with an enumeration — "predikat kelulusan Program
+        Sarjana, Magister, dan Doktor" — so a plain substring test reports
+        every level as covered while only one level's criteria are present. A
+        chunk naming exactly one level is the one describing that level.
+        """
+        found = set()
+        for d in items:
+            names = levels_of(d.get("text", ""))
+            if len(names) == 1:
+                found |= names
+        return found
+
+    present = specific_levels(docs)
+    if not present:
+        return docs, set()  # not a level-split topic; leave the ranking alone
+    missing = [lvl for lvl in _PROGRAM_LEVELS if lvl not in present]
+    if not missing:
+        return docs, present
+
+    seen_ids = {d.get("id") or d.get("text", "")[:80] for d in docs}
+    added = []
+    for lvl in missing:
+        try:
+            hits = retriever.vector_search(f"{query} Program {lvl}", top_k=15)
+        except Exception as e:
+            logger.warning(f"Level-coverage search failed for {lvl} ({e}).")
+            continue
+        for hit in hits:
+            text = hit.get("text", "")
+            # Must be about this level alone, and a genuine match rather than
+            # the best of a bad set — otherwise a question that isn't really
+            # level-split drags in weak passages and gets split up for nothing.
+            if levels_of(text) != {lvl}:
+                continue
+            if hit.get("similarity_score", 0) < _LEVEL_COVERAGE_MIN_SCORE:
+                continue
+            key = hit.get("id") or text[:80]
+            if key in seen_ids:
+                continue
+            seen_ids.add(key)
+            added.append(hit)
+            break  # one provision per level is enough to answer for it
+
+    if added:
+        logger.info(
+            f"[level-coverage] added {len(added)} chunk(s) for {missing} "
+            f"(already had {sorted(present)})"
+        )
+    return docs + added, present | {l for d in added for l in levels_of(d.get('text',''))}
+
+
 def _apply_pasal_completeness(docs: list, retriever) -> list:
     """
     If any chunk of a given (document_id, pasal) made it into the reranked
@@ -1100,6 +1190,33 @@ _ANSWER_LANGUAGE_HINT = {
     ),
     "id": "",
 }
+
+
+def _with_level_coverage_hint(query: str, query_levels: set) -> str:
+    """Name the programme levels actually present, rather than trusting a rule.
+
+    The system prompt already says to cover every level when the question names
+    none, but it is the last of ten long instructions and compliance wavered —
+    the same question answered for four levels in English and two in
+    Indonesian. Listing the levels found in this particular context turns a
+    general rule into a concrete checklist, which is what made the equivalent
+    language hint reliable.
+    """
+    # Driven by how many levels have a provision of their own. Contexts that
+    # merely name several programmes in passing — a UKT tariff table lists them
+    # all — produce fewer than two and are left alone.
+    if _LEVEL_MENTION_RE.search(query):
+        return query
+    present = [lvl for lvl in _PROGRAM_LEVELS if lvl in query_levels]
+    if len(present) < 2:
+        return query
+    listed = ", ".join(f"Program {lvl}" for lvl in present)
+    return (
+        f"{query}\n\n[Cakupan jenjang] Konteks memuat ketentuan untuk {len(present)} "
+        f"jenjang: {listed}. Pertanyaan tidak menyebut jenjang tertentu, jadi jawab "
+        f"untuk SEMUA jenjang tersebut, satu per satu dengan subjudul per jenjang. "
+        f"Menghilangkan salah satu jenjang membuat jawaban tidak lengkap."
+    )
 
 
 def _with_language_hint(query: str, lang: str) -> str:
@@ -1842,6 +1959,7 @@ async def chat_stream(request: ChatRequest):
             reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
             reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
             reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
+            reranked_docs, split_levels = _apply_program_level_coverage(query, reranked_docs, retriever)
 
             from datetime import date as _date
             _today = _date.today()
@@ -1859,6 +1977,7 @@ async def chat_stream(request: ChatRequest):
             t3 = time.time()
             effective_query = _maybe_add_comparison_hint(query, context)
             effective_query = _maybe_add_temporal_filter_hint(effective_query)
+            effective_query = _with_level_coverage_hint(effective_query, split_levels)
             effective_query = _with_language_hint(effective_query, lang)
             full_response = ""
             for token in llm_engine.generate_stream(
@@ -2030,6 +2149,7 @@ This test server is ready for frontend integration testing!
         reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
         reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
         reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
+        reranked_docs, split_levels = _apply_program_level_coverage(query, reranked_docs, retriever)
 
         from datetime import date as _date
         _today = _date.today()
@@ -2039,6 +2159,7 @@ This test server is ready for frontend integration testing!
         # Generate response
         effective_query = _maybe_add_comparison_hint(query, context)
         effective_query = _maybe_add_temporal_filter_hint(effective_query)
+        effective_query = _with_level_coverage_hint(effective_query, split_levels)
         effective_query = _with_language_hint(effective_query, lang)
         response = llm_engine.generate(
             query=effective_query,
