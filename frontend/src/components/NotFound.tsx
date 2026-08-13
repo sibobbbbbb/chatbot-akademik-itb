@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { Home, ArrowLeft } from 'lucide-react';
+import { useI18n } from '@/lib/i18n-context';
 
 export const NotFound = () => {
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
@@ -17,10 +19,10 @@ export const NotFound = () => {
 
         {/* Message */}
         <h2 className="text-2xl font-semibold text-foreground">
-          Halaman Tidak Ditemukan
+          {t("notFound.title")}
         </h2>
         <p className="mt-3 text-muted-foreground">
-          Maaf, halaman yang Anda cari tidak tersedia.
+          {t("notFound.body")}
         </p>
 
         {/* Action Buttons */}
@@ -30,14 +32,14 @@ export const NotFound = () => {
             className="flex items-center gap-2 rounded-lg border border-border bg-background px-5 py-2.5 text-sm font-medium text-foreground-secondary shadow-sm transition-all hover:bg-surface hover:shadow active:scale-[0.98]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Kembali
+            {t("common.back")}
           </button>
           <button
             onClick={() => navigate('/chat')}
             className="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium text-primary-foreground bg-primary shadow-sm transition-all hover:bg-primary-hover hover:shadow active:scale-[0.98]"
           >
             <Home className="h-4 w-4" />
-            Ke Beranda
+            {t("notFound.home")}
           </button>
         </div>
       </div>
