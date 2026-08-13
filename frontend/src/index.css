@@ -136,6 +136,29 @@ html, body {
   outline-offset: 2px;
 }
 
+/* Tailwind v4's Preflight sets buttons to `cursor: default`, so anything
+   actionable looked inert. Restore the pointer app-wide rather than tagging
+   every control, and show `not-allowed` once a control is unavailable.
+   Deliberately excluded: modal and sidebar scrims, which are dismiss
+   surfaces rather than controls. */
+button:not(:disabled),
+summary,
+select:not(:disabled),
+a[href],
+label[for="file-upload"],
+[role="button"]:not([aria-disabled="true"]),
+[role="menuitem"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+textarea:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 /* Chat composer already shows focus via its own pill border (focus-within);
    the hard rectangular outline above looks out of place inside the rounded
    pill, so suppress it here specifically. */

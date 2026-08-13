@@ -83,7 +83,7 @@ export const ChatInput = ({
         rows={1}
         data-testid="chat-input"
         className="chat-textarea flex-1 resize-none bg-transparent text-[15px] text-foreground placeholder:text-faint-foreground
-                   focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed
+                   focus:outline-none disabled:opacity-50
                    py-1.5 leading-6"
         style={{ minHeight: MIN_HEIGHT, maxHeight: MAX_HEIGHT }}
       />

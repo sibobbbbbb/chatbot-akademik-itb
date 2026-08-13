@@ -90,14 +90,14 @@ export const GenericMobileCardList = <T,>({
               <button
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
-                className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground disabled:opacity-40"
               >
                 <ChevronLeft size={14} />
               </button>
               <button
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
-                className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground disabled:opacity-40"
               >
                 <ChevronRight size={14} />
               </button>

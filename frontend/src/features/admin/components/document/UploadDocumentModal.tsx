@@ -308,7 +308,7 @@ export const UploadDocumentModal = ({
                 type="button"
                 onClick={() => setShowConfirm(false)}
                 disabled={uploadMutation.isPending}
-                className="px-4 py-2.5 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2.5 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors disabled:opacity-50"
               >
                 {t("common.back")}
               </button>
@@ -316,7 +316,7 @@ export const UploadDocumentModal = ({
                 type="button"
                 onClick={submitForm}
                 disabled={uploadMutation.isPending}
-                className="px-4 py-2.5 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                className="px-4 py-2.5 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <>
@@ -368,7 +368,7 @@ export const UploadDocumentModal = ({
             onClick={handleClose}
             disabled={uploadMutation.isPending}
             aria-label={t("upload.closeModal")}
-            className="p-1.5 text-faint-foreground hover:text-muted-foreground rounded-lg hover:bg-subtle cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-1.5 text-faint-foreground hover:text-muted-foreground rounded-lg hover:bg-subtle disabled:opacity-40 transition-colors"
           >
             <X size={20} />
           </button>
@@ -420,7 +420,7 @@ export const UploadDocumentModal = ({
                   type="button"
                   onClick={() => { setFile(null); setErrorMsg(null); }}
                   aria-label={t("upload.removeFile")}
-                  className="p-1.5 rounded-lg text-faint-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/15 cursor-pointer transition-colors shrink-0"
+                  className="p-1.5 rounded-lg text-faint-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/15 transition-colors shrink-0"
                 >
                   <X size={15} />
                 </button>
@@ -432,7 +432,7 @@ export const UploadDocumentModal = ({
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`flex flex-col items-center gap-3 px-6 py-7 border-2 border-dashed rounded-xl cursor-pointer transition-all duration-200 select-none ${
+                className={`flex flex-col items-center gap-3 px-6 py-7 border-2 border-dashed rounded-xl transition-all duration-200 select-none ${
                   isDragging
                     ? "border-primary bg-black/5 dark:bg-white/5 scale-[1.015]"
                     : "border-border bg-subtle hover:border-black/30 dark:hover:border-white/30 hover:bg-subtle"
@@ -636,7 +636,7 @@ export const UploadDocumentModal = ({
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setDropdownOpen(false);
                 }}
-                className="w-full flex items-center justify-between px-3 py-2.5 bg-subtle border border-border text-left rounded-lg outline-none cursor-pointer focus:ring-2 focus:ring-black/10 dark:focus:ring-white/10 focus:border-primary transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2.5 bg-subtle border border-border text-left rounded-lg outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/10 focus:border-primary transition-colors"
               >
                 <span
                   className={
@@ -694,7 +694,7 @@ export const UploadDocumentModal = ({
                         setReplacesId(null);
                         setDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2.5 text-sm cursor-pointer transition-colors hover:bg-subtle ${
+                      className={`w-full text-left px-3 py-2.5 text-sm transition-colors hover:bg-subtle ${
                         !replacesId
                           ? "text-foreground font-semibold bg-subtle"
                           : "text-muted-foreground"
@@ -717,7 +717,7 @@ export const UploadDocumentModal = ({
                             setReplacesId(doc.id);
                             setDropdownOpen(false);
                           }}
-                          className={`w-full text-left px-3 py-2.5 cursor-pointer transition-colors hover:bg-subtle ${
+                          className={`w-full text-left px-3 py-2.5 transition-colors hover:bg-subtle ${
                             replacesId === doc.id ? "bg-subtle" : ""
                           }`}
                         >
@@ -758,14 +758,14 @@ export const UploadDocumentModal = ({
                 type="button"
                 onClick={handleClose}
                 disabled={uploadMutation.isPending}
-                className="px-4 py-2.5 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2.5 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors disabled:opacity-50"
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={uploadMutation.isPending || !file}
-                className="px-4 py-2.5 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2"
+                className="px-4 py-2.5 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
               >
                 {uploadMutation.isPending ? (
                   <>

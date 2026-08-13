@@ -78,7 +78,7 @@ export const EditDocumentModal = ({
           <button
             onClick={handleClose}
             disabled={updateMutation.isPending}
-            className="p-1.5 text-faint-foreground hover:text-muted-foreground rounded-lg hover:bg-subtle cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-1.5 text-faint-foreground hover:text-muted-foreground rounded-lg hover:bg-subtle disabled:opacity-40 transition-colors"
           >
             <X size={20} />
           </button>
@@ -148,14 +148,14 @@ export const EditDocumentModal = ({
               type="button"
               onClick={handleClose}
               disabled={updateMutation.isPending}
-              className="px-4 py-2 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 border border-border text-foreground-secondary rounded-lg hover:bg-surface font-medium transition-colors disabled:opacity-50"
             >
               {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={updateMutation.isPending}
-              className="px-4 py-2 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 flex justify-center items-center gap-2"
+              className="px-4 py-2 bg-itb hover:opacity-90 text-white dark:text-[#10233f] rounded-lg font-medium transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
             >
               {updateMutation.isPending ? (
                 <>

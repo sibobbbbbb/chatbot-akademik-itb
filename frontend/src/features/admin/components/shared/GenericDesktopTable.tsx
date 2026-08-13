@@ -167,7 +167,7 @@ export const GenericDesktopTable = <T,>({
           <select
             value={table.getState().pagination.pageSize}
             onChange={(e) => table.setPageSize(Number(e.target.value))}
-            className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background text-muted-foreground outline-none cursor-pointer"
+            className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background text-muted-foreground outline-none"
           >
             {[5, 10, 20, 50].map((size) => (
               <option key={size} value={size}>
@@ -185,14 +185,14 @@ export const GenericDesktopTable = <T,>({
             <button
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground hover:bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground hover:bg-subtle disabled:opacity-40 transition-colors"
             >
               <ChevronLeft size={14} />
             </button>
             <button
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground hover:bg-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-border bg-background text-muted-foreground hover:bg-subtle disabled:opacity-40 transition-colors"
             >
               <ChevronRight size={14} />
             </button>
