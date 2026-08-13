@@ -213,45 +213,98 @@ _DOCUMENT_LIST_PHRASES = [
 
 
 _GREETING_PHRASES = {
-    "halo", "hallo", "helo", "hai", "hay", "hi", "hey", "hello",
-    "pagi", "siang", "sore", "malam",
-    "selamat pagi", "selamat siang", "selamat sore", "selamat malam",
-    "assalamualaikum", "assalamualaikum wr wb", "salam", "permisi",
-    "good morning", "good afternoon", "good evening",
+    "halo", "hai", "hay", "hi", "hey", "helo", "hello", "hola",
+    "pagi", "siang", "sore", "malam", "met pagi", "met siang", "met sore",
+    "met malam", "selamat pagi", "selamat siang", "selamat sore",
+    "selamat malam", "selamat datang",
+    "assalamualaikum", "asalamualaikum", "assalamualaikum warahmatullahi",
+    "assalamualaikum warahmatullahi wabarakatuh", "salam", "salam kenal",
+    "permisi", "misi", "punten",
+    "good morning", "good afternoon", "good evening", "greetings",
+    "apa kabar", "gimana kabarnya", "how are you",
 }
 _THANKS_PHRASES = {
-    "terima kasih", "terimakasih", "makasih", "makasi", "trims", "thanks",
-    "thank you", "thx", "tq",
+    "terima kasih", "terimakasih", "makasih", "makasi", "trims", "trimakasih",
+    "thanks", "thank you", "thx", "tq", "nuhun", "matur nuwun", "syukron",
+    "ok terima kasih", "oke makasih", "sip makasih",
 }
 # Trailing address terms that don't change a greeting's meaning: "halo bot".
-_SMALLTALK_FILLER = {"bot", "kak", "min", "admin", "gan", "ya", "dong", "nih", "wr", "wb"}
+_SMALLTALK_FILLER = {
+    "bot", "kak", "min", "admin", "gan", "ya", "yaa", "dong", "nih", "deh",
+    "wr", "wb", "wrwb", "semua", "banget", "bang", "pak", "bu", "mas", "mbak",
+}
+# Safe to strip from the front of a real question. Time-of-day words are
+# excluded on purpose: "pagi ini ada kuliah?" is a question, not a greeting.
+_PREFIX_GREETINGS = {
+    "halo", "hai", "hay", "hi", "hey", "helo", "hello", "hola",
+    "assalamualaikum", "asalamualaikum", "permisi", "misi", "punten", "salam",
+    "selamat pagi", "selamat siang", "selamat sore", "selamat malam",
+    "met pagi", "met siang", "met sore", "met malam",
+    "good morning", "good afternoon", "good evening",
+}
 
 
-def _detect_smalltalk(query: str) -> str | None:
-    """Return 'greeting' or 'thanks' when the message is nothing but a pleasantry.
+def _normalise_smalltalk(text: str) -> list[str]:
+    """Lowercase, drop punctuation, and squash drawn-out spellings.
 
-    A greeting is neither an academic question nor a genuine out-of-scope
-    request, so answering it with the full capability list reads as a rebuff.
-    Matching is deliberately strict — anything carrying a real question
-    ("halo, berapa SKS minimal?") falls through to the RAG pipeline.
+    Collapsing runs of three or more identical letters is what lets "halooo"
+    and "hiii" match the same entry as "halo" and "hi" without listing every
+    spelling anyone might type.
     """
-    normalised = re.sub(r"[^\w\s']", " ", query.lower())
-    words = [w for w in normalised.split() if w]
-    if not words:
-        return None
+    lowered = re.sub(r"[^\w\s']", " ", text.lower())
+    squashed = re.sub(r"(.)\1{2,}", r"\1", lowered)
+    return [w for w in squashed.split() if w]
 
-    # Drop trailing address terms so "halo kak" still reads as a bare greeting.
+
+def _match_smalltalk(text: str) -> str | None:
+    """Return 'greeting'/'thanks' when the whole of `text` is a pleasantry."""
+    words = _normalise_smalltalk(text)
     while words and words[-1] in _SMALLTALK_FILLER:
         words.pop()
     if not words:
         return None
-
     phrase = " ".join(words)
     if phrase in _THANKS_PHRASES:
         return "thanks"
     if phrase in _GREETING_PHRASES:
         return "greeting"
     return None
+
+
+def _split_greeting(query: str) -> tuple[str | None, str]:
+    """Separate an opening pleasantry from the real question.
+
+    Returns (kind, remainder). An empty remainder means the message was
+    nothing but a pleasantry. Otherwise the remainder is the question with the
+    greeting removed, so "halo, berapa SKS minimal?" retrieves on "berapa SKS
+    minimal?" instead of dragging "halo" into the search.
+    """
+    text = query.strip()
+    if not text:
+        return None, ""
+
+    # 1. The entire message is a pleasantry.
+    whole = _match_smalltalk(text)
+    if whole:
+        return whole, ""
+
+    # 2. A leading clause is: "halo, berapa SKS minimal?"
+    parts = re.split(r"[,.!?;\n]+", text, maxsplit=1)
+    if len(parts) == 2 and parts[1].strip():
+        lead = _match_smalltalk(parts[0])
+        if lead:
+            return lead, parts[1].strip()
+
+    # 3. A leading greeting with no punctuation: "halo berapa SKS minimal".
+    #    Requires something substantial left over, so "halo semua" stays a greeting.
+    words = text.split()
+    for size in (3, 2, 1):
+        if len(words) > size + 1:
+            head_phrase = " ".join(_normalise_smalltalk(" ".join(words[:size])))
+            if head_phrase in _PREFIX_GREETINGS:
+                return "greeting", " ".join(words[size:]).strip()
+
+    return None, text
 
 
 def _build_smalltalk_response(kind: str) -> str:
@@ -1047,20 +1100,39 @@ _OUT_OF_SCOPE_RESPONSE = (
 
 _DOMAIN_CLASSIFIER_PROMPT = (
     "Kamu adalah classifier untuk chatbot akademik ITB. "
-    "Tentukan apakah pertanyaan berikut termasuk dalam domain akademik ITB, yaitu: "
-    "peraturan akademik, SKS, IPK, biaya pendidikan (UKT/IPI), kalender akademik, "
-    "program studi, wisuda, yudisium, mahasiswa ITB, dosen, cuti, evaluasi studi, "
-    "beasiswa, atau informasi kampus ITB.\n\n"
-    "Jawab HANYA dengan satu kata: 'ya' jika relevan, 'tidak' jika tidak relevan.\n\n"
-    "Pertanyaan: {query}"
+    "Klasifikasikan pesan pengguna ke dalam SATU kategori:\n"
+    "- 'sapaan' : sapaan, basa-basi, atau ucapan terima kasih tanpa pertanyaan "
+    "(contoh: 'halo', 'pagi', 'apa kabar', 'terima kasih').\n"
+    "- 'akademik' : berkaitan dengan akademik ITB, yaitu peraturan akademik, SKS, "
+    "IPK, biaya pendidikan (UKT/IPI), kalender akademik, program studi, wisuda, "
+    "yudisium, mahasiswa ITB, dosen, cuti, evaluasi studi, beasiswa, atau "
+    "informasi kampus ITB.\n"
+    "- 'lain' : selain kedua kategori di atas.\n\n"
+    "Jawab HANYA dengan satu kata: sapaan, akademik, atau lain.\n\n"
+    "Pesan: {query}"
 )
 
 
-def _is_academic_query(query: str, engine) -> bool:
-    """Return True if the query is within the academic ITB domain, False otherwise.
-    Fails open (returns True) if the classifier call fails, so no query is silently dropped.
+def _classify_query(query: str, engine) -> str:
+    """Return 'greeting', 'academic', or 'out_of_scope'.
+
+    Three categories rather than two: a greeting is neither an academic
+    question nor a request worth refusing, and the binary version had no way
+    to say so — every "halo" came back as out-of-scope and got the capability
+    list. This runs in place of the old binary check, so it costs no extra
+    call. Fails open to 'academic' so a classifier outage never silently
+    swallows a real question.
     """
     prompt = _DOMAIN_CLASSIFIER_PROMPT.format(query=query)
+
+    def interpret(answer: str) -> str:
+        answer = answer.strip().lower()
+        if answer.startswith("sapaan"):
+            return "greeting"
+        if answer.startswith("lain"):
+            return "out_of_scope"
+        return "academic"
+
     try:
         if engine.backend == "openrouter":
             resp = engine.openrouter_client.post(
@@ -1073,8 +1145,7 @@ def _is_academic_query(query: str, engine) -> bool:
                 },
             )
             resp.raise_for_status()
-            answer = resp.json()["choices"][0]["message"]["content"].strip().lower()
-            return not answer.startswith("tidak")
+            return interpret(resp.json()["choices"][0]["message"]["content"])
 
         if engine.backend == "gemini":
             import google.generativeai as genai
@@ -1082,13 +1153,12 @@ def _is_academic_query(query: str, engine) -> bool:
                 prompt,
                 generation_config=genai.GenerationConfig(max_output_tokens=5, temperature=0),
             )
-            answer = response.text.strip().lower()
-            return not answer.startswith("tidak")
+            return interpret(response.text)
 
     except Exception as e:
         logger.warning(f"Domain classifier failed ({e}). Allowing query through.")
 
-    return True  # fail open
+    return "academic"  # fail open
 
 
 # ── Pydantic models ───────────────────────────────────────────────────────────
@@ -1515,25 +1585,30 @@ async def chat_stream(request: ChatRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         )
     
-    # Fast-path: meta questions answered instantly without touching RAG pipeline
-    # Pleasantries answer instantly, before the domain classifier can label a
-    # greeting "not academic" and reply with the whole capability list.
-    smalltalk = _detect_smalltalk(request.query)
-    if smalltalk:
-        smalltalk_text = _build_smalltalk_response(smalltalk)
-        async def smalltalk_stream():
+    def smalltalk_response(kind: str) -> StreamingResponse:
+        text = _build_smalltalk_response(kind)
+        async def stream():
             yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
-            yield "data: " + json.dumps({"type": "token", "content": smalltalk_text}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"type": "token", "content": text}, ensure_ascii=False) + "\n\n"
             yield "data: " + json.dumps({"type": "done"}) + "\n\n"
         return StreamingResponse(
-            smalltalk_stream(),
+            stream(),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    meta_type = _detect_meta_query(request.query)
-    if not meta_type and _should_run_meta_classifier(request.query):
-        meta_type = await asyncio.to_thread(_llm_classify_meta, request.query, llm_engine)
+    # Peel any opening pleasantry off the message. A bare greeting is answered
+    # here; a greeting in front of a real question is dropped so it never
+    # reaches retrieval as search terms.
+    greeting_kind, query = _split_greeting(request.query)
+    if greeting_kind and not query:
+        return smalltalk_response(greeting_kind)
+    if greeting_kind:
+        logger.info(f"Greeting stripped: '{request.query}' → '{query}'")
+
+    meta_type = _detect_meta_query(query)
+    if not meta_type and _should_run_meta_classifier(query):
+        meta_type = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
     if meta_type:
         meta_text = _build_meta_response(meta_type)
         async def meta_stream():
@@ -1546,32 +1621,37 @@ async def chat_stream(request: ChatRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    # Domain filter: reject out-of-scope queries before entering RAG pipeline
-    if llm_engine and not await asyncio.to_thread(_is_academic_query, request.query, llm_engine):
-        logger.info(f"Query rejected by domain classifier: '{request.query}'")
-        async def out_of_scope_stream():
-            yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
-            yield "data: " + json.dumps({"type": "token", "content": _OUT_OF_SCOPE_RESPONSE}, ensure_ascii=False) + "\n\n"
-            yield "data: " + json.dumps({"type": "done"}) + "\n\n"
-        return StreamingResponse(
-            out_of_scope_stream(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
+    # Domain filter. The classifier also catches greetings the phrase list
+    # missed, so an unusual one still gets a greeting rather than a refusal.
+    if llm_engine:
+        kind = await asyncio.to_thread(_classify_query, query, llm_engine)
+        if kind == "greeting":
+            return smalltalk_response("greeting")
+        if kind == "out_of_scope":
+            logger.info(f"Query rejected by domain classifier: '{query}'")
+            async def out_of_scope_stream():
+                yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
+                yield "data: " + json.dumps({"type": "token", "content": _OUT_OF_SCOPE_RESPONSE}, ensure_ascii=False) + "\n\n"
+                yield "data: " + json.dumps({"type": "done"}) + "\n\n"
+            return StreamingResponse(
+                out_of_scope_stream(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
 
     async def generate_stream():
         """Generator function for SSE stream."""
         try:
             t_total = time.time()
-            logger.info(f"Processing query: {request.query}")
+            logger.info(f"Processing query: {query}")
 
             # Step 0: Query Rewriting + meta-clause stripping
             t0 = time.time()
-            retrieval_query = await asyncio.to_thread(_rewrite_query, request.query, llm_engine)
+            retrieval_query = await asyncio.to_thread(_rewrite_query, query, llm_engine)
             retrieval_query = _extract_retrieval_query(retrieval_query)
             t_rewrite = time.time() - t0
-            if retrieval_query != request.query:
-                logger.info(f"[timing] query_rewrite={t_rewrite:.2f}s | '{request.query}' → '{retrieval_query}'")
+            if retrieval_query != query:
+                logger.info(f"[timing] query_rewrite={t_rewrite:.2f}s | '{query}' → '{retrieval_query}'")
             else:
                 logger.info(f"[timing] query_rewrite={t_rewrite:.2f}s (no change)")
 
@@ -1618,7 +1698,7 @@ async def chat_stream(request: ChatRequest):
 
             # Step 3: Generate response with streaming
             t3 = time.time()
-            effective_query = _maybe_add_comparison_hint(request.query, context)
+            effective_query = _maybe_add_comparison_hint(query, context)
             effective_query = _maybe_add_temporal_filter_hint(effective_query)
             full_response = ""
             for token in llm_engine.generate_stream(
@@ -1710,19 +1790,19 @@ This test server is ready for frontend integration testing!
             contexts=[]
         )
     
-    smalltalk = _detect_smalltalk(request.query)
-    if smalltalk:
+    greeting_kind, query = _split_greeting(request.query)
+    if greeting_kind and not query:
         return ChatResponse(
             query=request.query,
-            response=_build_smalltalk_response(smalltalk),
+            response=_build_smalltalk_response(greeting_kind),
             sources=[],
             contexts=[],
         )
 
     # Fast-path: meta questions answered instantly without touching RAG pipeline
-    meta_type = _detect_meta_query(request.query)
-    if not meta_type and _should_run_meta_classifier(request.query):
-        meta_type = await asyncio.to_thread(_llm_classify_meta, request.query, llm_engine)
+    meta_type = _detect_meta_query(query)
+    if not meta_type and _should_run_meta_classifier(query):
+        meta_type = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
     if meta_type:
         return ChatResponse(
             query=request.query,
@@ -1732,23 +1812,32 @@ This test server is ready for frontend integration testing!
         )
 
     # Domain filter: reject out-of-scope queries before entering RAG pipeline
-    if llm_engine and not _is_academic_query(request.query, llm_engine):
-        logger.info(f"Query rejected by domain classifier: '{request.query}'")
-        return ChatResponse(
-            query=request.query,
-            response=_OUT_OF_SCOPE_RESPONSE,
-            sources=[],
-            contexts=[],
-        )
+    if llm_engine:
+        kind = _classify_query(query, llm_engine)
+        if kind == "greeting":
+            return ChatResponse(
+                query=request.query,
+                response=_build_smalltalk_response("greeting"),
+                sources=[],
+                contexts=[],
+            )
+        if kind == "out_of_scope":
+            logger.info(f"Query rejected by domain classifier: '{query}'")
+            return ChatResponse(
+                query=request.query,
+                response=_OUT_OF_SCOPE_RESPONSE,
+                sources=[],
+                contexts=[],
+            )
 
     try:
         logger.info(f"Processing sync query: {request.query} [mode={request.retrieval_mode}]")
 
         # Strip meta clauses so mixed queries like "kapan wisuda? ini chatbot apa?"
         # retrieve on the substantive part only. LLM still receives the full query.
-        retrieval_query = _extract_retrieval_query(request.query)
-        if retrieval_query != request.query:
-            logger.info(f"Retrieval query stripped: '{request.query}' → '{retrieval_query}'")
+        retrieval_query = _extract_retrieval_query(query)
+        if retrieval_query != query:
+            logger.info(f"Retrieval query stripped: '{query}' → '{retrieval_query}'")
 
         # Retrieve based on mode
         mode = request.retrieval_mode.lower()
@@ -1786,7 +1875,7 @@ This test server is ready for frontend integration testing!
         context = _build_rag_context(reranked_docs, _yr_start)
         
         # Generate response
-        effective_query = _maybe_add_comparison_hint(request.query, context)
+        effective_query = _maybe_add_comparison_hint(query, context)
         effective_query = _maybe_add_temporal_filter_hint(effective_query)
         response = llm_engine.generate(
             query=effective_query,
