@@ -4,6 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { UserX, UserCheck } from "lucide-react";
 import type { UserProfile } from "@/features/auth/types";
 import { RoleBadge } from "./RoleBadge";
+import { roleLabel } from "@/lib/roleLabel";
 
 interface UseAdminColumnsProps {
   currentUserIdentity: string | undefined;
@@ -55,8 +56,8 @@ export const useAdminColumns = ({
         accessorFn: (row) => row.role,
         header: t("user.col.role"),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground capitalize">
-            {row.original.role?.toLowerCase() || "student"}
+          <span className="text-sm text-muted-foreground">
+            {roleLabel(row.original.role, t)}
           </span>
         ),
         enableSorting: true,
@@ -87,7 +88,7 @@ export const useAdminColumns = ({
             return (
               <div className="flex justify-end">
                 <span className="text-xs text-muted-foreground italic">
-                  Tidak dapat diubah
+                  {t("user.locked")}
                 </span>
               </div>
             );

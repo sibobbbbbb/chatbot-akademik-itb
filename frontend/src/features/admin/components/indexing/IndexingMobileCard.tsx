@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n-context";
 import { useState, useEffect } from "react";
 import type { Row } from "@tanstack/react-table";
 import type { IndexingJob } from "../../types";
@@ -27,6 +28,7 @@ const formatElapsed = (s: number) => {
 };
 
 export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
+  const { t } = useI18n();
   const job = row.original;
   const isRunning = RUNNING_STATUSES.has(job.status);
   const elapsed = useElapsedTime(job.created_at, isRunning);
@@ -39,7 +41,7 @@ export const IndexingMobileCard = ({ row }: { row: Row<IndexingJob> }) => {
             className="font-semibold text-foreground text-sm truncate"
             title={job.document_name}
           >
-            {job.document_name || "Dokumen Tidak Diketahui"}
+            {job.document_name || t("index.unknownDocument")}
           </p>
           <p className="text-xs text-muted-foreground font-mono mt-0.5">
             Job #{job.id} • ID: {job.document_id.split("-")[0]}

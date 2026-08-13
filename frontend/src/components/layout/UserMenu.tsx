@@ -4,6 +4,7 @@ import { User, LogOut, Sun, Moon, Languages } from "lucide-react";
 import { useAuthUser, useLogout } from "@/features/auth/api/auth";
 import { useTheme } from "@/lib/theme-context";
 import { useI18n, LANGUAGE_LABELS, type Language } from "@/lib/i18n-context";
+import { roleLabel } from "@/lib/roleLabel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 const MENU_WIDTH = 240;
@@ -94,8 +95,8 @@ export const UserMenu = ({ collapsed = false }: { collapsed?: boolean }) => {
             <span className="block text-sm font-medium text-foreground truncate">
               {user?.full_name || t("common.loading")}
             </span>
-            <span className="block text-xs text-faint-foreground truncate capitalize">
-              {user?.role}
+            <span className="block text-xs text-faint-foreground truncate">
+              {roleLabel(user?.role, t)}
             </span>
           </span>
         )}
@@ -118,8 +119,8 @@ export const UserMenu = ({ collapsed = false }: { collapsed?: boolean }) => {
               <p className="text-sm font-medium text-foreground truncate">
                 {user?.full_name || t("common.loading")}
               </p>
-              <p className="text-xs text-faint-foreground truncate capitalize">
-                {user?.role}
+              <p className="text-xs text-faint-foreground truncate">
+                {roleLabel(user?.role, t)}
               </p>
             </div>
 

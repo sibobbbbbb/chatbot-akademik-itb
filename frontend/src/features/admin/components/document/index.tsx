@@ -126,7 +126,7 @@ export const DocumentManagementView = () => {
     const targetName = deleteConfirm.name;
     deleteMutation.mutate(deleteConfirm.id, {
       onError: (err: Error) => {
-        setErrorBanner(err.message || `Gagal menghapus dokumen "${targetName}".`);
+        setErrorBanner(err.message || t("doc.deleteFailed", { name: targetName }));
         setTimeout(() => setErrorBanner(null), 8000);
       },
     });
@@ -317,15 +317,7 @@ export const DocumentManagementView = () => {
         variant="danger"
         icon={<Trash2 size={18} />}
         title={t("doc.deleteTitle")}
-        description={
-          <>
-            Apakah anda yakin ingin menghapus dokumen{" "}
-            <span className="font-semibold text-foreground">
-              {deleteConfirm?.name}
-            </span>
-            ? Dokumen ini akan dihapus dari pengetahuan bot dan tidak dapat dikembalikan.
-          </>
-        }
+        description={t("doc.deleteBody", { name: deleteConfirm?.name ?? "" })}
         confirmLabel={t("doc.deleteConfirm")}
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}

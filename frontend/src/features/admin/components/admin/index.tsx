@@ -100,7 +100,7 @@ export const AdminManagementView = () => {
         <div className="mb-6">
           <h1 className="font-serif text-2xl text-foreground">{t("user.title")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Kelola hak akses pengguna. Jadikan pengguna sebagai Admin, atau kembalikan Admin menjadi pengguna biasa.
+            {t("user.subtitle")}
           </p>
         </div>
 
@@ -177,23 +177,9 @@ export const AdminManagementView = () => {
             : t("user.grant")
         }
         description={
-          confirmState?.currentIsAdmin ? (
-            <>
-              Cabut akses admin dari{" "}
-              <span className="font-medium text-foreground">
-                {confirmState.userName}
-              </span>
-              ? Mereka akan menjadi pengguna biasa.
-            </>
-          ) : (
-            <>
-              Berikan akses admin kepada{" "}
-              <span className="font-medium text-muted-foreground">
-                {confirmState?.userName}
-              </span>
-              ? Mereka bisa mengelola dokumen dan pengguna.
-            </>
-          )
+          confirmState?.currentIsAdmin
+            ? t("user.revokeBody", { name: confirmState.userName })
+            : t("user.grantBody", { name: confirmState?.userName ?? "" })
         }
         confirmLabel={
           confirmState?.currentIsAdmin ? t("user.revokeConfirm") : t("user.grantConfirm")

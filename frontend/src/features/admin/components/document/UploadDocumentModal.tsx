@@ -278,7 +278,7 @@ export const UploadDocumentModal = ({
             </div>
 
             <div className="p-3.5 bg-subtle border border-border rounded-xl">
-              <p className="text-xs text-muted-foreground mb-1">Dokumen yang akan digantikan:</p>
+              <p className="text-xs text-muted-foreground mb-1">{t("upload.replacedLabel")}</p>
               <p className="text-sm font-semibold text-foreground">
                 {replacesDoc.name}
                 <span className="font-normal text-muted-foreground ml-1">
@@ -288,9 +288,7 @@ export const UploadDocumentModal = ({
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Dokumen lama akan ditandai{" "}
-              <span className="font-semibold text-amber-700/90 dark:text-amber-400">DIGANTIKAN</span> dan
-              tidak bisa diakses pengguna. Tindakan ini tidak dapat dibatalkan.
+              {t("upload.replaceWarning")}
             </p>
 
             {errorMsg && (
@@ -356,11 +354,11 @@ export const UploadDocumentModal = ({
             </h2>
             <div className="flex items-center gap-1.5 mt-1">
               <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-foreground-secondary">
-                1 Isi Form
+                1 {t("upload.stepForm")}
               </span>
               <span className="text-border-strong text-xs">→</span>
               <span className="text-xs font-medium px-2 py-0.5 rounded-full text-faint-foreground">
-                2 Konfirmasi
+                2 {t("upload.stepConfirm")}
               </span>
             </div>
           </div>
@@ -393,7 +391,7 @@ export const UploadDocumentModal = ({
               htmlFor="file-upload"
               className="block text-sm font-medium text-foreground-secondary mb-1.5"
             >
-              File Dokumen (PDF/XLSX){" "}
+              {t("upload.file")}{" "}
               <span className="text-red-500" aria-hidden="true">*</span>
             </label>
 
@@ -487,7 +485,7 @@ export const UploadDocumentModal = ({
                 htmlFor="doc-name"
                 className="block text-sm font-medium text-foreground-secondary mb-1.5"
               >
-                Nama / Judul{" "}
+                {t("upload.name")}{" "}
                 <span className="text-red-500" aria-hidden="true">*</span>
               </label>
               <input
@@ -522,7 +520,7 @@ export const UploadDocumentModal = ({
                 htmlFor="doc-version"
                 className="block text-sm font-medium text-foreground-secondary mb-1.5"
               >
-                Versi{" "}
+                {t("upload.version")}{" "}
                 <span className="text-red-500" aria-hidden="true">*</span>
               </label>
               <input
@@ -560,7 +558,7 @@ export const UploadDocumentModal = ({
                 htmlFor="doc-year"
                 className="block text-sm font-medium text-foreground-secondary mb-1.5"
               >
-                Tahun{" "}
+                {t("upload.year")}{" "}
                 <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
@@ -577,7 +575,7 @@ export const UploadDocumentModal = ({
                 htmlFor="doc-category"
                 className="block text-sm font-medium text-foreground-secondary mb-1.5"
               >
-                Kategori{" "}
+                {t("upload.category")}{" "}
                 <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
               </label>
               <input
@@ -597,7 +595,7 @@ export const UploadDocumentModal = ({
               htmlFor="replaces-trigger"
               className="block text-sm font-medium text-foreground-secondary mb-1.5"
             >
-              Menggantikan Dokumen{" "}
+              {t("upload.replaces")}{" "}
               <span className="text-faint-foreground font-normal text-xs">{t("common.optional")}</span>
             </label>
             <div className="relative" ref={dropdownRef}>
@@ -645,7 +643,7 @@ export const UploadDocumentModal = ({
                 >
                   {replacesDoc
                     ? `${replacesDoc.name} (${replacesDoc.version ?? "-"}${replacesDoc.year ? `, ${replacesDoc.year}` : ""})`
-                    : "Dokumen Baru"}
+                    : t("upload.newDocument")}
                 </span>
                 <ChevronDown
                   size={16}
@@ -700,11 +698,11 @@ export const UploadDocumentModal = ({
                           : "text-muted-foreground"
                       }`}
                     >
-                      Dokumen Baru
+                      {t("upload.newDocument")}
                     </button>
                     {filteredDocs.length === 0 ? (
                       <p className="px-3 py-4 text-sm text-muted-foreground text-center">
-                        Tidak ada dokumen ditemukan
+                        {t("upload.noDocumentFound")}
                       </p>
                     ) : (
                       filteredDocs.map((doc) => (
@@ -744,8 +742,8 @@ export const UploadDocumentModal = ({
                   className="text-amber-700 dark:text-amber-400 mt-0.5 shrink-0"
                 />
                 <p className="text-xs text-amber-700/90 dark:text-amber-400 leading-relaxed">
-                  <span className="font-semibold">{replacesDoc.name}</span> akan
-                  ditandai sebagai digantikan dan tidak bisa diakses pengguna.
+                  <span className="font-semibold">{replacesDoc.name}</span>{" "}
+                  {t("upload.replaceNote")}
                 </p>
               </div>
             )}

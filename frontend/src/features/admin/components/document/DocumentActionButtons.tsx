@@ -54,7 +54,7 @@ export const DocumentActionButtons = ({
       </button>
       {status === "FAILED" && (
         <p className="text-[10px] text-faint-foreground text-center leading-tight max-w-22.5">
-          Pengindeksan gagal. Hapus dan upload ulang untuk mencoba lagi.
+          {t("doc.indexFailedHint")}
         </p>
       )}
     </div>

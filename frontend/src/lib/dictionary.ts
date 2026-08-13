@@ -191,6 +191,23 @@ const id = {
   "user.admin": "Admin",
   "user.regular": "Pengguna Biasa",
   "user.locked": "Tidak dapat diubah",
+  "user.demote": "Turunkan",
+  "user.revokeBody": "Cabut akses admin dari {name}? Mereka akan menjadi pengguna biasa.",
+  "user.grantBody": "Berikan akses admin kepada {name}? Mereka bisa mengelola dokumen dan pengguna.",
+  "role.mahasiswa": "Mahasiswa",
+  "role.dosen": "Dosen",
+  "role.tendik": "Tenaga Kependidikan",
+  "doc.indexFailedHint":
+    "Pengindeksan gagal. Hapus dan upload ulang untuk mencoba lagi.",
+  "doc.deleteBody":
+    "Hapus dokumen {name}? Dokumen ini akan dihapus dari pengetahuan bot dan tidak dapat dikembalikan.",
+  "doc.deleteFailed": "Gagal menghapus dokumen \"{name}\".",
+  "upload.replacedLabel": "Dokumen yang akan digantikan:",
+  "upload.replaceWarning":
+    "Dokumen lama akan ditandai DIGANTIKAN dan tidak bisa diakses pengguna. Tindakan ini tidak dapat dibatalkan.",
+  "upload.replaceNote":
+    "akan ditandai sebagai digantikan dan tidak bisa diakses pengguna.",
+  "upload.noDocumentFound": "Tidak ada dokumen ditemukan",
 
   // ── Admin: audit ─────────────────────────────────────────────────────────
   "audit.title": "Riwayat Aktivitas",
@@ -427,6 +444,23 @@ const en: Record<TranslationKey, string> = {
   "user.admin": "Admin",
   "user.regular": "Regular user",
   "user.locked": "Can't be changed",
+  "user.demote": "Demote",
+  "user.revokeBody": "Revoke admin access from {name}? They become a regular user.",
+  "user.grantBody": "Grant admin access to {name}? They will be able to manage documents and users.",
+  "role.mahasiswa": "Student",
+  "role.dosen": "Lecturer",
+  "role.tendik": "Staff",
+  "doc.indexFailedHint":
+    "Indexing failed. Delete and upload again to retry.",
+  "doc.deleteBody":
+    "Delete {name}? It will be removed from the chatbot's knowledge and cannot be restored.",
+  "doc.deleteFailed": "Couldn't delete \"{name}\".",
+  "upload.replacedLabel": "Document being replaced:",
+  "upload.replaceWarning":
+    "The old document will be marked SUPERSEDED and will no longer be reachable. This cannot be undone.",
+  "upload.replaceNote":
+    "will be marked superseded and will no longer be reachable.",
+  "upload.noDocumentFound": "No documents found",
 
   // ── Admin: audit ─────────────────────────────────────────────────────────
   "audit.title": "Activity log",

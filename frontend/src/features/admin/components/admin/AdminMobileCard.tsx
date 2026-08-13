@@ -1,4 +1,5 @@
 import { useI18n } from "@/lib/i18n-context";
+import { roleLabel } from "@/lib/roleLabel";
 import { UserX, UserCheck } from "lucide-react";
 import { type Row } from "@tanstack/react-table";
 import type { UserProfile } from "@/features/auth/types";
@@ -52,7 +53,7 @@ export const AdminMobileCard = ({
       {/* Footer: system role + action */}
       <div className="flex items-center justify-between">
         <span className="text-xs text-muted-foreground capitalize bg-subtle border border-border px-2 py-1 rounded-md">
-          {user.role?.toLowerCase() || "student"}
+          {roleLabel(user.role, t)}
         </span>
 
         {isSelf || user.is_super_admin ? (
@@ -71,7 +72,7 @@ export const AdminMobileCard = ({
           >
             {user.is_admin ? (
               <>
-                <UserX size={13} /> Turunkan
+                <UserX size={13} /> {t("user.demote")}
               </>
             ) : (
               <>
