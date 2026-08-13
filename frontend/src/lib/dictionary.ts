@@ -68,6 +68,14 @@ const id = {
   "chat.sources": "Sumber",
   "chat.showContext": "Tampilkan konteks utuh",
   "chat.hideContext": "Sembunyikan konteks",
+  "chat.sessionOptions": "Opsi percakapan",
+  "chat.rename": "Ganti nama",
+  "chat.renameHint": "Enter untuk simpan, Esc untuk batal",
+  "chat.deleteTitle": "Hapus percakapan?",
+  "chat.deleteBody":
+    "{name} akan dihapus permanen beserta seluruh pesannya. Tindakan ini tidak dapat dibatalkan.",
+  "chat.deleteFailed": "Gagal menghapus percakapan.",
+  "chat.renameFailed": "Gagal mengganti nama percakapan.",
 
   // ── Sidebar ──────────────────────────────────────────────────────────────
   "nav.newChat": "Chat Baru",
@@ -321,6 +329,14 @@ const en: Record<TranslationKey, string> = {
   "chat.sources": "Sources",
   "chat.showContext": "Show full context",
   "chat.hideContext": "Hide context",
+  "chat.sessionOptions": "Conversation options",
+  "chat.rename": "Rename",
+  "chat.renameHint": "Enter to save, Esc to cancel",
+  "chat.deleteTitle": "Delete conversation?",
+  "chat.deleteBody":
+    "{name} and all of its messages will be permanently deleted. This cannot be undone.",
+  "chat.deleteFailed": "Couldn't delete the conversation.",
+  "chat.renameFailed": "Couldn't rename the conversation.",
 
   // ── Sidebar ──────────────────────────────────────────────────────────────
   "nav.newChat": "New chat",

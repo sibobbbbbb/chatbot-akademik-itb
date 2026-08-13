@@ -28,6 +28,42 @@ class CRUDChat:
         result = await session.exec(statement)
         return result.all()
 
+    async def rename_session(
+        self, session: AsyncSession, session_id: str, user_id: int, title: str
+    ) -> ChatSession | None:
+        """Rename a session. Scoped by user_id so one user cannot retitle another's."""
+        statement = select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == user_id
+        )
+        result = await session.exec(statement)
+        db_session = result.first()
+        if not db_session:
+            return None
+
+        db_session.title = title
+        session.add(db_session)
+        await session.commit()
+        await session.refresh(db_session)
+        return db_session
+
+    async def delete_session(
+        self, session: AsyncSession, session_id: str, user_id: int
+    ) -> bool:
+        """Delete a session and its messages. Scoped by user_id like rename."""
+        statement = select(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.user_id == user_id
+        )
+        result = await session.exec(statement)
+        db_session = result.first()
+        if not db_session:
+            return False
+
+        # The messages/sources relationships cascade at the ORM level, so this
+        # clears them too. The database has no ON DELETE CASCADE of its own.
+        await session.delete(db_session)
+        await session.commit()
+        return True
+
     async def create_message(
         self,
         session: AsyncSession,

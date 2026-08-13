@@ -7,14 +7,18 @@ from datetime import datetime, timezone
 from typing import AsyncGenerator
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api import deps
 from app.core.config import settings
 from app.models.user import User
-from app.schemas.chat import ChatRequest, CreateSessionRequest
+from app.schemas.chat import (
+    ChatRequest,
+    CreateSessionRequest,
+    RenameSessionRequest,
+)
 from app import crud
 
 router = APIRouter()
@@ -306,6 +310,52 @@ async def create_chat_session(
         "updated_at": new_session.updated_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "message_count": 0,
     }
+
+
+@router.patch("/sessions/{session_id}")
+async def rename_chat_session(
+    session_id: str,
+    request: RenameSessionRequest,
+    db: AsyncSession = Depends(deps.get_session),
+    current_user: User = Depends(deps.get_current_user),
+):
+    """Rename a chat session the caller owns."""
+    updated = await crud.chat.rename_session(
+        session=db,
+        session_id=session_id,
+        user_id=current_user.id,
+        title=request.title.strip(),
+    )
+
+    # Unowned and non-existent are both 404: telling a caller a session exists
+    # but belongs to someone else would leak that it exists at all.
+    if not updated:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+
+    logger.info("session renamed id=%s user=%s", session_id, current_user.identity_number)
+    return {
+        "id": updated.id,
+        "title": updated.title,
+        "created_at": updated.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "updated_at": updated.updated_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "message_count": len(updated.messages),
+    }
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def delete_chat_session(
+    session_id: str,
+    db: AsyncSession = Depends(deps.get_session),
+    current_user: User = Depends(deps.get_current_user),
+):
+    """Delete a chat session the caller owns, along with its messages."""
+    deleted = await crud.chat.delete_session(
+        session=db, session_id=session_id, user_id=current_user.id
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+
+    logger.info("session deleted id=%s user=%s", session_id, current_user.identity_number)
 
 
 @router.get("/sessions/{session_id}")
