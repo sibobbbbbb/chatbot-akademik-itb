@@ -18,7 +18,8 @@
   --color-muted-foreground: #6b7280;
   --color-faint-foreground: #9ca3af;
   --color-ring: #171717;
-  --color-accent: #8a6d1f;
+  /* Institutional navy, taken from the ITB seal (itb.svg). */
+  --color-itb: #083785;
   --color-primary: #171717;
   --color-primary-hover: #2a2a2a;
   --color-primary-foreground: #ffffff;
@@ -36,7 +37,8 @@
   --color-muted-foreground: #a1a1aa;
   --color-faint-foreground: #71717a;
   --color-ring: #e5e5e5;
-  --color-accent: #c9a227;
+  /* Seal navy is too dark to read on a dark ground; lift it, keep the hue. */
+  --color-itb: #86aeeb;
   --color-primary: #ececec;
   --color-primary-hover: #d4d4d8;
   --color-primary-foreground: #171717;
@@ -54,12 +56,13 @@
   --color-muted-foreground: var(--color-muted-foreground);
   --color-faint-foreground: var(--color-faint-foreground);
   --color-ring: var(--color-ring);
-  --color-accent: var(--color-accent);
+  --color-itb: var(--color-itb);
   --color-primary: var(--color-primary);
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-foreground: var(--color-primary-foreground);
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Source Serif 4", ui-serif, Georgia, serif;
 }
 
 /* Wire Tailwind Typography's own color variables to our theme tokens, so
@@ -157,36 +160,8 @@ button, a, input, textarea {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-/* Login page — animated gradient orbs (CSS only) */
-@keyframes orb-drift {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33%       { transform: translate(24px, -32px) scale(1.06); }
-  66%       { transform: translate(-18px, 22px) scale(0.94); }
-}
-.login-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(72px);
-  pointer-events: none;
-}
-.login-orb-1 { animation: orb-drift 9s  ease-in-out infinite; }
-.login-orb-2 { animation: orb-drift 12s ease-in-out infinite reverse 1s; }
-.login-orb-3 { animation: orb-drift 15s ease-in-out infinite 3s; }
-
-/* Login page — dot grid background (neutral) */
-.bg-dot-grid {
-  background-image: radial-gradient(circle at 1px 1px, rgba(0,0,0,0.08) 1px, transparent 0);
-  background-size: 28px 28px;
-}
-.dark .bg-dot-grid {
-  background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.08) 1px, transparent 0);
-}
-
-/* Login page — floating preview card animation */
-@keyframes float-card {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-14px); }
-}
-.login-float {
-  animation: float-card 6s ease-in-out infinite;
+/* Optical alignment: hang the opening quote of the answer specimen into the
+   margin so the first glyph of the text lines up with the lines beneath it. */
+.hanging-quote {
+  text-indent: -0.42em;
 }
