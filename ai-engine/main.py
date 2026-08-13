@@ -986,7 +986,29 @@ def _build_sources_payload(
     return sources_payload
 
 
-def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
+# Students ask in words the regulations never use. Nobody writes "DO" in a
+# Rector's decree — the rule is filed under "pemantauan dan evaluasi", which
+# then leads to "penghentian studi". Without a bridge the chapter that
+# actually rules on the question never reaches the candidate pool: for
+# "berapa IPK minimum agar tidak di-DO?" the Sarjana clause (Pasal 37 ayat 9,
+# "IPK kurang dari 2,00") sat at pool rank 28 and the reranker dropped it, so
+# the answer claimed no such rule exists while citing the graduation chapter.
+# "DO" is matched case-sensitively — lowercase "do" is an English auxiliary
+# that appears in half the English questions.
+_TOPIC_SYNONYMS = {
+    "evaluasi": (
+        re.compile(r"\bdi[-\s]?DO\b"),
+        re.compile(r"\bDO\b"),
+        re.compile(
+            r"\b(drop\s?out|dropout|putus\s+studi|penghentian\s+studi|"
+            r"dikeluarkan|gagal\s+studi|expelled|dismissed)\b",
+            re.I,
+        ),
+    ),
+}
+
+
+def _apply_topic_boost(docs: list, query: str, all_docs: list, retriever=None) -> list:
     """
     If a topic keyword from the query is poorly represented in the reranked
     top-k (fewer than 2 chunks with that keyword in their bab/section header),
@@ -994,9 +1016,20 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
     bab metadata. Uses RRF score (not reranker) so keyword-focused chunks
     that the reranker under-scores are still surfaced.
 
+    Each winner then drags in its on-topic siblings from the same chapter,
+    because winning the rank and answering the question are different things.
+    For "berapa IPK minimum agar tidak di-DO?" the winning passage from the
+    current regulation was the Magister ayat; the Sarjana ayat two lines above
+    it — the one holding "IPK kurang dari 2,00" — was left behind, and the
+    only Sarjana copy in context came from the superseded 2024 book, which
+    instruction 9 correctly tells the model to ignore. The answer then denied
+    a rule that exists. Chapters run to 195 chunks, so only siblings that
+    carry a distinctive term from the question are taken.
+
     Only acts on clear topic keywords — not generic terms — to avoid false
     positive injection.
     """
+    SIBLINGS_PER_CHAPTER = 6
     TOPIC_KEYWORDS = [
         "cuti", "beasiswa", "wisuda", "yudisium", "sidang", "pkm",
         "mbkm", "magang", "kp", "kerja praktek", "kkn", "skripsi",
@@ -1008,6 +1041,11 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
 
     query_lower = query.lower()
     matched_keywords = [kw for kw in TOPIC_KEYWORDS if kw in query_lower]
+    for canonical, patterns in _TOPIC_SYNONYMS.items():
+        if canonical in matched_keywords:
+            continue
+        if any(rx.search(query) for rx in patterns):
+            matched_keywords.append(canonical)
     if not matched_keywords:
         return docs
 
@@ -1028,9 +1066,42 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list) -> list:
             key=_score, reverse=True
         )[:2]
 
-        if candidates:
-            # Replace tail entries with topic-specific chunks
-            docs = candidates + docs[: max(0, len(docs) - len(candidates))]
+        if not candidates:
+            continue
+
+        key_terms = _query_key_terms(query)
+        siblings = []
+        if retriever is not None and key_terms:
+            for cand in candidates:
+                meta = cand.get("metadata", {})
+                source = meta.get("source") or cand.get("document_name")
+                bab = meta.get("bab")
+                if not source or not bab:
+                    continue
+                try:
+                    chapter = retriever.get_chunks_by_bab(source, bab)
+                except Exception as e:
+                    logger.warning(f"Topic-boost chapter lookup failed ({e}).")
+                    continue
+                scored = []
+                for chunk in chapter:
+                    compact = _compact(chunk.get("text", ""))
+                    hits = sum(compact.count(term) for term in key_terms)
+                    if hits:
+                        scored.append((hits, chunk))
+                scored.sort(key=lambda pair: pair[0], reverse=True)
+                siblings.extend(chunk for _, chunk in scored[:SIBLINGS_PER_CHAPTER])
+
+        seen = {d.get("text", "")[:120] for d in docs}
+        injected = []
+        for chunk in candidates + siblings:
+            key = chunk.get("text", "")[:120]
+            if key in seen:
+                continue
+            seen.add(key)
+            injected.append(chunk)
+        if injected:
+            docs = injected + docs
 
     return docs
 
@@ -1075,6 +1146,16 @@ def _compact(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", text.lower())
 
 
+def _query_key_terms(query: str) -> list:
+    """The words that make this question different from any other question."""
+    terms = [
+        _compact(w)
+        for w in re.findall(r"\w{3,}", query.lower())
+        if w not in _TOPIC_STOPWORDS
+    ]
+    return [t for t in terms if t]
+
+
 def _apply_program_level_coverage(query: str, docs: list, retriever):
     """Make sure a level-agnostic question sees every level's provision.
 
@@ -1096,12 +1177,7 @@ def _apply_program_level_coverage(query: str, docs: list, retriever):
     if _LEVEL_MENTION_RE.search(query):
         return docs, set()
 
-    key_terms = [
-        _compact(w)
-        for w in re.findall(r"\w{3,}", query.lower())
-        if w not in _TOPIC_STOPWORDS
-    ]
-    key_terms = [t for t in key_terms if t]
+    key_terms = _query_key_terms(query)
 
     def on_topic(text: str) -> bool:
         if not key_terms:
@@ -2011,7 +2087,7 @@ async def chat_stream(request: ChatRequest):
             logger.info(f"[timing] rerank={time.time()-t2:.2f}s | top_k={len(reranked_docs)}")
 
             reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
-            reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
+            reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs, retriever=retriever)
             reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
             reranked_docs, split_levels = _apply_program_level_coverage(query, reranked_docs, retriever)
 
@@ -2201,7 +2277,7 @@ This test server is ready for frontend integration testing!
             top_k=request.top_k
         )
         reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
-        reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
+        reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs, retriever=retriever)
         reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
         reranked_docs, split_levels = _apply_program_level_coverage(query, reranked_docs, retriever)
 
