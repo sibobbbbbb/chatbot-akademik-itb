@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Send } from "lucide-react";
 import type { ChatInputProps } from "@/features/chat/types";
+import { useI18n } from "@/lib/i18n-context";
 
 const MIN_HEIGHT = 24;
 const MAX_HEIGHT = 200;
@@ -18,8 +19,9 @@ export const ChatInput = ({
   onSend,
   isLoading = false,
   disabled = false,
-  placeholder = "Ketik pesan Anda...",
+  placeholder,
 }: ChatInputProps) => {
+  const { t } = useI18n();
   const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -76,7 +78,7 @@ export const ChatInput = ({
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("chat.inputFallback")}
         disabled={isDisabled}
         rows={1}
         data-testid="chat-input"
@@ -92,14 +94,11 @@ export const ChatInput = ({
         disabled={isDisabled || isInputEmpty}
         data-testid="chat-submit-button"
         className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center
-                   disabled:bg-black/10 dark:disabled:bg-white/10 disabled:text-faint-foreground
+                   bg-itb text-white dark:text-[#10233f]
+                   disabled:bg-black/10 dark:disabled:bg-white/10
+                   disabled:text-faint-foreground dark:disabled:text-faint-foreground
                    active:scale-95 transition-all duration-150"
-        style={
-          !isDisabled && !isInputEmpty
-            ? { backgroundColor: "var(--color-primary)", color: "var(--color-primary-foreground)" }
-            : undefined
-        }
-        aria-label="Kirim pesan"
+        aria-label={t("chat.send")}
       >
         <Send size={17} strokeWidth={2.25} />
       </button>

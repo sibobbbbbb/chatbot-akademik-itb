@@ -1,21 +1,23 @@
 import { useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
-import { Sparkles, Loader2, Menu } from "lucide-react";
+import { Loader2, Menu } from "lucide-react";
 import { useAuthUser } from "@/features/auth/api/auth";
+import { useI18n } from "@/lib/i18n-context";
+import type { TranslationKey } from "@/lib/dictionary";
 
-const PROMPT_SUGGESTIONS = [
-  "Tanya tentang peraturan akademik ITB",
-  "Berapa SKS maksimal yang bisa diambil per semester?",
-  "Bagaimana prosedur pengajuan cuti akademik?",
-  "Apa sanksi bagi mahasiswa yang terbukti melakukan kecurangan akademik?",
+const PROMPT_SUGGESTION_KEYS: TranslationKey[] = [
+  "chat.suggestion.1",
+  "chat.suggestion.2",
+  "chat.suggestion.3",
+  "chat.suggestion.4",
 ];
 
-const getTimeGreeting = () => {
+const getGreetingKey = (): TranslationKey => {
   const hour = new Date().getHours();
-  if (hour < 10) return "Selamat pagi";
-  if (hour < 15) return "Selamat siang";
-  if (hour < 18) return "Selamat sore";
-  return "Selamat malam";
+  if (hour < 10) return "chat.greeting.morning";
+  if (hour < 15) return "chat.greeting.afternoon";
+  if (hour < 18) return "chat.greeting.evening";
+  return "chat.greeting.night";
 };
 
 import { MessageBubble } from "./MessageBubble";
@@ -35,6 +37,7 @@ export const ChatView = () => {
   const { messages, setMessages, isTyping, sendMessage } = useChatStream();
   const { mutateAsync: createSession } = useCreateSession();
   const { data: user } = useAuthUser();
+  const { t } = useI18n();
   const firstName = user?.full_name?.split(" ")[0];
 
   // Load Messages
@@ -120,7 +123,7 @@ export const ChatView = () => {
           <button
             onClick={openSidebar}
             className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors shrink-0"
-            aria-label="Open menu"
+            aria-label={t("nav.openMenu")}
           >
             <Menu size={20} className="text-muted-foreground" />
           </button>
@@ -138,33 +141,34 @@ export const ChatView = () => {
           /* Empty State — centered greeting + hero composer */
           <div className="flex-1 flex flex-col items-center justify-center h-full px-4">
             <div className="w-full max-w-2xl">
-              <div className="flex items-center gap-3 mb-8 justify-center">
-                <Sparkles size={26} style={{ color: "var(--color-accent)" }} strokeWidth={1.75} />
-                <h1 className="text-3xl sm:text-[2.25rem] font-medium text-foreground tracking-tight">
-                  {getTimeGreeting()}
-                  {firstName ? `, ${firstName}` : ""}
-                </h1>
-              </div>
+              <h1 className="font-serif text-3xl sm:text-[2.25rem] leading-tight tracking-[-0.01em] text-foreground mb-8">
+                {t(getGreetingKey())}
+                {firstName ? `, ${firstName}` : ""}
+              </h1>
 
-              <div className="mb-5">
-                <ChatInput
-                  key={sessionId ?? "new"}
-                  onSend={handleSendMessage}
-                  isLoading={isTyping}
-                  placeholder="Tanyakan seputar informasi akademik ITB..."
-                />
-              </div>
+              <ChatInput
+                key={sessionId ?? "new"}
+                onSend={handleSendMessage}
+                isLoading={isTyping}
+                placeholder={t("chat.placeholder")}
+              />
 
-              <div className="flex flex-wrap gap-2 justify-center">
-                {PROMPT_SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    onClick={() => handleSendMessage(suggestion)}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border text-sm text-foreground-secondary hover:bg-black/5 dark:hover:bg-white/5 hover:border-border-strong transition-colors text-left"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
+              <div className="mt-10">
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint-foreground">
+                  {t("chat.commonQuestions")}
+                </p>
+                <div className="mt-2">
+                  {PROMPT_SUGGESTION_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      onClick={() => handleSendMessage(t(key))}
+                      className="w-full text-left border-t border-border py-3 text-[15px]
+                                 text-foreground-secondary hover:text-foreground transition-colors"
+                    >
+                      {t(key)}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -196,10 +200,10 @@ export const ChatView = () => {
               key={sessionId ?? "new"}
               onSend={handleSendMessage}
               isLoading={isTyping}
-              placeholder="Tanyakan seputar informasi akademik ITB..."
+              placeholder={t("chat.placeholder")}
             />
             <p className="text-xs text-faint-foreground text-center mt-2.5">
-              Chatbot Akademik ITB mungkin menghasilkan informasi yang tidak akurat. Verifikasi hal penting sebelum mengambil keputusan.
+              {t("chat.disclaimer")}
             </p>
           </div>
         </div>
