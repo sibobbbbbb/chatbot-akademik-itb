@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n-context";
 import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { UserX, UserCheck } from "lucide-react";
@@ -19,13 +20,15 @@ export const useAdminColumns = ({
   onToggleRole,
   isMutating,
 }: UseAdminColumnsProps): ColumnDef<UserProfile>[] =>
-  useMemo(
+  {
+  const { t } = useI18n();
+  return useMemo(
     () => [
       {
         id: "user",
         accessorFn: (row) =>
           `${row.full_name} ${row.identity_number} ${row.email}`,
-        header: "Pengguna (NIM / Email)",
+        header: t("user.col.user"),
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
             <div
@@ -50,7 +53,7 @@ export const useAdminColumns = ({
       {
         id: "role",
         accessorFn: (row) => row.role,
-        header: "Peran",
+        header: t("user.col.role"),
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground capitalize">
             {row.original.role?.toLowerCase() || "student"}
@@ -62,7 +65,7 @@ export const useAdminColumns = ({
         id: "access_status",
         accessorFn: (row) =>
           row.is_super_admin ? "super_admin" : row.is_admin ? "admin" : "user",
-        header: "Status Akses",
+        header: t("user.col.access"),
         cell: ({ row }) => (
           <RoleBadge
             isAdmin={row.original.is_admin}
@@ -74,7 +77,7 @@ export const useAdminColumns = ({
       {
         id: "actions",
         header: () => (
-          <span className="block text-right">Aksi</span>
+          <span className="block text-right">{t("doc.col.action")}</span>
         ),
         enableSorting: false,
         cell: ({ row }) => {
@@ -108,11 +111,11 @@ export const useAdminColumns = ({
               >
                 {user.is_admin ? (
                   <>
-                    <UserX size={14} /> Turunkan ke Pengguna
+                    <UserX size={14} /> {t("user.regular")}
                   </>
                 ) : (
                   <>
-                    <UserCheck size={14} /> Jadikan Admin
+                    <UserCheck size={14} /> {t("user.makeAdmin")}
                   </>
                 )}
               </button>
@@ -121,5 +124,6 @@ export const useAdminColumns = ({
         },
       },
     ],
-    [currentUserIdentity, onToggleRole, isMutating],
+    [currentUserIdentity, onToggleRole, isMutating, t],
   );
+};

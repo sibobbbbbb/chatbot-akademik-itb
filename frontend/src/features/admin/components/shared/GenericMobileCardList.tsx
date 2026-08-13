@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { useI18n } from "@/lib/i18n-context";
 import { type Table, type Row } from "@tanstack/react-table";
 import { Loader2, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -22,13 +23,14 @@ export const GenericMobileCardList = <T,>({
   isError,
   hasFilter,
   renderCard,
-  entityLabel = "record",
+  entityLabel = "data",
   loadingText,
   errorText,
   emptyText,
   emptyFilterText,
   EmptyIcon,
 }: GenericMobileCardListProps<T>) => {
+  const { t } = useI18n();
   const rows = table.getRowModel().rows;
   const totalRows = table.getFilteredRowModel().rows.length;
 
@@ -43,7 +45,7 @@ export const GenericMobileCardList = <T,>({
             style={{ color: "var(--color-primary)" }}
           />
           <p className="text-sm text-muted-foreground">
-            {loadingText ?? `Loading ${entityLabel}s...`}
+            {loadingText ?? t("common.loadingEntity", { entity: entityLabel })}
           </p>
         </div>
       )}
@@ -52,7 +54,7 @@ export const GenericMobileCardList = <T,>({
       {isError && (
         <div className="flex-1 flex items-center justify-center py-20">
           <p className="text-sm text-red-400">
-            {errorText ?? `Failed to load ${entityLabel} data.`}
+            {errorText ?? t("common.loadFailed", { entity: entityLabel })}
           </p>
         </div>
       )}
@@ -64,8 +66,8 @@ export const GenericMobileCardList = <T,>({
           <p className="text-sm text-muted-foreground font-medium">
             {hasFilter
               ? (emptyFilterText ??
-                `No ${entityLabel}s match your search or filter.`)
-              : (emptyText ?? `No ${entityLabel}s found.`)}
+                t("common.noMatch", { entity: entityLabel }))
+              : (emptyText ?? t("common.emptyEntity", { entity: entityLabel }))}
           </p>
         </div>
       )}
@@ -77,8 +79,7 @@ export const GenericMobileCardList = <T,>({
       {!isLoading && !isError && (
         <div className="flex items-center justify-between pt-1 pb-1">
           <p className="text-xs text-muted-foreground">
-            {totalRows} {entityLabel}
-            {totalRows !== 1 ? "s" : ""}
+            {t("common.count", { count: totalRows, entity: entityLabel })}
           </p>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">

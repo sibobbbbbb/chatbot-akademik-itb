@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n-context";
 import { UserX, UserCheck } from "lucide-react";
 import { type Row } from "@tanstack/react-table";
 import type { UserProfile } from "@/features/auth/types";
@@ -20,6 +21,7 @@ export const AdminMobileCard = ({
   onToggleRole,
   isMutating,
 }: AdminMobileCardProps) => {
+  const { t } = useI18n();
   const user = row.original;
   const isSelf = currentUserIdentity === user.identity_number;
 
@@ -54,7 +56,7 @@ export const AdminMobileCard = ({
         </span>
 
         {isSelf || user.is_super_admin ? (
-          <span className="text-xs text-muted-foreground italic">Tidak dapat diubah</span>
+          <span className="text-xs text-muted-foreground italic">{t("user.locked")}</span>
         ) : (
           <button
             onClick={() =>
@@ -73,7 +75,7 @@ export const AdminMobileCard = ({
               </>
             ) : (
               <>
-                <UserCheck size={13} /> Jadikan Admin
+                <UserCheck size={13} /> {t("user.makeAdmin")}
               </>
             )}
           </button>

@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { useI18n } from "@/lib/i18n-context";
 import { flexRender, type Table } from "@tanstack/react-table";
 import { Loader2, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { SortIcon } from "./SortIcon";
@@ -25,7 +26,7 @@ export const GenericDesktopTable = <T,>({
   isLoading,
   isError,
   hasFilter,
-  entityLabel = "record",
+  entityLabel = "data",
   loadingText,
   errorText,
   emptyText,
@@ -34,6 +35,7 @@ export const GenericDesktopTable = <T,>({
   EmptyIcon,
   colgroup,
 }: GenericDesktopTableProps<T>) => {
+  const { t } = useI18n();
   const totalRows = table.getFilteredRowModel().rows.length;
 
   return (
@@ -87,7 +89,7 @@ export const GenericDesktopTable = <T,>({
                       style={{ color: "var(--color-primary)" }}
                     />
                     <p className="text-sm text-muted-foreground">
-                      {loadingText ?? `Loading ${entityLabel}s...`}
+                      {loadingText ?? t("common.loadingEntity", { entity: entityLabel })}
                     </p>
                   </div>
                 </td>
@@ -100,7 +102,7 @@ export const GenericDesktopTable = <T,>({
                   <div className="flex items-center justify-center h-52">
                     <p className="text-sm text-red-400">
                       {errorText ??
-                        `Failed to load ${entityLabel} data. Please try again.`}
+                        t("common.loadFailed", { entity: entityLabel })}
                     </p>
                   </div>
                 </td>
@@ -137,8 +139,8 @@ export const GenericDesktopTable = <T,>({
                       <p className="text-muted-foreground font-medium">
                         {hasFilter
                           ? (emptyFilterText ??
-                            `No ${entityLabel}s match your search or filter.`)
-                          : (emptyText ?? `No ${entityLabel}s found.`)}
+                            t("common.noMatch", { entity: entityLabel }))
+                          : (emptyText ?? t("common.emptyEntity", { entity: entityLabel }))}
                       </p>
                       {!hasFilter && emptyActionHint && (
                         <p className="text-border-strong text-xs">
@@ -156,9 +158,9 @@ export const GenericDesktopTable = <T,>({
       {/* Pagination Footer */}
       <div className="flex items-center justify-between px-4 py-3 border-t border-bubble bg-surface shrink-0">
         <p className="text-xs text-muted-foreground">
-          {totalRows} {entityLabel}
-          {totalRows !== 1 ? "s" : ""}
-          {hasFilter ? " found" : " total"}
+          {hasFilter
+            ? t("common.countFound", { count: totalRows, entity: entityLabel })
+            : t("common.count", { count: totalRows, entity: entityLabel })}
         </p>
 
         <div className="flex items-center gap-2">
@@ -169,7 +171,7 @@ export const GenericDesktopTable = <T,>({
           >
             {[5, 10, 20, 50].map((size) => (
               <option key={size} value={size}>
-                {size} / page
+                {t("common.perPage", { size })}
               </option>
             ))}
           </select>

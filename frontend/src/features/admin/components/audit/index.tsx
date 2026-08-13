@@ -12,18 +12,20 @@ import { useAuditLogs } from "../../api/useAdminQueries";
 import { type AuditLogStatus } from "../../types";
 import { useAuditLogColumns } from "./useAuditLogColumns";
 import { AuditLogMobileCard } from "./AuditLogMobileCard";
+import { useI18n } from "@/lib/i18n-context";
+import type { TranslationKey } from "@/lib/dictionary";
 import { TableToolbar } from "../shared/TableToolbar";
 import { GenericDesktopTable } from "../shared/GenericDesktopTable";
 import { GenericMobileCardList } from "../shared/GenericMobileCardList";
 
 type StatusFilter = "all" | AuditLogStatus;
 
-const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "SUCCESS", label: "Berhasil" },
-  { value: "ERROR", label: "Error" },
-  { value: "WARNING", label: "Peringatan" },
-  { value: "INFO", label: "Info" },
+const STATUS_FILTER_OPTIONS: { value: StatusFilter; labelKey: TranslationKey }[] = [
+  { value: "all", labelKey: "common.all" as const },
+  { value: "SUCCESS", labelKey: "audit.filter.success" as const },
+  { value: "ERROR", labelKey: "audit.filter.error" as const },
+  { value: "WARNING", labelKey: "audit.filter.warning" as const },
+  { value: "INFO", labelKey: "audit.status.info" as const },
 ];
 
 export const AuditLogView = () => {
@@ -31,6 +33,7 @@ export const AuditLogView = () => {
   const [sorting, setSorting] = useState<SortingState>([
     { id: "timestamp", desc: true },
   ]);
+  const { t } = useI18n();
   const [globalFilter, setGlobalFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -65,11 +68,11 @@ export const AuditLogView = () => {
     <div className="p-6 flex flex-col h-full overflow-hidden">
       {/* Page Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">
-          Riwayat Aktivitas
+        <h1 className="font-serif text-2xl text-foreground">
+          {t("audit.title")}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Pantau semua aktivitas admin, akses ke endpoint penting, dan error sistem.
+          {t("audit.subtitle")}
         </p>
       </div>
 
@@ -77,7 +80,7 @@ export const AuditLogView = () => {
       <TableToolbar
         globalFilter={globalFilter}
         onGlobalFilterChange={setGlobalFilter}
-        searchPlaceholder="Cari berdasarkan pengguna, endpoint, atau detail..."
+        searchPlaceholder={t("audit.search")}
         filterValue={statusFilter}
         onFilterChange={setStatusFilter}
         filterOptions={STATUS_FILTER_OPTIONS}
@@ -89,11 +92,11 @@ export const AuditLogView = () => {
         isLoading={isLoading}
         isError={isError}
         hasFilter={hasFilter}
-        entityLabel="log"
-        loadingText="Memuat riwayat aktivitas..."
-        errorText="Gagal memuat riwayat aktivitas."
-        emptyText="Belum ada riwayat aktivitas."
-        emptyFilterText="Tidak ada log yang cocok dengan pencarian."
+        entityLabel={t("common.entity.log")}
+        loadingText={t("audit.loading")}
+        errorText={t("audit.loadFailed")}
+        emptyText={t("audit.empty")}
+        emptyFilterText={t("audit.noMatch")}
         EmptyIcon={<Shield size={36} className="text-border-strong" />}
         renderCard={(row) => (
           <AuditLogMobileCard key={row.original.id} row={row} />
@@ -107,11 +110,11 @@ export const AuditLogView = () => {
         isLoading={isLoading}
         isError={isError}
         hasFilter={hasFilter}
-        entityLabel="log"
-        loadingText="Memuat riwayat aktivitas..."
-        errorText="Gagal memuat riwayat aktivitas. Silakan coba lagi."
-        emptyText="Belum ada riwayat aktivitas."
-        emptyFilterText="Tidak ada log yang cocok dengan pencarian."
+        entityLabel={t("common.entity.log")}
+        loadingText={t("audit.loading")}
+        errorText={t("audit.loadFailed")}
+        emptyText={t("audit.empty")}
+        emptyFilterText={t("audit.noMatch")}
         EmptyIcon={<Shield size={36} className="text-border-strong" />}
         colgroup={
           <colgroup>

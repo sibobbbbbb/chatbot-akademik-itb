@@ -8,6 +8,8 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { Users, UserCheck, UserX } from "lucide-react";
+import { useI18n } from "@/lib/i18n-context";
+import type { TranslationKey } from "@/lib/dictionary";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useUsers, useUpdateUserRole } from "../../api/useAdminQueries";
 import { useAuthUser } from "@/features/auth/api/auth";
@@ -19,10 +21,10 @@ import { GenericMobileCardList } from "../shared/GenericMobileCardList";
 
 type AccessFilter = "all" | "admin" | "regular";
 
-const ACCESS_FILTER_OPTIONS: { value: AccessFilter; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "admin", label: "Admin" },
-  { value: "regular", label: "Pengguna Biasa" },
+const ACCESS_FILTER_OPTIONS: { value: AccessFilter; labelKey: TranslationKey }[] = [
+  { value: "all", labelKey: "common.all" as const },
+  { value: "admin", labelKey: "user.filter.admin" as const },
+  { value: "regular", labelKey: "user.filter.regular" as const },
 ];
 
 type ConfirmState = {
@@ -34,6 +36,7 @@ type ConfirmState = {
 export const AdminManagementView = () => {
   "use no memo";
   const [sorting, setSorting] = useState<SortingState>([]);
+  const { t } = useI18n();
   const [globalFilter, setGlobalFilter] = useState("");
   const [accessFilter, setAccessFilter] = useState<AccessFilter>("all");
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -95,7 +98,7 @@ export const AdminManagementView = () => {
       <div className="p-6 flex flex-col h-full overflow-hidden">
         {/* Page Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground">Manajemen Admin</h1>
+          <h1 className="font-serif text-2xl text-foreground">{t("user.title")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Kelola hak akses pengguna. Jadikan pengguna sebagai Admin, atau kembalikan Admin menjadi pengguna biasa.
           </p>
@@ -105,7 +108,7 @@ export const AdminManagementView = () => {
         <TableToolbar
           globalFilter={globalFilter}
           onGlobalFilterChange={setGlobalFilter}
-          searchPlaceholder="Cari berdasarkan nama, NIM, atau email..."
+          searchPlaceholder={t("user.search")}
           filterValue={accessFilter}
           onFilterChange={setAccessFilter}
           filterOptions={ACCESS_FILTER_OPTIONS}
@@ -117,11 +120,11 @@ export const AdminManagementView = () => {
           isLoading={isLoading}
           isError={isError}
           hasFilter={hasFilter}
-          entityLabel="user"
-          loadingText="Memuat data pengguna..."
-          errorText="Gagal memuat data pengguna."
-          emptyText="Belum ada pengguna terdaftar."
-          emptyFilterText="Tidak ada pengguna yang cocok dengan pencarian."
+          entityLabel={t("common.entity.user")}
+          loadingText={t("user.loading")}
+          errorText={t("user.loadFailed")}
+          emptyText={t("user.empty")}
+          emptyFilterText={t("user.noMatch")}
           EmptyIcon={<Users size={36} className="text-border-strong" />}
           renderCard={(row) => (
             <AdminMobileCard
@@ -141,11 +144,11 @@ export const AdminManagementView = () => {
           isLoading={isLoading}
           isError={isError}
           hasFilter={hasFilter}
-          entityLabel="user"
-          loadingText="Memuat data pengguna..."
-          errorText="Gagal memuat data pengguna. Silakan coba lagi."
-          emptyText="Belum ada pengguna terdaftar."
-          emptyFilterText="Tidak ada pengguna yang cocok dengan pencarian."
+          entityLabel={t("common.entity.user")}
+          loadingText={t("user.loading")}
+          errorText={t("user.loadFailed")}
+          emptyText={t("user.empty")}
+          emptyFilterText={t("user.noMatch")}
           EmptyIcon={<Users size={36} className="text-border-strong" />}
           colgroup={
             <colgroup>
@@ -163,15 +166,15 @@ export const AdminManagementView = () => {
         variant={confirmState?.currentIsAdmin ? "danger" : "info"}
         icon={
           confirmState?.currentIsAdmin ? (
-            <UserX size={22} />
+            <UserX size={18} />
           ) : (
-            <UserCheck size={22} />
+            <UserCheck size={18} />
           )
         }
         title={
           confirmState?.currentIsAdmin
-            ? "Cabut Akses Admin"
-            : "Berikan Akses Admin"
+            ? t("user.revoke")
+            : t("user.grant")
         }
         description={
           confirmState?.currentIsAdmin ? (
@@ -193,7 +196,7 @@ export const AdminManagementView = () => {
           )
         }
         confirmLabel={
-          confirmState?.currentIsAdmin ? "Ya, Cabut" : "Ya, Berikan"
+          confirmState?.currentIsAdmin ? t("user.revokeConfirm") : t("user.grantConfirm")
         }
         isPending={roleMutation.isPending}
         onConfirm={handleConfirm}

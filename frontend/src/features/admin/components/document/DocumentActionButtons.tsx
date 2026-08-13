@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n-context";
 import { Loader2, Trash2, Edit } from "lucide-react";
 import type { DocumentData } from "../../types";
 
@@ -16,6 +17,7 @@ export const DocumentActionButtons = ({
   deleteIsPending,
   deleteVariables,
 }: DocumentActionButtonsProps) => {
+  const { t } = useI18n();
   const { status } = doc;
 
   // Block all actions while mid-process transitions are happening.
@@ -32,7 +34,7 @@ export const DocumentActionButtons = ({
       {doc.status === "ACTIVE" && onEdit && (
         <button
           onClick={() => onEdit(doc)}
-          title="Edit metadata dokumen"
+          title={t("doc.editTooltip")}
           className="p-2 text-faint-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-colors"
         >
           <Edit size={16} />
@@ -41,7 +43,7 @@ export const DocumentActionButtons = ({
       <button
         onClick={() => onDelete(doc.id, doc.name)}
         disabled={isDeleting}
-        title="Hapus dokumen"
+        title={t("doc.deleteTooltip")}
         className="p-2 text-faint-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/15 rounded-lg transition-colors disabled:opacity-40"
       >
         {isDeleting ? (

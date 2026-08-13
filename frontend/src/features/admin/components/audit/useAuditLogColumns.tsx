@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n-context";
 import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { AuditLog } from "../../types";
@@ -5,12 +6,14 @@ import { AuditStatusBadge } from "./AuditStatusBadge";
 import { MethodBadge } from "./MethodBadge";
 
 export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
-  useMemo(
+  {
+  const { t } = useI18n();
+  return useMemo(
     () => [
       {
         id: "timestamp",
         accessorFn: (row) => row.timestamp,
-        header: "Waktu (UTC)",
+        header: t("audit.col.time"),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
             {new Date(row.original.timestamp).toLocaleString("id-ID", {
@@ -28,7 +31,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "user",
         accessorFn: (row) => row.user_identity,
-        header: "Pengguna (NIM/Email)",
+        header: t("audit.col.user"),
         cell: ({ row }) => (
           <span className="font-medium text-foreground text-sm">
             {row.original.user_identity}
@@ -39,7 +42,7 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "action",
         accessorFn: (row) => `${row.action} ${row.endpoint}`,
-        header: "Aksi & Endpoint",
+        header: t("audit.col.action"),
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
             <MethodBadge method={row.original.action} />
@@ -58,14 +61,14 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
       {
         id: "status",
         accessorFn: (row) => row.status,
-        header: "Status",
+        header: t("audit.col.status"),
         cell: ({ row }) => <AuditStatusBadge status={row.original.status} />,
         enableSorting: true,
       },
       {
         id: "details",
         accessorFn: (row) => row.details ?? "",
-        header: "Detail",
+        header: t("audit.col.detail"),
         cell: ({ row }) =>
           row.original.details ? (
             <p
@@ -80,5 +83,6 @@ export const useAuditLogColumns = (): ColumnDef<AuditLog>[] =>
         enableSorting: false,
       },
     ],
-    [],
+    [t],
   );
+};

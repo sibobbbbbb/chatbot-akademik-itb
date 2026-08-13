@@ -1,8 +1,10 @@
+import { useI18n } from "@/lib/i18n-context";
+import type { TranslationKey } from "@/lib/dictionary";
 import { Search } from "lucide-react";
 
 interface FilterOption<T extends string = string> {
   value: T;
-  label: string;
+  labelKey: TranslationKey;
 }
 
 interface TableToolbarProps<T extends string = string> {
@@ -17,11 +19,13 @@ interface TableToolbarProps<T extends string = string> {
 export const TableToolbar = <T extends string = string>({
   globalFilter,
   onGlobalFilterChange,
-  searchPlaceholder = "Search...",
+  searchPlaceholder,
   filterValue,
   onFilterChange,
   filterOptions,
-}: TableToolbarProps<T>) => (
+}: TableToolbarProps<T>) => {
+  const { t } = useI18n();
+  return (
   <div className="flex flex-col sm:flex-row gap-3 mb-4">
     {/* Global Search */}
     <div className="relative flex-1">
@@ -31,7 +35,7 @@ export const TableToolbar = <T extends string = string>({
       />
       <input
         type="text"
-        placeholder={searchPlaceholder}
+        placeholder={searchPlaceholder ?? t("common.search")}
         value={globalFilter}
         onChange={(e) => onGlobalFilterChange(e.target.value)}
         className="w-full pl-9 pr-4 py-2 text-sm border border-border rounded-xl bg-subtle text-foreground placeholder:text-faint-foreground outline-none focus:ring-2 focus:ring-black/10 dark:focus:ring-white/10 focus:border-primary transition-all"
@@ -42,7 +46,7 @@ export const TableToolbar = <T extends string = string>({
     {filterOptions && onFilterChange && filterValue !== undefined && (
       <div className="overflow-x-auto shrink-0 mx-0 sm:mx-0">
         <div className="flex items-center gap-1 bg-subtle border border-border p-1 rounded-xl min-w-max sm:min-w-0">
-          {filterOptions.map(({ value, label }) => (
+          {filterOptions.map(({ value, labelKey }) => (
             <button
               key={value}
               onClick={() => onFilterChange(value)}
@@ -52,7 +56,7 @@ export const TableToolbar = <T extends string = string>({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>
@@ -60,3 +64,4 @@ export const TableToolbar = <T extends string = string>({
     )}
   </div>
 );
+};

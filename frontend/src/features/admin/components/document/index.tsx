@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Plus, Trash2, CheckCircle2, X, AlertCircle } from "lucide-react";
+import { useI18n } from "@/lib/i18n-context";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   useDocuments,
@@ -26,15 +27,17 @@ import { GenericDesktopTable } from "../shared/GenericDesktopTable";
 import { GenericMobileCardList } from "../shared/GenericMobileCardList";
 import type { DocumentStatus, DocumentData } from "../../types";
 
+import type { TranslationKey } from "@/lib/dictionary";
+
 type StatusFilter = "all" | DocumentStatus;
 
-const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "ACTIVE", label: "Aktif" },
-  { value: "INDEXING", label: "Diindeks" },
-  { value: "PENDING_SUPERSESSION", label: "Pending Penggantian" },
-  { value: "SUPERSEDED", label: "Digantikan" },
-  { value: "FAILED", label: "Gagal" },
+const STATUS_FILTER_OPTIONS: { value: StatusFilter; labelKey: TranslationKey }[] = [
+  { value: "all", labelKey: "common.all" as const },
+  { value: "ACTIVE", labelKey: "doc.status.active" as const },
+  { value: "INDEXING", labelKey: "doc.status.indexing" as const },
+  { value: "PENDING_SUPERSESSION", labelKey: "doc.status.pendingSupersession" as const },
+  { value: "SUPERSEDED", labelKey: "doc.status.superseded" as const },
+  { value: "FAILED", labelKey: "doc.status.failed" as const },
 ];
 
 const DOCUMENT_COLGROUP = (
@@ -60,6 +63,7 @@ const STATUS_LEFT_BORDER: Record<string, string> = {
 
 export const DocumentManagementView = () => {
   "use no memo";
+  const { t } = useI18n();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -158,19 +162,19 @@ export const DocumentManagementView = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
-              Manajemen Dokumen RAG
+            <h1 className="font-serif text-2xl text-foreground">
+              {t("doc.title")}
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Kelola pengetahuan Bot Chat Akademik ITB.
+              {t("doc.subtitle")}
             </p>
           </div>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-primary-foreground bg-primary hover:bg-primary-hover font-medium hover:shadow-md transition-all active:scale-[0.98] shrink-0"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-itb text-white dark:text-[#10233f] font-medium hover:opacity-90 active:opacity-80 transition-opacity shrink-0"
           >
             <Plus size={17} />
-            Upload Dokumen
+            {t("doc.upload")}
           </button>
         </div>
 
@@ -179,7 +183,7 @@ export const DocumentManagementView = () => {
           <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
             <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
             <p className="text-sm text-emerald-700 dark:text-emerald-400 flex-1">
-              <span className="font-semibold">{successBanner}</span> berhasil diupload dan menunggu untuk diindeks.
+              <span className="font-semibold">{successBanner}</span> {" "}{t("doc.uploadedQueued")}
             </p>
             <button onClick={() => setSuccessBanner(null)} className="text-emerald-500/60 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
               <X size={16} />
@@ -202,7 +206,7 @@ export const DocumentManagementView = () => {
         <TableToolbar
           globalFilter={globalFilter}
           onGlobalFilterChange={setGlobalFilter}
-          searchPlaceholder="Cari berdasarkan nama atau nama file..."
+          searchPlaceholder={t("doc.search")}
           filterValue={statusFilter}
           onFilterChange={setStatusFilter}
           filterOptions={STATUS_FILTER_OPTIONS}
@@ -214,11 +218,11 @@ export const DocumentManagementView = () => {
           isLoading={isLoading}
           isError={isError}
           hasFilter={hasFilter}
-          entityLabel="document"
-          loadingText="Memuat dokumen..."
-          errorText="Gagal memuat data dokumen."
-          emptyText="Belum ada dokumen yang diupload."
-          emptyFilterText="Tidak ada dokumen yang cocok dengan pencarian."
+          entityLabel={t("common.entity.document")}
+          loadingText={t("doc.loading")}
+          errorText={t("doc.loadFailed")}
+          emptyText={t("doc.empty")}
+          emptyFilterText={t("doc.noMatch")}
           EmptyIcon={<FileText size={36} className="text-border-strong" />}
           renderCard={(row) => {
             const doc = row.original;
@@ -279,12 +283,12 @@ export const DocumentManagementView = () => {
           isLoading={isLoading}
           isError={isError}
           hasFilter={hasFilter}
-          entityLabel="document"
-          loadingText="Memuat dokumen..."
-          errorText="Gagal memuat data dokumen. Silakan coba lagi."
-          emptyText="Belum ada dokumen yang diupload."
-          emptyFilterText="Tidak ada dokumen yang cocok dengan pencarian."
-          emptyActionHint='Klik "Upload Dokumen" untuk menambahkan dokumen pertama.'
+          entityLabel={t("common.entity.document")}
+          loadingText={t("doc.loading")}
+          errorText={t("doc.loadFailed")}
+          emptyText={t("doc.empty")}
+          emptyFilterText={t("doc.noMatch")}
+          emptyActionHint={t("doc.emptyHint")}
           EmptyIcon={<FileText size={36} className="text-border-strong" />}
           colgroup={DOCUMENT_COLGROUP}
         />
@@ -301,8 +305,8 @@ export const DocumentManagementView = () => {
         {/* Mobile FAB */}
         <button
           onClick={() => setIsModalOpen(true)}
-          className="fixed bottom-6 right-6 z-30 sm:hidden w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xl hover:bg-primary-hover active:scale-95 transition-all duration-200"
-          aria-label="Upload document"
+          className="fixed bottom-6 right-6 z-30 sm:hidden w-14 h-14 rounded-full bg-itb text-white dark:text-[#10233f] flex items-center justify-center shadow-lg hover:opacity-90 active:opacity-80 transition-opacity"
+          aria-label={t("doc.upload")}
         >
           <Plus size={24} />
         </button>
@@ -311,8 +315,8 @@ export const DocumentManagementView = () => {
       <ConfirmDialog
         open={!!deleteConfirm}
         variant="danger"
-        icon={<Trash2 size={22} />}
-        title="Hapus Dokumen"
+        icon={<Trash2 size={18} />}
+        title={t("doc.deleteTitle")}
         description={
           <>
             Apakah anda yakin ingin menghapus dokumen{" "}
@@ -322,7 +326,7 @@ export const DocumentManagementView = () => {
             ? Dokumen ini akan dihapus dari pengetahuan bot dan tidak dapat dikembalikan.
           </>
         }
-        confirmLabel="Ya, Hapus"
+        confirmLabel={t("doc.deleteConfirm")}
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteConfirm(null)}
