@@ -212,21 +212,34 @@ _DOCUMENT_LIST_PHRASES = [
 ]
 
 
+# Split by language so the reply can come back in the language it was asked in.
 _GREETING_PHRASES = {
-    "halo", "hai", "hay", "hi", "hey", "helo", "hello", "hola",
-    "pagi", "siang", "sore", "malam", "met pagi", "met siang", "met sore",
-    "met malam", "selamat pagi", "selamat siang", "selamat sore",
-    "selamat malam", "selamat datang",
-    "assalamualaikum", "asalamualaikum", "assalamualaikum warahmatullahi",
-    "assalamualaikum warahmatullahi wabarakatuh", "salam", "salam kenal",
-    "permisi", "misi", "punten",
-    "good morning", "good afternoon", "good evening", "greetings",
-    "apa kabar", "gimana kabarnya", "how are you",
+    "id": {
+        "halo", "hai", "hay", "helo", "hola",
+        "pagi", "siang", "sore", "malam", "met pagi", "met siang", "met sore",
+        "met malam", "selamat pagi", "selamat siang", "selamat sore",
+        "selamat malam", "selamat datang",
+        "assalamualaikum", "asalamualaikum", "assalamualaikum warahmatullahi",
+        "assalamualaikum warahmatullahi wabarakatuh", "salam", "salam kenal",
+        "permisi", "misi", "punten",
+        "apa kabar", "gimana kabarnya",
+    },
+    "en": {
+        "hi", "hey", "hello", "greetings",
+        "good morning", "good afternoon", "good evening", "good day",
+        "how are you", "how is it going", "whats up",
+    },
 }
 _THANKS_PHRASES = {
-    "terima kasih", "terimakasih", "makasih", "makasi", "trims", "trimakasih",
-    "thanks", "thank you", "thx", "tq", "nuhun", "matur nuwun", "syukron",
-    "ok terima kasih", "oke makasih", "sip makasih",
+    "id": {
+        "terima kasih", "terimakasih", "makasih", "makasi", "trims",
+        "trimakasih", "nuhun", "matur nuwun", "syukron",
+        "ok terima kasih", "oke makasih", "sip makasih",
+    },
+    "en": {
+        "thanks", "thank you", "thx", "tq", "thanks a lot", "many thanks",
+        "thank you very much", "appreciate it",
+    },
 }
 # Trailing address terms that don't change a greeting's meaning: "halo bot".
 _SMALLTALK_FILLER = {
@@ -256,44 +269,82 @@ def _normalise_smalltalk(text: str) -> list[str]:
     return [w for w in squashed.split() if w]
 
 
-def _match_smalltalk(text: str) -> str | None:
-    """Return 'greeting'/'thanks' when the whole of `text` is a pleasantry."""
+# Function words that rarely cross between the two languages, used to pick a
+# reply language for canned responses that never reach the LLM.
+_EN_MARKERS = {
+    "the", "what", "how", "is", "are", "do", "does", "can", "could", "you",
+    "your", "my", "of", "for", "and", "to", "with", "when", "where", "which",
+    "why", "who", "please", "there", "about", "many", "much", "should", "i",
+}
+_ID_MARKERS = {
+    "apa", "bagaimana", "berapa", "kapan", "siapa", "yang", "dan", "untuk",
+    "dengan", "saya", "kamu", "anda", "itu", "ini", "bisa", "adalah", "di",
+    "ke", "dari", "tidak", "boleh", "harus", "mau", "tolong", "gimana",
+}
+
+
+def _detect_language(text: str) -> str:
+    """Return 'en' or 'id' for a message, defaulting to Indonesian.
+
+    Canned replies (greetings, refusals, the identity blurb) never pass
+    through the LLM, so they cannot inherit its "answer in the same language"
+    instruction — the language has to be chosen here instead.
+    """
+    words = set(_normalise_smalltalk(text))
+    if not words:
+        return "id"
+    english = len(words & _EN_MARKERS)
+    indonesian = len(words & _ID_MARKERS)
+    if english > indonesian:
+        return "en"
+    if indonesian > english:
+        return "id"
+    # No function words either way: fall back to the phrase lists.
+    phrase = " ".join(_normalise_smalltalk(text))
+    if phrase in _GREETING_PHRASES["en"] or phrase in _THANKS_PHRASES["en"]:
+        return "en"
+    return "id"
+
+
+def _match_smalltalk(text: str) -> tuple[str, str] | None:
+    """Return (kind, lang) when the whole of `text` is a pleasantry."""
     words = _normalise_smalltalk(text)
     while words and words[-1] in _SMALLTALK_FILLER:
         words.pop()
     if not words:
         return None
     phrase = " ".join(words)
-    if phrase in _THANKS_PHRASES:
-        return "thanks"
-    if phrase in _GREETING_PHRASES:
-        return "greeting"
+    for lang in ("id", "en"):
+        if phrase in _THANKS_PHRASES[lang]:
+            return "thanks", lang
+        if phrase in _GREETING_PHRASES[lang]:
+            return "greeting", lang
     return None
 
 
-def _split_greeting(query: str) -> tuple[str | None, str]:
+def _split_greeting(query: str) -> tuple[str | None, str, str]:
     """Separate an opening pleasantry from the real question.
 
-    Returns (kind, remainder). An empty remainder means the message was
+    Returns (kind, lang, remainder). An empty remainder means the message was
     nothing but a pleasantry. Otherwise the remainder is the question with the
     greeting removed, so "halo, berapa SKS minimal?" retrieves on "berapa SKS
     minimal?" instead of dragging "halo" into the search.
     """
     text = query.strip()
     if not text:
-        return None, ""
+        return None, "id", ""
 
     # 1. The entire message is a pleasantry.
     whole = _match_smalltalk(text)
     if whole:
-        return whole, ""
+        return whole[0], whole[1], ""
 
     # 2. A leading clause is: "halo, berapa SKS minimal?"
     parts = re.split(r"[,.!?;\n]+", text, maxsplit=1)
     if len(parts) == 2 and parts[1].strip():
         lead = _match_smalltalk(parts[0])
         if lead:
-            return lead, parts[1].strip()
+            return lead[0], lead[1], parts[1].strip()
 
     # 3. A leading greeting with no punctuation: "halo berapa SKS minimal".
     #    Requires something substantial left over, so "halo semua" stays a greeting.
@@ -302,18 +353,32 @@ def _split_greeting(query: str) -> tuple[str | None, str]:
         if len(words) > size + 1:
             head_phrase = " ".join(_normalise_smalltalk(" ".join(words[:size])))
             if head_phrase in _PREFIX_GREETINGS:
-                return "greeting", " ".join(words[size:]).strip()
+                return "greeting", _detect_language(head_phrase), " ".join(words[size:]).strip()
 
-    return None, text
+    return None, _detect_language(text), text
 
 
-def _build_smalltalk_response(kind: str) -> str:
-    if kind == "thanks":
-        return (
+_SMALLTALK_RESPONSES = {
+    "greeting": {
+        "id": "Halo! Ada yang bisa saya bantu seputar akademik ITB?",
+        "en": "Hello! What would you like to know about ITB academic matters?",
+    },
+    "thanks": {
+        "id": (
             "Sama-sama! Kalau ada pertanyaan lain seputar akademik ITB, "
             "silakan tanyakan."
-        )
-    return "Halo! Ada yang bisa saya bantu seputar akademik ITB?"
+        ),
+        "en": (
+            "You're welcome! If you have any other questions about ITB "
+            "academic matters, just ask."
+        ),
+    },
+}
+
+
+def _build_smalltalk_response(kind: str, lang: str = "id") -> str:
+    replies = _SMALLTALK_RESPONSES.get(kind, _SMALLTALK_RESPONSES["greeting"])
+    return replies.get(lang, replies["id"])
 
 
 def _detect_meta_query(query: str) -> str | None:
@@ -371,29 +436,51 @@ def _extract_retrieval_query(query: str) -> str:
     return " ".join(substantive) if substantive else query
 
 
-def _build_meta_response(meta_type: str) -> str:
-    """Return response for meta queries. Document list is always dynamic."""
+def _build_meta_response(meta_type: str, lang: str = "id") -> str:
+    """Return response for meta queries. Document list is always dynamic.
+
+    Document titles stay as they are: they name real records, so translating
+    them would misrepresent what is on file.
+    """
     titles = _get_indexed_doc_titles()
+    numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(titles))
+    en = lang == "en"
 
     if meta_type == "doclist":
         if titles:
-            numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(titles))
-            return f"Dokumen resmi yang tersedia di sistem ini:\n\n{numbered}"
-        return "Belum ada dokumen yang ter-index. Silakan hubungi admin untuk mengunggah dokumen."
+            header = (
+                "These are the official documents available in this system:"
+                if en else
+                "Dokumen resmi yang tersedia di sistem ini:"
+            )
+            return f"{header}\n\n{numbered}"
+        return (
+            "No documents have been indexed yet. Please contact an admin to upload them."
+            if en else
+            "Belum ada dokumen yang ter-index. Silakan hubungi admin untuk mengunggah dokumen."
+        )
 
-    # Identity response — topic list dibuat dinamis dari dokumen yang ter-index
     intro = (
+        "I am the ITB Academic Assistant — an AI chatbot that answers questions "
+        "about Institut Teknologi Bandung's academic regulations and information, "
+        "based on official documents.\n\n"
+        if en else
         "Saya adalah Asisten Akademik ITB — chatbot berbasis AI yang menjawab "
         "pertanyaan seputar peraturan dan informasi akademik Institut Teknologi Bandung "
         "berdasarkan dokumen resmi.\n\n"
     )
     if titles:
-        numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(titles))
-        doc_section = f"Dokumen yang dapat saya jadikan referensi:\n{numbered}"
+        label = "Documents I can cite:" if en else "Dokumen yang dapat saya jadikan referensi:"
+        doc_section = f"{label}\n{numbered}"
     else:
-        doc_section = "Belum ada dokumen yang ter-index di sistem ini."
+        doc_section = (
+            "No documents have been indexed in this system yet."
+            if en else
+            "Belum ada dokumen yang ter-index di sistem ini."
+        )
 
-    return intro + doc_section + "\n\nSilakan ajukan pertanyaan Anda!"
+    closing = "\n\nGo ahead and ask your question!" if en else "\n\nSilakan ajukan pertanyaan Anda!"
+    return intro + doc_section + closing
 
 
 # Keywords that strongly indicate an academic (non-meta) query.
@@ -1087,16 +1174,32 @@ def _rewrite_query(query: str, engine) -> str:
 
 # ── Domain Classifier ────────────────────────────────────────────────────────
 
-_OUT_OF_SCOPE_RESPONSE = (
-    "Maaf, saya hanya dapat menjawab pertanyaan seputar akademik "
-    "Institut Teknologi Bandung (ITB), seperti:\n"
-    "- Peraturan akademik (SKS, IPK, evaluasi studi, cuti)\n"
-    "- Biaya pendidikan (UKT/IPI)\n"
-    "- Jadwal dan kalender akademik\n"
-    "- Panduan Program Sarjana, Magister (S2), dan Doktor (S3)\n"
-    "- Peraturan kemahasiswaan\n\n"
-    "Silakan ajukan pertanyaan yang berkaitan dengan akademik ITB."
-)
+_OUT_OF_SCOPE_RESPONSES = {
+    "id": (
+        "Maaf, saya hanya dapat menjawab pertanyaan seputar akademik "
+        "Institut Teknologi Bandung (ITB), seperti:\n"
+        "- Peraturan akademik (SKS, IPK, evaluasi studi, cuti)\n"
+        "- Biaya pendidikan (UKT/IPI)\n"
+        "- Jadwal dan kalender akademik\n"
+        "- Panduan Program Sarjana, Magister (S2), dan Doktor (S3)\n"
+        "- Peraturan kemahasiswaan\n\n"
+        "Silakan ajukan pertanyaan yang berkaitan dengan akademik ITB."
+    ),
+    "en": (
+        "Sorry, I can only answer questions about academic matters at "
+        "Institut Teknologi Bandung (ITB), such as:\n"
+        "- Academic regulations (credits/SKS, GPA, study evaluation, leave)\n"
+        "- Tuition fees (UKT/IPI)\n"
+        "- Academic schedules and calendars\n"
+        "- Undergraduate, Master's (S2), and Doctoral (S3) programme guides\n"
+        "- Student regulations\n\n"
+        "Please ask something related to ITB academic matters."
+    ),
+}
+
+
+def _build_out_of_scope_response(lang: str = "id") -> str:
+    return _OUT_OF_SCOPE_RESPONSES.get(lang, _OUT_OF_SCOPE_RESPONSES["id"])
 
 _DOMAIN_CLASSIFIER_PROMPT = (
     "Kamu adalah classifier untuk chatbot akademik ITB. "
@@ -1585,8 +1688,8 @@ async def chat_stream(request: ChatRequest):
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         )
     
-    def smalltalk_response(kind: str) -> StreamingResponse:
-        text = _build_smalltalk_response(kind)
+    def smalltalk_response(kind: str, lang: str) -> StreamingResponse:
+        text = _build_smalltalk_response(kind, lang)
         async def stream():
             yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
             yield "data: " + json.dumps({"type": "token", "content": text}, ensure_ascii=False) + "\n\n"
@@ -1600,17 +1703,19 @@ async def chat_stream(request: ChatRequest):
     # Peel any opening pleasantry off the message. A bare greeting is answered
     # here; a greeting in front of a real question is dropped so it never
     # reaches retrieval as search terms.
-    greeting_kind, query = _split_greeting(request.query)
+    greeting_kind, lang, query = _split_greeting(request.query)
     if greeting_kind and not query:
-        return smalltalk_response(greeting_kind)
+        return smalltalk_response(greeting_kind, lang)
     if greeting_kind:
         logger.info(f"Greeting stripped: '{request.query}' → '{query}'")
+    # The remaining question decides the language for any canned reply below.
+    lang = _detect_language(query)
 
     meta_type = _detect_meta_query(query)
     if not meta_type and _should_run_meta_classifier(query):
         meta_type = await asyncio.to_thread(_llm_classify_meta, query, llm_engine)
     if meta_type:
-        meta_text = _build_meta_response(meta_type)
+        meta_text = _build_meta_response(meta_type, lang)
         async def meta_stream():
             yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
             yield "data: " + json.dumps({"type": "token", "content": meta_text}, ensure_ascii=False) + "\n\n"
@@ -1626,12 +1731,12 @@ async def chat_stream(request: ChatRequest):
     if llm_engine:
         kind = await asyncio.to_thread(_classify_query, query, llm_engine)
         if kind == "greeting":
-            return smalltalk_response("greeting")
+            return smalltalk_response("greeting", lang)
         if kind == "out_of_scope":
             logger.info(f"Query rejected by domain classifier: '{query}'")
             async def out_of_scope_stream():
                 yield "data: " + json.dumps({"type": "sources", "content": []}, ensure_ascii=False) + "\n\n"
-                yield "data: " + json.dumps({"type": "token", "content": _OUT_OF_SCOPE_RESPONSE}, ensure_ascii=False) + "\n\n"
+                yield "data: " + json.dumps({"type": "token", "content": _build_out_of_scope_response(lang)}, ensure_ascii=False) + "\n\n"
                 yield "data: " + json.dumps({"type": "done"}) + "\n\n"
             return StreamingResponse(
                 out_of_scope_stream(),
@@ -1790,11 +1895,11 @@ This test server is ready for frontend integration testing!
             contexts=[]
         )
     
-    greeting_kind, query = _split_greeting(request.query)
+    greeting_kind, lang, query = _split_greeting(request.query)
     if greeting_kind and not query:
         return ChatResponse(
             query=request.query,
-            response=_build_smalltalk_response(greeting_kind),
+            response=_build_smalltalk_response(greeting_kind, lang),
             sources=[],
             contexts=[],
         )
@@ -1806,7 +1911,7 @@ This test server is ready for frontend integration testing!
     if meta_type:
         return ChatResponse(
             query=request.query,
-            response=_build_meta_response(meta_type),
+            response=_build_meta_response(meta_type, lang),
             sources=[],
             contexts=[],
         )
@@ -1817,7 +1922,7 @@ This test server is ready for frontend integration testing!
         if kind == "greeting":
             return ChatResponse(
                 query=request.query,
-                response=_build_smalltalk_response("greeting"),
+                response=_build_smalltalk_response("greeting", lang),
                 sources=[],
                 contexts=[],
             )
@@ -1825,7 +1930,7 @@ This test server is ready for frontend integration testing!
             logger.info(f"Query rejected by domain classifier: '{query}'")
             return ChatResponse(
                 query=request.query,
-                response=_OUT_OF_SCOPE_RESPONSE,
+                response=_build_out_of_scope_response(lang),
                 sources=[],
                 contexts=[],
             )

@@ -279,6 +279,15 @@ class DocumentParser:
             raise
 
 
+_ENGLISH_STRUCTURE_WORDS = ("chapter", "article", "section", "part", "appendix",
+                            "annex", "schedule", "paragraph", "clause")
+
+
+def _looks_english(header: str | None) -> bool:
+    """True when the nearest structural header is an English one."""
+    return bool(header) and header.strip().lower().startswith(_ENGLISH_STRUCTURE_WORDS)
+
+
 class StructureAwareChunker:
     """
     Structure-aware token-based chunking.
@@ -294,7 +303,11 @@ class StructureAwareChunker:
         # like "D.", "C.", "L." that appear in bullet lists.
         self.bab_pattern = re.compile(
             r"^(?i:Bab\s*[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Lampiran\s+[IVXLCDM\d]+"
-            r"|Ringkasan\s+.*|Prakata)"
+            r"|Ringkasan\s+.*|Prakata"
+            # English equivalents, so English-language regulations get the same
+            # structural context injected as the Indonesian ones.
+            r"|Chapter\s+[IVXLCDM\d]+|Part\s+[IVXLCDM\d]+|Appendix\s+[IVXLCDM\d]+"
+            r"|Annex\s+[IVXLCDM\d]+|Schedule\s+[IVXLCDM\d]+|Preface|Summary\s+.*)"
             r"|^[IVXLCDM]{2,}\.\s+[A-Z].*"
             r"|^[IVXLCDM]+\.\d+\s+[A-Z].*"
             r"|^\d+\.\d+\s+[A-Z].*"   # "2.2 Perencanaan..." (numbered subsections)
@@ -307,13 +320,19 @@ class StructureAwareChunker:
         # and explicit Bab/Bagian/Lampiran keywords are strong enough to force a split.
         self.force_bab_pattern = re.compile(
             r"^(?i:Bab\s*[IVXLCDM]+|Bagian\s+[IVXLCDM\d\.]+|Lampiran\s+[IVXLCDM\d]+"
-            r"|Ringkasan\s+.*|Prakata)"
+            r"|Ringkasan\s+.*|Prakata"
+            r"|Chapter\s+[IVXLCDM\d]+|Part\s+[IVXLCDM\d]+|Appendix\s+[IVXLCDM\d]+"
+            r"|Annex\s+[IVXLCDM\d]+|Schedule\s+[IVXLCDM\d]+)"
             r"|^[IVXLCDM]{2,}\.\s+[A-Z].*"
             r"|^[IVXLCDM]+\.\d+\s+[A-Z].*"
             r"|^\d+\.\d+\s+[A-Z].*"
         )
-        self.pasal_pattern = re.compile(r"(?i)^(Pasal\s+\d+)")
-        self.ayat_pattern = re.compile(r"(?i)^(Ayat\s+\d+|\(\d+\))")
+        # "Section" sits at the Pasal level: in English regulations an Article
+        # or Section is the unit a citation points at, the way Pasal is here.
+        self.pasal_pattern = re.compile(r"(?i)^(Pasal\s+\d+|Article\s+\d+|Section\s+\d+)")
+        self.ayat_pattern = re.compile(
+            r"(?i)^(Ayat\s+\d+|Paragraph\s+\d+|Clause\s+\d+|\(\d+\))"
+        )
         self.page_pattern = re.compile(r"(?i)^---\s*Page\s+(\d+)\s*---")
         self.toc_pattern = re.compile(r"\.{3,}\s*\d+$")
 
@@ -384,8 +403,12 @@ class StructureAwareChunker:
                 elif self.ayat_pattern.match(line):
                     m = re.match(r'^(\(\d+\))', line)
                     if m:
-                        new_ayat = f"Ayat {m.group(1)}"
-                    elif re.match(r'^Ayat\s+\d+', line, re.IGNORECASE):
+                        # A bare "(1)" carries no language of its own. Label it to
+                        # match the surrounding document so an English regulation
+                        # doesn't end up citing "Article 5 > Ayat (1)".
+                        unit = "Paragraph" if _looks_english(current_pasal or current_bab) else "Ayat"
+                        new_ayat = f"{unit} {m.group(1)}"
+                    elif re.match(r'^(Ayat|Paragraph|Clause)\s+\d+', line, re.IGNORECASE):
                         new_ayat = " ".join(line.split()[:2])
                     else:
                         new_ayat = line
