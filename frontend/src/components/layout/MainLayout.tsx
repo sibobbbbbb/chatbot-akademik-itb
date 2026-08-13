@@ -4,6 +4,7 @@ import { Menu } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Sidebar } from './Sidebar';
 import { useChatSessions } from '@/features/chat/api/sessions';
+import { ChatStreamProvider } from '@/features/chat/api/ChatStreamProvider';
 
 /**
  * Main layout component
@@ -45,6 +46,7 @@ export const MainLayout = () => {
   }, []);
 
   return (
+    <ChatStreamProvider currentSessionId={currentSessionId}>
     <div className="flex h-screen bg-background overflow-hidden">
       {/* Sidebar */}
       <Sidebar
@@ -78,5 +80,6 @@ export const MainLayout = () => {
         <Outlet context={{ openSidebar: () => setSidebarOpen(true) }} />
       </main>
     </div>
+    </ChatStreamProvider>
   );
 };

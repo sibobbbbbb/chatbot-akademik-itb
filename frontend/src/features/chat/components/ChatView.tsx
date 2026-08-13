@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useMemo } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
 import { Loader2, Menu } from "lucide-react";
 import { useAuthUser } from "@/features/auth/api/auth";
@@ -22,7 +22,7 @@ const getGreetingKey = (): TranslationKey => {
 
 import { MessageBubble } from "./MessageBubble";
 import { ChatInput } from "./ChatInput";
-import { useChatStream } from "../api/useChatStream";
+import { useChatStream } from "../api/chat-stream-context";
 import { useChatMessages } from "../api/messages";
 import { useCreateSession } from "../api/sessions";
 
@@ -34,7 +34,13 @@ export const ChatView = () => {
   const navigate = useNavigate();
   const { sessionId } = useParams();
   const { openSidebar } = useOutletContext<{ openSidebar: () => void }>();
-  const { messages, setMessages, isTyping, sendMessage } = useChatStream();
+  const {
+    messagesBySession,
+    setSessionMessages,
+    isStreaming,
+    acknowledgeFinished,
+    sendMessage,
+  } = useChatStream();
   const { mutateAsync: createSession } = useCreateSession();
   const { data: user } = useAuthUser();
   const { t } = useI18n();
@@ -48,43 +54,28 @@ export const ChatView = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const previousSessionIdRef = useRef<string | undefined>(undefined);
+  const messages = useMemo(
+    () => (sessionId ? (messagesBySession[sessionId] ?? []) : []),
+    [sessionId, messagesBySession],
+  );
+  const isTyping = isStreaming(sessionId);
 
-  // Sync chat history when sessionId changes
+  // Opening the conversation is the acknowledgement, so drop its sidebar marker.
   useEffect(() => {
-    // New Chat Session
-    if (!sessionId) {
-      setMessages([]);
-      previousSessionIdRef.current = undefined;
-      return;
+    if (sessionId) acknowledgeFinished(sessionId);
+  }, [sessionId, acknowledgeFinished]);
+
+  // Seed a conversation from the server only the first time it is opened.
+  // A local copy always wins afterwards: it may hold a stream still in flight,
+  // and it carries the citations, which the backend does not persist.
+  useEffect(() => {
+    if (!sessionId) return;
+    if (isStreaming(sessionId)) return;
+    if (messagesBySession[sessionId]) return;
+    if (historyData?.messages?.length) {
+      setSessionMessages(sessionId, historyData.messages);
     }
-
-    // Already synced this session locally — a background refetch (e.g. the
-    // invalidateQueries call that fires right after a stream finishes) must
-    // never clobber messages we already streamed/loaded for it.
-    if (previousSessionIdRef.current === sessionId) {
-      return;
-    }
-
-    // Existing Session
-    if (historyData) {
-      const isJustCreatedFromNewChat =
-        previousSessionIdRef.current === undefined;
-
-      // if from new chat and still streaming, don't overwrite
-      if (isJustCreatedFromNewChat && isTyping) {
-        previousSessionIdRef.current = sessionId;
-        return;
-      }
-
-      // only replace messages when history has content (DB save may not be done yet)
-      if (historyData.messages.length > 0) {
-        setMessages(historyData.messages);
-      }
-      previousSessionIdRef.current = sessionId;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, historyData, setMessages]);
+  }, [sessionId, historyData, isStreaming, messagesBySession, setSessionMessages]);
 
   // Auto-scroll to bottom
   const scrollToBottom = useCallback(() => {

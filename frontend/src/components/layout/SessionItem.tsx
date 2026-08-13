@@ -5,6 +5,7 @@ import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import type { ChatSession } from '@/features/chat/types';
 import { useI18n } from '@/lib/i18n-context';
 import { useDeleteSession, useRenameSession } from '@/features/chat/api/sessions';
+import { useChatStream } from '@/features/chat/api/chat-stream-context';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 const MENU_WIDTH = 176;
@@ -20,6 +21,7 @@ export const SessionItem = ({
 }) => {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const { isStreaming, finishedElsewhere } = useChatStream();
   const rename = useRenameSession();
   const remove = useDeleteSession();
 
@@ -28,6 +30,9 @@ export const SessionItem = ({
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(session.title);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const streaming = isStreaming(session.id);
+  const justFinished = finishedElsewhere.includes(session.id);
 
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -136,6 +141,25 @@ export const SessionItem = ({
             {session.title}
           </p>
         </button>
+
+        {streaming && (
+          <span
+            title={t('chat.preparing')}
+            aria-label={t('chat.preparing')}
+            className="shrink-0 mr-1.5 inline-flex gap-0.5"
+          >
+            <span className="typing-dot w-1 h-1 rounded-full bg-faint-foreground" />
+            <span className="typing-dot w-1 h-1 rounded-full bg-faint-foreground" />
+            <span className="typing-dot w-1 h-1 rounded-full bg-faint-foreground" />
+          </span>
+        )}
+        {justFinished && (
+          <span
+            title={t('chat.answerReady')}
+            aria-label={t('chat.answerReady')}
+            className="shrink-0 mr-1.5 w-1.5 h-1.5 rounded-full bg-itb"
+          />
+        )}
 
         <button
           ref={menuButtonRef}

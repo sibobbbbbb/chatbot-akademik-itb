@@ -76,6 +76,7 @@ const id = {
     "{name} akan dihapus permanen beserta seluruh pesannya. Tindakan ini tidak dapat dibatalkan.",
   "chat.deleteFailed": "Gagal menghapus percakapan.",
   "chat.renameFailed": "Gagal mengganti nama percakapan.",
+  "chat.answerReady": "Jawaban sudah selesai",
 
   // ── Sidebar ──────────────────────────────────────────────────────────────
   "nav.newChat": "Chat Baru",
@@ -337,6 +338,7 @@ const en: Record<TranslationKey, string> = {
     "{name} and all of its messages will be permanently deleted. This cannot be undone.",
   "chat.deleteFailed": "Couldn't delete the conversation.",
   "chat.renameFailed": "Couldn't rename the conversation.",
+  "chat.answerReady": "Answer ready",
 
   // ── Sidebar ──────────────────────────────────────────────────────────────
   "nav.newChat": "New chat",
