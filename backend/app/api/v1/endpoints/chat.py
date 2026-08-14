@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os as _os
@@ -9,10 +10,12 @@ from typing import AsyncGenerator
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api import deps
 from app.core.config import settings
+from app.core.db import engine
 from app.models.user import User
 from app.schemas.chat import (
     ChatRequest,
@@ -23,6 +26,16 @@ from app import crud
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# Producer tasks outlive their request on purpose (see chat_stream), so a
+# reference is held here — a task with no strong reference can be collected
+# mid-flight and the answer lost, which is the very thing they exist to stop.
+_pending_saves: set = set()
+
+
+def _track(task: asyncio.Task) -> None:
+    _pending_saves.add(task)
+    task.add_done_callback(_pending_saves.discard)
 
 # Latency instrumentation — aktif hanya jika LATENCY_LOG=1 (default mati di prod)
 _LATENCY_LOG_ENABLED = _os.getenv("LATENCY_LOG", "0") == "1"
@@ -189,51 +202,89 @@ async def chat_stream(
         "_t_done": None,
     }
 
-    async def _save_bot_msg() -> None:
-        """Persist bot message + source snapshots atomically (one transaction).
+    async def _write_snapshot(session: AsyncSession) -> bool:
+        """Persist the bot message, then attach its sources.
 
-        Runs inline in the request flow (on the request's own ``db`` session)
-        before the final ``done`` event is sent — guaranteeing the answer is
-        durably recorded server-side before the user is told the stream is
-        complete. Message and sources commit together: either both rows land
-        or neither does (no half-saved "message without sources" state).
+        The two used to commit together so no message could land without its
+        citations. That ordering had it backwards: an empty document_id made
+        every source insert fail, and because the message shared the
+        transaction, every answer in the product was rolled back with it. The
+        chat showed questions and no replies. An answer without citations is
+        worth far more than no answer, so the message is committed first and
+        the sources attached after; if the sources fail now, the failure is
+        logged and the answer stays.
 
         The fallback "not found" answer legitimately has no sources; that path
-        commits the bot message with zero source rows and is NOT a failure.
+        writes the bot message with zero source rows and is NOT a failure.
         """
         answer = "".join(state["answer_parts"])
         if not (request.session_id and answer):
-            return
-        t_snap_start = _time.perf_counter() if _LATENCY_LOG_ENABLED else 0.0
-        save_ok = False
+            return False
+
         try:
             bot_msg = await crud.chat.create_message(
-                session=db,
+                session=session,
                 session_id=request.session_id,
                 sender="bot",
                 content=answer,
                 commit=False,
             )
-            raw_sources = state["raw_sources"]
-            if bot_msg and raw_sources and not _is_not_found_answer(answer):
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            # Explicit, greppable sentinel — failure must never be silent.
+            logger.exception(
+                "SNAPSHOT_PERSIST_FAILURE: failed to save bot message session=%s",
+                request.session_id,
+            )
+            return False
+
+        raw_sources = state["raw_sources"]
+        saved_sources = 0
+        if bot_msg and raw_sources and not _is_not_found_answer(answer):
+            try:
                 await crud.chat.create_message_sources(
-                    session=db,
+                    session=session,
                     message_id=bot_msg.id,
                     sources=raw_sources,
                     retrieved_at=state["retrieved_at"],
                     commit=False,
                 )
-            # Single atomic commit for message + sources.
-            await db.commit()
-            save_ok = True
-            logger.info("saved bot msg session=%s sources=%d", request.session_id, len(raw_sources) if raw_sources else 0)
+                await session.commit()
+                saved_sources = len(raw_sources)
+            except Exception:
+                await session.rollback()
+                logger.exception(
+                    "SNAPSHOT_PERSIST_FAILURE: failed to save sources session=%s "
+                    "(answer kept)",
+                    request.session_id,
+                )
+        logger.info(
+            "saved bot msg session=%s sources=%d", request.session_id, saved_sources
+        )
+        return True
+
+    async def _save_bot_msg() -> None:
+        """Persist the answer on a session of this task's own.
+
+        Not the request's session: the producer this runs inside deliberately
+        outlives the request, and the request's session is closed with it.
+        """
+        answer = "".join(state["answer_parts"])
+        if not (request.session_id and answer):
+            return
+        t_snap_start = _time.perf_counter() if _LATENCY_LOG_ENABLED else 0.0
+        async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        try:
+            async with async_session() as session:
+                save_ok = await _write_snapshot(session)
         except Exception:
-            await db.rollback()
-            # Explicit, greppable sentinel — failure must never be silent.
+            save_ok = False
             logger.exception(
-                "SNAPSHOT_PERSIST_FAILURE: failed to atomically save bot message+sources session=%s",
+                "SNAPSHOT_PERSIST_FAILURE: could not open a session session=%s",
                 request.session_id,
             )
+        raw_sources = state["raw_sources"]
         if _LATENCY_LOG_ENABLED:
             t0 = state["_t_start"]
             _lat_logger.info(json.dumps({
@@ -250,20 +301,51 @@ async def chat_stream(
             }))
 
     async def _stream_and_persist() -> AsyncGenerator[str, None]:
-        """Forward proxy events, persisting the snapshot just before `done`.
+        """Relay the engine's events, and finish the answer even if nobody reads.
 
-        Both the real proxy and the test stub emit the `done` event
-        themselves, so we intercept it: persist first, then forward `done`.
+        The engine is driven by a task of its own rather than by whoever is
+        reading this generator. Closing the tab used to cancel the generator
+        mid-answer, which tore down the engine call and skipped persistence
+        entirely: the reply was gone, though the engine had already produced
+        most of it. Now the reader going away only ends the relay — the
+        producer runs on, finishes the answer, and stores it.
+
+        Persistence still happens before `done` reaches the client, so `done`
+        continues to mean the answer is durably recorded.
+
+        Both the real proxy and the test stub emit `done` themselves, so it is
+        intercepted: persist first, then forward.
         """
-        persisted = False
-        async for chunk in _proxy_ai_stream(request.message, state):
-            if not persisted and chunk.startswith("event: done"):
-                await _save_bot_msg()
-                persisted = True
+        queue: asyncio.Queue = asyncio.Queue()
+        finished = object()
+
+        async def _produce() -> None:
+            persisted = False
+            try:
+                async for chunk in _proxy_ai_stream(request.message, state):
+                    if not persisted and chunk.startswith("event: done"):
+                        await _save_bot_msg()
+                        persisted = True
+                    await queue.put(chunk)
+            except Exception:
+                logger.exception(
+                    "stream producer failed session=%s", request.session_id
+                )
+            finally:
+                # Safety net: the stream may have ended without a `done` event,
+                # or failed part way with an answer worth keeping.
+                if not persisted:
+                    await _save_bot_msg()
+                await queue.put(finished)
+
+        producer = asyncio.create_task(_produce())
+        _track(producer)
+
+        while True:
+            chunk = await queue.get()
+            if chunk is finished:
+                break
             yield chunk
-        # Safety net: if the stream ended without a `done` event, still persist.
-        if not persisted:
-            await _save_bot_msg()
 
     return StreamingResponse(
         _stream_and_persist(),
