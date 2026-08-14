@@ -116,9 +116,17 @@ class CRUDChat:
         one transaction.
         """
         for source in sources:
+            # The column is nullable and carries a foreign key into documents.
+            # The engine sends "" for a chunk indexed outside the upload flow —
+            # every chunk in the current corpus, which was built by
+            # ingest_local.py — and "" is not NULL, so Postgres checked the key,
+            # found no such document, and failed the insert. Because message and
+            # sources commit together, that took the answer down with it: every
+            # reply vanished on reload and only the question came back.
+            document_id = (source.get("document_id") or "").strip() or None
             record = ChatMessageSource(
                 message_id=message_id,
-                document_id=source.get("document_id"),
+                document_id=document_id,
                 document_name=source.get("document_name", ""),
                 document_version=source.get("document_version"),
                 chunk_index=source.get("chunk_index"),
