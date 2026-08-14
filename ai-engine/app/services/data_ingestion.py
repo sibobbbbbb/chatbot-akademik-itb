@@ -207,9 +207,48 @@ class DocumentParser:
                 return m.group(0)
         return re.sub(r'\(([lI\d][lIO\d]+)\)', fix_num, text)
 
+    @staticmethod
+    def _ocr_page(file_path: str, page_index: int) -> str:
+        """Read one page as an image. Empty string if OCR is unavailable.
+
+        Only called for pages pdfplumber found no text on. Rendering and
+        recognising a page costs a second or two, so a document with a text
+        layer never pays for this.
+        """
+        try:
+            try:
+                import pymupdf
+            except ImportError:  # older releases only ship the fitz name
+                import fitz as pymupdf
+            import pytesseract
+            from PIL import Image
+        except ImportError:
+            logger.warning("OCR requested but pymupdf/pytesseract are not installed")
+            return ""
+
+        try:
+            with pymupdf.open(file_path) as document:
+                page = document[page_index]
+                # 300 dpi: below this tesseract starts losing the digits in
+                # article numbers, which is exactly what the chunker reads.
+                pixmap = page.get_pixmap(dpi=300)
+                image = Image.frombytes(
+                    "RGB", (pixmap.width, pixmap.height), pixmap.samples
+                )
+            return pytesseract.image_to_string(image, lang="ind+eng")
+        except Exception as e:
+            logger.warning(f"OCR failed on page {page_index + 1} of {file_path}: {e}")
+            return ""
+
     def parse_pdf(file_path: str) -> str:
         """
         Extract text from PDF files using pdfplumber (preserves table structure).
+
+        Pages with no text layer are read by OCR instead. Signed copies of the
+        ITB regulations are scans — PER 20B and PER 20E carry no extractable
+        text at all, and without this they index as one chunk holding nothing
+        but page markers, so every question they cover is answered "tidak
+        tersedia" while the file sits in the corpus looking loaded.
 
         Args:
             file_path: Path to PDF file
@@ -219,14 +258,21 @@ class DocumentParser:
         """
         try:
             text = ""
+            ocr_pages = 0
             with pdfplumber.open(file_path) as pdf:
                 for page_num, page in enumerate(pdf.pages):
                     logical_page = DocumentParser._get_logical_page_number(page, page_num + 1)
                     text += f"\n--- Page {logical_page} ---\n"
                     page_text = page.extract_text()
+                    if not (page_text or "").strip():
+                        page_text = DocumentParser._ocr_page(file_path, page_num)
+                        if page_text.strip():
+                            ocr_pages += 1
                     if page_text:
                         page_text = DocumentParser._normalize_ocr_numbers(page_text)
                         text += _normalize_ocr_words(page_text) + "\n"
+            if ocr_pages:
+                logger.info(f"OCR recovered {ocr_pages} page(s) of {file_path}")
             logger.info(f"Successfully parsed PDF: {file_path}")
             return text
         except Exception as e:

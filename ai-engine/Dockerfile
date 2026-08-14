@@ -22,9 +22,14 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # ── Stage 2: Runtime ─────────────────────────────────────────
 FROM python:3.11-slim AS runtime
 
-# Only runtime system libraries (no build tools)
+# Only runtime system libraries (no build tools).
+# tesseract with Indonesian training data: two of the ITB regulations are
+# scanned signed copies with no text layer at all, and pdfplumber returns
+# nothing for them. Without OCR they index as a single chunk of page markers
+# and the assistant cannot answer anything they cover.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 libgomp1 curl \
+    tesseract-ocr tesseract-ocr-ind tesseract-ocr-eng \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Suppress AI library noise

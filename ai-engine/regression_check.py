@@ -75,6 +75,15 @@ CASES = [
     ("single_source", "apa saja tahapan program doktor?",
      [], CAPABILITY_BLURB),
 
+    # Recovered by OCR. Both regulations are scanned signed copies that
+    # indexed as a single chunk of page markers until the parser learned to
+    # read pages with no text layer, so anything they cover was answered
+    # "tidak tersedia" while the file sat in the corpus looking loaded.
+    ("scanned", "apa itu Program Sarjana Internasional?",
+     ["Internasional"], CAPABILITY_BLURB),
+    ("scanned", "apa itu Kelas Internasional di ITB?",
+     ["Inggris"], CAPABILITY_BLURB),
+
     ("prose", "bagaimana prosedur cuti akademik?", [], CAPABILITY_BLURB),
     ("prose", "bagaimana prosedur pengunduran diri mahasiswa?", [], CAPABILITY_BLURB),
     ("prose", "how do I apply for academic leave?", [], CAPABILITY_BLURB),
