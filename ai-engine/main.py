@@ -1012,6 +1012,26 @@ _TOPIC_SYNONYMS = {
             re.I,
         ),
     ),
+    # How many credits it takes to graduate is set by the curriculum article
+    # (PER 30/2026 Pasal 2), which lives in a chapter no ranking reaches from
+    # the words students use. Naming the level pulls it in — "berapa SKS
+    # minimal untuk lulus program magister?" answers 42–48 — but the same
+    # question without a level surfaces the evaluation and graduation
+    # chapters instead, leaving the model to report a gap. The chapter title
+    # doubles as the keyword, since the boost matches against bab metadata.
+    "program pendidikan akademik": (
+        re.compile(
+            r"\b(sks|kredit|credits?)\b[^?.]{0,40}\b(lulus|kelulusan|"
+            r"graduate|graduation)\b",
+            re.I,
+        ),
+        re.compile(
+            r"\b(lulus|kelulusan|graduate|graduation)\b[^?.]{0,40}\b"
+            r"(sks|kredit|credits?)\b",
+            re.I,
+        ),
+        re.compile(r"\bbeban\s+(sks|belajar|studi)\b", re.I),
+    ),
 }
 
 
@@ -1065,13 +1085,27 @@ def _apply_topic_boost(docs: list, query: str, all_docs: list, retriever=None) -
         if len(in_bab) >= 2:
             continue  # already well-represented
 
-        # Find top-2 candidates from all_docs where keyword is in bab
-        candidates = sorted(
+        # Best candidate from each of the top two documents. The same chapter
+        # usually exists in both the current regulation and the handbook it
+        # replaced, and taking the top two overall can land both on the older
+        # one: "berapa SKS minimal untuk lulus?" pulled BAB II twice from the
+        # 2024 handbook and answered 54 SKS for Magister, leaving instruction
+        # 9 no newer text to prefer over it — PER 30/2026 Pasal 2 says 42–48.
+        ranked = sorted(
             [d for d in all_docs
              if kw in d.get("metadata", {}).get("bab", "").lower()
              and d not in docs],
             key=_score, reverse=True
-        )[:2]
+        )
+        candidates, seen_sources = [], set()
+        for doc in ranked:
+            source = doc.get("metadata", {}).get("source") or doc.get("document_name")
+            if source in seen_sources:
+                continue
+            seen_sources.add(source)
+            candidates.append(doc)
+            if len(candidates) >= 2:
+                break
 
         if not candidates:
             continue
