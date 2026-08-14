@@ -27,12 +27,14 @@ const AnswerSpecimen = () => {
       {t("auth.specimenLabel")}
     </figcaption>
 
-    <blockquote className="hanging-quote mt-4 font-serif text-xl sm:text-2xl leading-snug text-foreground">
+    {/* Smaller on a phone: the quote is proof, not the headline, and at the
+        desktop size it out-shouts the sign-in button it sits under. */}
+    <blockquote className="hanging-quote mt-3 sm:mt-4 font-serif text-lg sm:text-2xl leading-snug text-foreground">
       &ldquo;Beban belajar minimal Program Sarjana adalah 144 (seratus empat
       puluh empat) SKS.&rdquo;
     </blockquote>
 
-    <div className="mt-5 border-t border-border pt-4">
+    <div className="mt-4 sm:mt-5 border-t border-border pt-3.5 sm:pt-4">
       <p className="text-sm font-medium text-itb">
         Peraturan Rektor ITB No. 30 Tahun 2026
       </p>
@@ -101,20 +103,23 @@ export const LoginView = () => {
 
       {/* ── Sign in ── */}
       <main className="relative flex-1 flex items-center">
-        <div className="mx-auto w-full max-w-5xl px-6 py-14 sm:py-20">
-          <div className="grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-20 lg:items-center">
+        <div className="mx-auto w-full max-w-5xl px-6 py-10 sm:py-20">
+          <div className="grid gap-10 sm:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-20 lg:items-center">
             <div>
               <h1 className="font-serif text-[2rem] sm:text-[2.6rem] leading-[1.15] tracking-[-0.01em] text-balance">
                 {t("auth.headline")}
               </h1>
 
-              <p className="mt-5 text-base text-muted-foreground max-w-md leading-relaxed">
+              {/* Who it is for, twice over: this line and the address hint under
+                  the button say the same thing, and the hint says it usefully.
+                  On a phone only the useful one survives. */}
+              <p className="mt-5 hidden sm:block text-base text-muted-foreground max-w-md leading-relaxed">
                 {t("auth.audience")}
               </p>
 
               <button
                 onClick={handleLogin}
-                className="mt-9 inline-flex items-center gap-2.5 rounded-lg bg-itb
+                className="mt-7 sm:mt-9 inline-flex items-center gap-2.5 rounded-lg bg-itb
                            px-5 py-3 text-[15px] font-medium text-white dark:text-[#10233f]
                            hover:opacity-90 active:opacity-80 transition-opacity"
               >
@@ -129,7 +134,8 @@ export const LoginView = () => {
 
             <div>
               <AnswerSpecimen />
-              <p className="mt-6 text-sm text-faint-foreground">
+              {/* The citation above already shows where answers come from. */}
+              <p className="mt-6 hidden sm:block text-sm text-faint-foreground">
                 {t("auth.corpusNote")}
               </p>
             </div>
@@ -141,7 +147,10 @@ export const LoginView = () => {
       <footer className="relative border-t border-border">
         <div className="mx-auto w-full max-w-5xl px-6 py-5 flex flex-wrap gap-x-6 gap-y-1 justify-between text-xs text-faint-foreground">
           <p>&copy; 2026 {t("auth.institution")}</p>
-          <p>{t("auth.address")}</p>
+          {/* Street address is the one line here nobody needs on a phone. The
+              photo credit stays at every width — the background is CC BY-SA
+              and attribution is a condition of using it, not decoration. */}
+          <p className="hidden sm:block">{t("auth.address")}</p>
           <p className="basis-full sm:basis-auto">
             {t("auth.photoCredit")}
           </p>
