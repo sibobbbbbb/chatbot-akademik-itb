@@ -15,8 +15,15 @@
   --color-border-strong: #d1d5db;
   --color-foreground: #0d0d0d;
   --color-foreground-secondary: #374151;
-  --color-muted-foreground: #6b7280;
-  --color-faint-foreground: #9ca3af;
+  /* Each step down the grey ramp still has to clear WCAG AA at the sizes it is
+     used: 11px labels, 12px footnotes, the 14px address hint. The old faint
+     (#9ca3af) sat at 2.54:1 on white — well under the 4.5 small text needs —
+     and it carries the photo credit for a CC BY-SA background, where an
+     unreadable attribution is a licence problem rather than a style one. Muted
+     moves down a step with it, because at #6b7280 it was already only 4.83 and
+     left no room to put faint underneath it. gray-700 / 600 / 500. */
+  --color-muted-foreground: #4b5563;
+  --color-faint-foreground: #6b7280;
   --color-ring: #171717;
   /* Institutional navy, taken from the ITB seal (itb.svg). */
   --color-itb: #083785;
@@ -35,7 +42,9 @@
   --color-foreground: #ececec;
   --color-foreground-secondary: #d4d4d8;
   --color-muted-foreground: #a1a1aa;
-  --color-faint-foreground: #71717a;
+  /* 3.33:1 on the dark ground, for the same 11-14px text. Lifted to clear 4.5
+     while staying a step below muted. */
+  --color-faint-foreground: #8b8b93;
   --color-ring: #e5e5e5;
   /* Seal navy is too dark to read on a dark ground; lift it, keep the hue. */
   --color-itb: #86aeeb;
