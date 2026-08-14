@@ -40,6 +40,7 @@ class HybridRetriever:
         self.bm25_corpus: List[str] = []
         self.bm25_metadata: List[Dict] = []
         self._load_bm25_index(bm25_index_path, bm25_metadata_path)
+        self._profiles: Optional[Dict[str, Dict]] = None
 
     def _init_chromadb(self):
         """Load ChromaDB collection with configured embedding function."""
@@ -274,6 +275,40 @@ class HybridRetriever:
         except Exception as e:
             logger.warning(f"Error fetching surrounding context: {e}")
             return "", ""
+
+    def document_profiles(self) -> Dict[str, Dict]:
+        """What each indexed document looks like structurally, read once.
+
+        Returns {source: {"chapters": set of bab titles, "ayat_ratio": float}}.
+        Callers use this to work out how documents relate to one another
+        without being told about any of them in advance.
+        """
+        if self._profiles is None:
+            profiles: Dict[str, Dict] = {}
+            try:
+                results = self.collection.get(include=["metadatas"]) if self.collection else {}
+                for meta in (results.get("metadatas") or []):
+                    meta = meta or {}
+                    source = meta.get("source") or ""
+                    if not source:
+                        continue
+                    entry = profiles.setdefault(
+                        source, {"chapters": set(), "_total": 0, "_with_ayat": 0}
+                    )
+                    entry["_total"] += 1
+                    bab = (meta.get("bab") or "").strip().lower()
+                    if bab:
+                        entry["chapters"].add(bab)
+                    if (meta.get("ayat") or "").strip():
+                        entry["_with_ayat"] += 1
+                for entry in profiles.values():
+                    total = entry.pop("_total") or 1
+                    entry["ayat_ratio"] = entry.pop("_with_ayat") / total
+            except Exception as e:
+                logger.warning(f"Could not profile indexed documents: {str(e)}")
+                profiles = {}
+            self._profiles = profiles
+        return self._profiles
 
     def get_chunks_by_bab(self, source: str, bab: str) -> List[Dict]:
         """Fetch every chunk of one chapter of a document, ignoring search rank.

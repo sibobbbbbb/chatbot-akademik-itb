@@ -15,6 +15,7 @@ import logging
 import asyncio
 import json
 import math
+import difflib
 import re
 import time
 from pathlib import Path
@@ -1197,6 +1198,180 @@ def _query_key_terms(query: str) -> list:
     return [t for t in terms if t]
 
 
+# Below this the two passages are different provisions that happen to share an
+# ayat number — the handbook's "Waktu studi Program Doktor terdiri atas 4 tahap"
+# scores 0.03 against the regulation's perpanjangan clause, and is left alone.
+_PARITY_MIN_RATIO = 0.5
+# Two documents are the same work re-issued when their chapter titles overlap
+# this much. Measured on the corpus: the 2024 handbook and PER 30/2026 share
+# 0.56, and every unrelated pair sits at 0.10 or below.
+_FAMILY_MIN_CHAPTER_OVERLAP = 0.30
+# Both sides must be article-structured. Parity matches ayat against ayat, so
+# this is what the mechanism needs anyway, and it is what keeps calendars and
+# programme guides out of it: regulations carry an ayat on 0.85 to 0.97 of
+# their chunks, guides on 0.11 or less, calendars on none. Calendars would
+# otherwise look like the strongest family of all — consecutive years share
+# 0.93 of their headings — and injecting one year's dates beside another's is
+# exactly what instruction 8 exists to prevent.
+_FAMILY_MIN_AYAT_RATIO = 0.50
+_DOC_YEAR_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
+_LEVEL_IN_TEXT_RE = re.compile(r"Program\s+(Sarjana|Magister|Doktor|Profesi)", re.I)
+_supersession_cache: dict | None = None
+
+
+def _document_year(source: str) -> int | None:
+    """The latest year named in a filename, which is its edition."""
+    years = [int(y) for y in _DOC_YEAR_RE.findall(source.replace("_", " "))]
+    return max(years) if years else None
+
+
+def _supersession_map(retriever) -> dict:
+    """Which document replaced each superseded one, worked out from the index.
+
+    Nothing here names a regulation. Documents that share a substantial part
+    of their chapter titles are editions of the same work, and within such a
+    family the one carrying the later year in its filename is the one in
+    force. A new edition added to the corpus is picked up on the next start
+    without anyone editing this file — which is the point, since the pairing
+    that prompted this was PER 30/2026 over the 2024 handbook and that will
+    not be the last one.
+    """
+    global _supersession_cache
+    if _supersession_cache is not None:
+        return _supersession_cache
+
+    try:
+        profiles = retriever.document_profiles()
+    except Exception as e:
+        logger.warning(f"Supersession profiling failed ({e}).")
+        _supersession_cache = {}
+        return _supersession_cache
+
+    articled = {
+        source: profile for source, profile in profiles.items()
+        if profile.get("ayat_ratio", 0) >= _FAMILY_MIN_AYAT_RATIO
+        and profile.get("chapters")
+        and _document_year(source) is not None
+    }
+
+    mapping: dict = {}
+    for source, profile in articled.items():
+        year = _document_year(source)
+        best, best_year = None, year
+        for other, other_profile in articled.items():
+            if other == source:
+                continue
+            other_year = _document_year(other)
+            if other_year is None or other_year <= best_year:
+                continue
+            chapters, other_chapters = profile["chapters"], other_profile["chapters"]
+            union = chapters | other_chapters
+            if not union:
+                continue
+            if len(chapters & other_chapters) / len(union) < _FAMILY_MIN_CHAPTER_OVERLAP:
+                continue
+            best, best_year = other, other_year
+        if best:
+            mapping[source] = best
+
+    if mapping:
+        for old, new in mapping.items():
+            logger.info(f"[supersession] '{old}' is superseded by '{new}'")
+    _supersession_cache = mapping
+    return mapping
+
+
+def _parity_text(text: str) -> str:
+    """Chunk body without its structure header or ayat marker, lowercased."""
+    flat = " ".join(text.split())
+    body = flat[flat.find("]") + 1:].strip() if "]" in flat[:200] else flat
+    return re.sub(r"^\(\d+\)\s*", "", body).lower()
+
+
+def _apply_supersession_parity(docs: list, retriever, max_injected: int = 8) -> list:
+    """Put the regulation in force beside the handbook it replaced.
+
+    The reranker prefers the 2024 handbook: it scans cleanly where PER
+    30/2026 does not, so its chunks read better. Instruction 9a can only
+    prefer the current regulation when the current regulation is in the
+    context at all, and for "berapa lama masa studi maksimal?" the handbook's
+    Pasal 54 took four of the fifteen slots while the regulation's
+    counterpart sat at pool rank 40. The answer gave the superseded "2 tahun"
+    where the rule in force says 1,5 to 2.
+
+    Candidates are locked to the same chapter and ayat number first, then
+    chosen on wording. Wording alone picks the wrong passage: sibling ayat are
+    the same sentence with the level and the numbers swapped, so the Magister
+    clause matches the Sarjana one more closely than it matches its own
+    replacement, whose numbers changed. Where both passages name programme
+    levels, they must agree.
+    """
+    replaced_by = _supersession_map(retriever)
+    if not replaced_by:
+        return docs
+
+    superseded = [
+        d for d in docs
+        if (d.get("metadata", {}).get("source") or "") in replaced_by
+        and (d.get("metadata", {}).get("bab") or "").strip()
+        and (d.get("metadata", {}).get("ayat") or "").strip()
+    ]
+    if not superseded:
+        return docs
+
+    seen = {d.get("text", "")[:120] for d in docs}
+    chapter_cache: dict = {}
+    injected = []
+
+    for doc in superseded:
+        if len(injected) >= max_injected:
+            break
+        meta = doc.get("metadata", {})
+        bab, ayat = meta["bab"].strip(), meta["ayat"].strip()
+        in_force = replaced_by[meta.get("source") or ""]
+        if (in_force, bab) not in chapter_cache:
+            try:
+                chapter_cache[(in_force, bab)] = retriever.get_chunks_by_bab(in_force, bab)
+            except Exception as e:
+                logger.warning(f"Supersession lookup failed ({e}).")
+                chapter_cache[(in_force, bab)] = []
+        candidates = [
+            c for c in chapter_cache[(in_force, bab)]
+            if (c.get("metadata", {}).get("ayat") or "").strip() == ayat
+        ]
+        if not candidates:
+            continue
+
+        original = _parity_text(doc.get("text", ""))
+        best, best_ratio = None, 0.0
+        for cand in candidates:
+            ratio = difflib.SequenceMatcher(
+                None, original[:220], _parity_text(cand.get("text", ""))[:220]
+            ).ratio()
+            if ratio > best_ratio:
+                best, best_ratio = cand, ratio
+        if best is None or best_ratio < _PARITY_MIN_RATIO:
+            continue
+
+        old_levels = {m.lower() for m in _LEVEL_IN_TEXT_RE.findall(original)}
+        new_levels = {
+            m.lower() for m in _LEVEL_IN_TEXT_RE.findall(_parity_text(best.get("text", "")))
+        }
+        if old_levels and new_levels and not (old_levels & new_levels):
+            continue
+
+        key = best.get("text", "")[:120]
+        if key in seen:
+            continue
+        seen.add(key)
+        injected.append(best)
+
+    if not injected:
+        return docs
+    logger.info(f"[supersession] injected {len(injected)} chunks from the regulation in force")
+    return injected + docs
+
+
 def _apply_program_level_coverage(query: str, docs: list, retriever):
     """Make sure a level-agnostic question sees every level's provision.
 
@@ -2129,6 +2304,7 @@ async def chat_stream(request: ChatRequest):
 
             reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
             reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs, retriever=retriever)
+            reranked_docs = _apply_supersession_parity(reranked_docs, retriever=retriever)
             reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
             reranked_docs, split_levels = _apply_program_level_coverage(query, reranked_docs, retriever)
 
@@ -2319,6 +2495,7 @@ This test server is ready for frontend integration testing!
         )
         reranked_docs = _apply_recency_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs)
         reranked_docs = _apply_topic_boost(reranked_docs, query=retrieval_query, all_docs=retrieved_docs, retriever=retriever)
+        reranked_docs = _apply_supersession_parity(reranked_docs, retriever=retriever)
         reranked_docs = _apply_pasal_completeness(reranked_docs, retriever=retriever)
         reranked_docs, split_levels = _apply_program_level_coverage(query, reranked_docs, retriever)
 
