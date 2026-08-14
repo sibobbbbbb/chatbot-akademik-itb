@@ -21,12 +21,17 @@ def ingest_locally():
 
     # --- Hapus semua data lama sebelum re-index ---
 
-    # 1. Hapus seluruh folder chroma_db dan buat ulang kosong
+    # 1. Kosongkan isi folder chroma_db (bukan foldernya sendiri)
+    # Di docker-compose folder ini adalah bind mount, dan menghapus titik mount
+    # selalu gagal dengan "Device or resource busy" — jadi hapus isinya saja.
     chroma_path = Path(CHROMA_PERSIST_DIR)
-    if chroma_path.exists():
-        shutil.rmtree(chroma_path)
-        print(f"Folder chroma_db dihapus sepenuhnya.")
     chroma_path.mkdir(parents=True, exist_ok=True)
+    for item in chroma_path.iterdir():
+        if item.is_dir():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
+    print("Isi folder chroma_db dikosongkan.")
 
     # 2. Hapus file BM25 index
     for pkl_path in [BM25_INDEX_PATH, BM25_METADATA_PATH]:

@@ -288,6 +288,34 @@ def _looks_english(header: str | None) -> bool:
     return bool(header) and header.strip().lower().startswith(_ENGLISH_STRUCTURE_WORDS)
 
 
+# The scanner reads these as digits inside a Pasal number. Confined to that
+# one position, where a letter cannot be meant literally.
+_OCR_DIGIT_LOOKALIKES = str.maketrans({"S": "5", "I": "1", "l": "1", "O": "0"})
+# Case-insensitive on the word only: making the whole pattern case-insensitive
+# would fold the lookalike class too and let "Pasal ini ..." match as "Pasal i".
+_PASAL_HEADING_RE = re.compile(r"^(?i:Pasal)\s*([0-9SIlO]{1,3})\b")
+
+
+def _normalise_pasal(line: str) -> str:
+    """Canonical "Pasal N" from a heading the OCR mangled.
+
+    PER 30/2026 scans run the word into its number and swap letters for
+    digits — "Pasal1", "PasalS", "PasalSS" for 55, "PasalS3" for 53. A
+    pattern demanding a space left 121 of that document's 347 chunks with no
+    pasal at all, whole chapters among them, so pasal completeness could not
+    gather an article's ayat from the regulation actually in force and its
+    citations came out without an article number.
+
+    Returns the line untouched when it is not a Pasal heading, which leaves
+    Article and Section headings as they were.
+    """
+    match = _PASAL_HEADING_RE.match(line)
+    if not match:
+        return line
+    number = match.group(1).translate(_OCR_DIGIT_LOOKALIKES)
+    return f"Pasal {int(number)}" if number.isdigit() else line
+
+
 class StructureAwareChunker:
     """
     Structure-aware token-based chunking.
@@ -329,7 +357,9 @@ class StructureAwareChunker:
         )
         # "Section" sits at the Pasal level: in English regulations an Article
         # or Section is the unit a citation points at, the way Pasal is here.
-        self.pasal_pattern = re.compile(r"(?i)^(Pasal\s+\d+|Article\s+\d+|Section\s+\d+)")
+        self.pasal_pattern = re.compile(
+            r"^(?:(?i:Pasal)\s*[0-9SIlO]{1,3}|(?i:Article|Section)\s+\d+)\b"
+        )
         self.ayat_pattern = re.compile(
             r"(?i)^(Ayat\s+\d+|Paragraph\s+\d+|Clause\s+\d+|\(\d+\))"
         )
@@ -398,7 +428,7 @@ class StructureAwareChunker:
                     current_pasal = None
                     current_ayat = None
                 elif self.pasal_pattern.match(line):
-                    current_pasal = line
+                    current_pasal = _normalise_pasal(line)
                     current_ayat = None
                 elif self.ayat_pattern.match(line):
                     m = re.match(r'^(\(\d+\))', line)
