@@ -1,17 +1,17 @@
 services:
   frontend:
-    image: ghcr.io/[sibobbbbbb]/chatbot-akademik-itb-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
     restart: unless-stopped
-    env_file:
-      - ./frontend/.env
     ports:
       - "127.0.0.1:3000:80"
 
   backend:
-    image: ghcr.io/[sibobbbbbb]/chatbot-akademik-itb-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
     restart: unless-stopped
-    env_file:
-      - ./backend/.env
     ports:
       - "127.0.0.1:8080:8000"
     healthcheck:
@@ -26,8 +26,5 @@ services:
     ports: []
 
   ai-engine:
-    image: ghcr.io/[sibobbbbbb]/chatbot-akademik-itb-ai-engine:latest
     restart: unless-stopped
-    env_file:
-      - ./ai-engine/.env
     ports: []
