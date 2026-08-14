@@ -21,9 +21,11 @@ postgres_data/
 
 docs/input
 docs/md
+docs/data
 docs/testing
 docs/documentation
 .claude
+.claude-flow
 CLAUDE.md
 todo.md
 DOCUMENTATION-*
@@ -33,3 +35,5 @@ AGENTS.md
 frontend/playwright-report/
 frontend/test-results/
 loadtest/results/run_*/
+
+cdd.yml

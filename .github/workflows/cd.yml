@@ -1,0 +1,44 @@
+name: Continuous Deployment (Test Build)
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - context: ./backend
+            image: chatbot-akademik-itb-backend
+            dockerfile: ./backend/Dockerfile.prod
+          - context: ./ai-engine
+            image: chatbot-akademik-itb-ai-engine
+            dockerfile: ./ai-engine/Dockerfile
+          - context: ./frontend
+            image: chatbot-akademik-itb-frontend
+            dockerfile: ./frontend/Dockerfile.prod
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.CR_PAT }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}:latest
