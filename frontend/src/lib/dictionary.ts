@@ -43,7 +43,6 @@ const id = {
   "auth.signIn": "Masuk dengan akun Microsoft ITB",
   "auth.addressHint": "Gunakan alamat @itb.ac.id atau @mahasiswa.itb.ac.id",
   "auth.specimenLabel": "Contoh jawaban",
-  "auth.corpusNote": "Merujuk dokumen resmi ITB dan Kementerian.",
   "auth.address": "Jalan Ganesha 10, Bandung 40132",
   "auth.photoCredit":
     "Foto latar: Aula Barat — A2613 / Wikimedia Commons (CC BY-SA 4.0)",
@@ -306,7 +305,6 @@ const en: Record<TranslationKey, string> = {
   "auth.signIn": "Sign in with your ITB Microsoft account",
   "auth.addressHint": "Use your @itb.ac.id or @mahasiswa.itb.ac.id address",
   "auth.specimenLabel": "Sample answer",
-  "auth.corpusNote": "Drawn from official ITB and Ministry documents.",
   "auth.address": "Jalan Ganesha 10, Bandung 40132",
   "auth.photoCredit":
     "Background: Aula Barat — A2613 / Wikimedia Commons (CC BY-SA 4.0)",

@@ -132,13 +132,7 @@ export const LoginView = () => {
               </p>
             </div>
 
-            <div>
-              <AnswerSpecimen />
-              {/* The citation above already shows where answers come from. */}
-              <p className="mt-6 hidden sm:block text-sm text-faint-foreground">
-                {t("auth.corpusNote")}
-              </p>
-            </div>
+            <AnswerSpecimen />
           </div>
         </div>
       </main>
