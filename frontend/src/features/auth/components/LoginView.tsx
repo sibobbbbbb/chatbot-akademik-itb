@@ -18,23 +18,26 @@ const MicrosoftIcon = () => (
  * A real answer from the indexed corpus, shown with the citation the assistant
  * actually returns. Labelled as a sample rather than dressed up as a live
  * session — the page shouldn't claim activity it doesn't have.
+ *
+ * Wide screens only. On a handset it lands as four more blocks of text under
+ * the one button the page exists for, and read as a wall rather than as
+ * reassurance. The headline makes the same promise in a line; this is the
+ * version with room to prove it.
  */
 const AnswerSpecimen = () => {
   const { t } = useI18n();
   return (
-  <figure className="border-l-2 border-itb pl-5 sm:pl-6">
+  <figure className="hidden sm:block border-l-2 border-itb pl-6">
     <figcaption className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint-foreground">
       {t("auth.specimenLabel")}
     </figcaption>
 
-    {/* Smaller on a phone: the quote is proof, not the headline, and at the
-        desktop size it out-shouts the sign-in button it sits under. */}
-    <blockquote className="hanging-quote mt-3 sm:mt-4 font-serif text-lg sm:text-2xl leading-snug text-foreground">
+    <blockquote className="hanging-quote mt-4 font-serif text-2xl leading-snug text-foreground">
       &ldquo;Beban belajar minimal Program Sarjana adalah 144 (seratus empat
       puluh empat) SKS.&rdquo;
     </blockquote>
 
-    <div className="mt-4 sm:mt-5 border-t border-border pt-3.5 sm:pt-4">
+    <div className="mt-5 border-t border-border pt-4">
       <p className="text-sm font-medium text-itb">
         Peraturan Rektor ITB No. 30 Tahun 2026
       </p>
