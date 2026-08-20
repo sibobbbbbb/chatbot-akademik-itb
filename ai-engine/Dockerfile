@@ -15,8 +15,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY requirements.txt .
+# Production VM has no GPU: install the CPU-only torch build so the CUDA
+# libraries (~5-6GB) are never pulled in, avoiding disk exhaustion on CI
+# runners and keeping the runtime image lean.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --timeout 1000 --retries 5 --upgrade pip \
+    && pip install --timeout 1000 --retries 5 --index-url https://download.pytorch.org/whl/cpu torch \
     && pip install --timeout 1000 --retries 5 -r requirements.txt
 
 # ── Stage 2: Runtime ─────────────────────────────────────────
