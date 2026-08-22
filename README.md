@@ -153,12 +153,18 @@ bun run lint                 # ESLint
 
 ## Production Deployment
 
+Deployment is automated — pushing to `main` runs tests, builds the images,
+pushes them to GHCR, and rolls them out on the server:
+
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+git push origin main
 ```
 
-Full guides:
-- [DEPLOYMENT.md](DEPLOYMENT.md) — server setup from scratch
+The server runs `docker-compose.prod.yml` standalone against prebuilt images;
+it holds no application source and builds nothing.
+
+Full guide:
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — server setup, operations, rollback
 
 ---
 

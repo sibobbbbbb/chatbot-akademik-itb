@@ -1,48 +1,96 @@
-name: CI Pipeline (Build Check)
+name: CI Pipeline
 
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # Called by the deployment workflow so a push to main cannot deploy
+  # without these checks passing first.
+  workflow_call:
 
 jobs:
-  backend-check:
+  backend-test:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chatbot_test
+        # 5434 is what tests/conftest.py expects by default.
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # The schema comes from Alembic, so these must be set for the migration
+      # step too — not just for pytest, which sets its own copies in conftest.
+      POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5434/chatbot_test
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5434/chatbot_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: chatbot_test
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5434"
+      PROJECT_NAME: Chatbot Akademik ITB
+      BASE_URL: http://localhost:8000
+      API_V1_STR: /api/v1
+      ENVIRONMENT: test
+      CORE_AI_URL: http://localhost:19999
+      SECRET_KEY: test-secret-key-not-secure-at-all
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+      SUPER_ADMINS: SUPERADMIN001
+      MICROSOFT_CLIENT_ID: test-client-id
+      MICROSOFT_CLIENT_SECRET: test-client-secret
+      MICROSOFT_TENANT: common
+      SHARED_UPLOADS_DIR: /tmp/chatbot_test_uploads
+
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Set up Python 3.10
-      uses: actions/setup-python@v4
-      with:
-        python-version: "3.10"
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
 
-    - name: Install Backend Dependencies
-      run: |
-        cd backend
-        pip install -r requirements.txt
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Create the test schema
+        working-directory: backend
+        run: alembic upgrade head
+
+      - name: Run tests
+        working-directory: backend
+        run: pytest -v
 
   frontend-check:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Set up Bun
-      uses: oven-sh/setup-bun@v1
-      with:
-        bun-version: latest
+      - uses: actions/checkout@v4
 
-    - name: Install Dependencies
-      run: |
-        cd frontend
-        bun install
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
-    - name: Run Linter
-      run: |
-        cd frontend
-        bun run lint
+      - name: Install dependencies
+        working-directory: frontend
+        run: bun install
 
-    - name: Build Project
-      run: |
-        cd frontend
-        bun run build
+      - name: Run linter
+        working-directory: frontend
+        run: bun run lint
+
+      - name: Build project
+        working-directory: frontend
+        run: bun run build
