@@ -35,5 +35,3 @@ AGENTS.md
 frontend/playwright-report/
 frontend/test-results/
 loadtest/results/run_*/
-
-cdd.yml

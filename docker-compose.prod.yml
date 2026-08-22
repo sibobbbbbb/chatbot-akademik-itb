@@ -1,30 +1,95 @@
+# Production stack — runs from prebuilt images pulled from GHCR.
+#
+# This file is self-contained: it needs no application source on the server.
+# Deploy by copying just this file plus backend.env and ai-engine.env into a
+# directory on the host, then `docker compose -f docker-compose.prod.yml up -d`.
+#
+# The explicit project name pins volume names to chatbot-akademik-itb_* so
+# existing data keeps resolving even if the deploy directory is ever renamed.
+name: chatbot-akademik-itb
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.prod
+    image: ghcr.io/sibobbbbbb/chatbot-akademik-itb-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:80"
+    logging: *default-logging
+    depends_on:
+      - backend
 
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.prod
+    image: ghcr.io/sibobbbbbb/chatbot-akademik-itb-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8000"
+    env_file:
+      - ./backend.env
+    volumes:
+      - shared_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      ai-engine:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
+    logging: *default-logging
 
   db:
+    image: postgres:15-alpine
     restart: unless-stopped
-    ports: []
+    env_file:
+      - ./backend.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Gates the backend's migration step — without this the entrypoint can
+      # race Postgres' first-boot initialisation and fail on connect.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
 
   ai-engine:
+    image: ghcr.io/sibobbbbbb/chatbot-akademik-itb-ai-engine:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    ports: []
+    env_file:
+      - ./ai-engine.env
+    volumes:
+      - ai_engine_chroma:/app/chroma_db
+      - ai_engine_indices:/app/indices
+      - ai_engine_documents:/app/documents
+      - ai_engine_traces:/app/traces
+      - shared_uploads:/app/uploads
+      - ai_engine_hf_cache:/app/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # Cold start loads the embedding model and cross-encoder; on this CPU-only
+      # VM that takes roughly two and a half minutes.
+      start_period: 180s
+    logging: *default-logging
+
+volumes:
+  postgres_data:
+  shared_uploads:
+  ai_engine_chroma:
+  ai_engine_indices:
+  ai_engine_documents:
+  ai_engine_traces:
+  ai_engine_hf_cache:

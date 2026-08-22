@@ -12,4 +12,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 
 COPY . .
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Normalise line endings so the script still runs when built from a Windows
+# checkout, and make it executable regardless of the source file mode.
+RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
+
+EXPOSE 8000
+
+# Migrations run inside the entrypoint — see entrypoint.sh.
+ENTRYPOINT ["./entrypoint.sh"]

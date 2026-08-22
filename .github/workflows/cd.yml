@@ -1,16 +1,25 @@
-name: Continuous Deployment (Test Build)
+name: Continuous Deployment
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
 
+# Never let two deploys touch the server at once; queue them instead.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         include:
@@ -28,6 +37,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Log in to the Container registry
         uses: docker/login-action@v3
         with:
@@ -36,9 +48,71 @@ jobs:
           password: ${{ secrets.CR_PAT }}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}:latest
+          # Both tags point at the same digest: :latest for humans,
+          # :sha-<commit> as the immutable handle used for deploy and rollback.
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      # The server holds no application source, so the compose file is shipped
+      # to it on every deploy rather than pulled from git.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Copy compose file to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: docker-compose.prod.yml
+          target: ${{ secrets.DEPLOY_PATH }}
+
+      - name: Pull images and restart the stack
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: IMAGE_TAG,DEPLOY_PATH
+          # The AI engine needs roughly two and a half minutes to load its
+          # models, so allow the whole stack a generous window to go healthy.
+          command_timeout: 15m
+          script: |
+            set -e
+            cd "$DEPLOY_PATH"
+
+            # Pin the deploy to the exact images this run built, so a retry or a
+            # concurrent push can never swap the release out from under us.
+            echo "IMAGE_TAG=$IMAGE_TAG" > .env
+
+            docker compose -f docker-compose.prod.yml pull
+
+            # --wait blocks until every container is healthy and exits non-zero
+            # if any fails, so a broken release fails the workflow instead of
+            # passing silently. Migrations run inside the backend entrypoint,
+            # so there is nothing to exec here.
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans \
+              --wait --wait-timeout 600
+
+            docker compose -f docker-compose.prod.yml ps
+
+            # Smoke checks against the ports Caddy proxies to.
+            curl -fsS  http://127.0.0.1:8080/ > /dev/null && echo "backend responding"
+            curl -fsSI http://127.0.0.1:3000/ > /dev/null && echo "frontend responding"
+
+            docker image prune -f
+        env:
+          IMAGE_TAG: sha-${{ github.sha }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
